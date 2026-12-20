@@ -144,56 +144,129 @@ function scanSafety(html) {
   return bad;
 }
 
-function systemPrompt(theme, prompt) {
-  const m = themeMeta(theme);
-  return `Tu es Yiri, un studio de vibe coding composé d'agents specialises (architecte, redacteur, developpeur front-end, testeur, assembleur). Tu produis un site web complet, autonome, en francais, dans UN SEUL fichier HTML.
-
-DIRECTION VISUELLE IMPOSEE (ne la change pas) :
-- Palette : ${m.paletteName} — fond ${m.bg}, surfaces ${m.surface}, texte ${m.ink}, texte secondaire ${m.muted}, accent principal ${m.accent}, accent secondaire ${m.accent2}.
-- Typographie : titres ${m.display} ; texte ${m.body}. Charge les polices avec Google Fonts.
-- Structure d'accueil : ${theme.layout[0]} — ${theme.layout[1]}.
-- Famille d'icônes : ${m.iconFamily}. Utilise uniquement des SVG inline, coherents, avec des courbes arrondies et des touches de couleur bien choisies.
-- Style general : courbes douces de type squircle, beaucoup d'espace, contrastes AA, animations discretes et utiles, rendu tres professionnel, different des autres sites.
-
-CONTRAINTES :
-- Reponds UNIQUEMENT par le code HTML complet : <!DOCTYPE html> ... </html>. Aucun texte avant ou apres, pas de balises markdown.
-- Tout le CSS dans <style>, tout le JS dans <script>. Responsive mobile et bureau.
-- N'utilise ni framework, ni CDN JS, ni image externe obligatoire, ni emoji. Aucune donnee personnelle inventee (numero, adresse precise, prix).
-- Sections : navigation avec logo texte, hero, 3 cartes d'offres ou d'atouts, section histoire ou methode, preuve ou temoignage sobre, formulaire de contact avec validation JS et message de confirmation, pied de page avec annee.
-- Le contenu doit etre adapte a la demande, en francais naturel et concret, pas de lorem ipsum.
-- Le code doit etre autonome, propre, sans erreur JavaScript.
-
-DEMANDE DE L'UTILISATEUR :
-${prompt}`;
+async function getModelFor(env, client) {
+  const rec = await env.YIRI_KV.get("cred:" + client + ":openrouter", "json");
+  if (rec) { try { const key = await decryptSecret(rec, env); if (key) return { type: "openrouter", key: key, label: "OpenRouter" }; } catch (e) {} }
+  if (env.AI) return { type: "workers-ai", label: "Workers AI (gratuit)" };
+  return null;
+}
+async function getOpenAIKey(env, client) {
+  const rec = await env.YIRI_KV.get("cred:" + client + ":openai", "json");
+  if (!rec) return null;
+  try { return await decryptSecret(rec, env); } catch (e) { return null; }
 }
 
-async function runAI(env, theme, prompt, clientKey) {
-  const messages = [ { role: "system", content: systemPrompt(theme, prompt) }, { role: "user", content: prompt } ];
-  if (clientKey) {
+async function streamModelText(model, env, messages, opts, onDelta) {
+  const maxTokens = (opts && opts.max_tokens) || 4096;
+  const temp = (opts && typeof opts.temperature === "number") ? opts.temperature : 0.7;
+  if (model.type === "openrouter") {
     const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
-      headers: { "content-type": "application/json", "authorization": "Bearer " + clientKey, "HTTP-Referer": APP_ORIGIN, "X-Title": "Yiri MVP" },
-      body: JSON.stringify({ model: "openrouter/free", messages, temperature: 0.8, max_tokens: 4096 })
+      headers: { "content-type": "application/json", "authorization": "Bearer " + model.key, "HTTP-Referer": APP_ORIGIN, "X-Title": "Yiri" },
+      body: JSON.stringify({ model: (opts && opts.model) || "openrouter/free", messages: messages, temperature: temp, max_tokens: maxTokens, stream: true })
     });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error("OpenRouter: " + (data.error?.message || ("HTTP " + r.status)));
-    return cleanModelText(data);
-  }
-  if (env.AI) {
-    const models = ["@cf/meta/llama-3.1-8b-instruct", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
-    let lastErr = "";
-    for (const model of models) {
-      try {
-        const out = await env.AI.run(model, { messages, max_tokens: 4096, temperature: 0.75 });
-        const text = cleanModelText(out);
-        if (text && text.length > 500) return text;
-        lastErr = "reponse vide";
-      } catch (e) { lastErr = e.message || String(e); }
+    if (!r.ok) { const t = await r.text().catch(() => ""); let msg = t; try { const j = JSON.parse(t); if (j.error && j.error.message) msg = j.error.message; } catch (e) {} throw new Error("OpenRouter: " + String(msg).slice(0, 220)); }
+    if (!r.body) throw new Error("OpenRouter: flux indisponible");
+    const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let text = "";
+    while (true) {
+      const step = await reader.read(); if (step.done) break;
+      buf += dec.decode(step.value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, idx).trim(); buf = buf.slice(idx + 1);
+        if (!line || line.indexOf("data:") !== 0) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try {
+          const j = JSON.parse(payload);
+          const ch = j.choices && j.choices[0];
+          const piece = ch && ch.delta && ch.delta.content ? ch.delta.content : "";
+          if (piece) { text += piece; if (onDelta) onDelta(text.length); }
+        } catch (e) {}
+      }
     }
-    throw new Error("Workers AI: " + lastErr);
+    return text;
   }
-  throw new Error("Aucun modele IA disponible");
+  const models = ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"];
+  let lastErr = "";
+  for (let mi = 0; mi < models.length; mi++) {
+    try {
+      const out = await env.AI.run(models[mi], { messages: messages, max_tokens: maxTokens, temperature: temp, stream: true });
+      if (out && typeof out.getReader === "function") {
+        const reader = out.getReader(); const dec = new TextDecoder(); let buf = ""; let text = "";
+        while (true) {
+          const step = await reader.read(); if (step.done) break;
+          buf += dec.decode(step.value, { stream: true });
+          let idx;
+          while ((idx = buf.indexOf("\n")) >= 0) {
+            const line = buf.slice(0, idx).trim(); buf = buf.slice(idx + 1);
+            if (!line) continue;
+            const payload = line.indexOf("data:") === 0 ? line.slice(5).trim() : line;
+            if (!payload || payload === "[DONE]") continue;
+            try {
+              const j = JSON.parse(payload);
+              let piece = typeof j.response === "string" ? j.response : "";
+              if (!piece && j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) piece = j.choices[0].delta.content;
+              if (piece) { text += piece; if (onDelta) onDelta(text.length); }
+            } catch (e) {}
+          }
+        }
+        if (text && text.length > 200) return text;
+        lastErr = "réponse vide";
+      } else {
+        const t = cleanModelText(out);
+        if (t && t.length > 200) return t;
+        lastErr = "réponse vide";
+      }
+    } catch (e) { lastErr = e && e.message ? e.message : String(e); }
+  }
+  throw new Error("Workers AI: " + lastErr);
 }
+
+function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount) {
+  const m = themeMeta(theme);
+  let imgs = "";
+  if (imgMode === "ai") imgs += "- Photo principale du hero : utilise exactement src=\"__YIRI_MAIN__\" (une image unique générée pour ce site sera insérée à la place).\n";
+  if (imgMode === "photos" && photoCount > 0) {
+    imgs += "- Photos du client : utilise exactement __YIRI_PHOTO_1__";
+    for (let i = 2; i <= photoCount; i++) imgs += ", __YIRI_PHOTO_" + i + "__";
+    imgs += " comme src d'images (elles seront remplacées par les vraies photos).\n";
+  }
+  imgs += "- Autres visuels : utilise uniquement ces jetons comme src d'image :";
+  for (let i = 1; i <= 4; i++) imgs += " __YIRI_IMG_" + i + "__";
+  imgs += " (photos réelles libres de droits, remplacées automatiquement).\n";
+  let rs = "";
+  if (research && research.summary) rs = "\nÉLÉMENTS DE RECHERCHE (fiables, à réutiliser sans inventer davantage) :\n" + String(research.summary).slice(0, 500) + "\n";
+  return "Tu es Yiri, un studio de création de sites web professionnel. Tu écris le code complet d'un site vitrine, en français, pour la demande ci-dessous.\n\n" +
+    "DIRECTION VISUELLE IMPOSÉE (à respecter strictement) :\n" +
+    "- Palette « " + m.paletteName + " » : fond " + m.bg + ", cartes " + m.surface + ", texte " + m.ink + ", texte secondaire " + m.muted + ", accent " + m.accent + ", accent secondaire " + m.accent2 + ".\n" +
+    "- Titres : " + m.display + " ; texte courant : " + m.body + ". Charge ces deux polices avec un lien Google Fonts.\n" +
+    "- Structure d'accueil : " + theme.layout[0] + " — " + theme.layout[1] + ".\n" +
+    "- Icônes : " + m.iconFamily + ", en SVG inline uniquement, traits arrondis, courbures douces (squircle).\n\n" +
+    "CONTRAINTES TECHNIQUES :\n" +
+    "- Réponds UNIQUEMENT par le code : <!DOCTYPE html> ... </html>, sans markdown, sans texte avant ni après.\n" +
+    "- Un seul fichier : tout le CSS dans <style>, tout le JS dans <script>. Pas de framework, pas de script externe, pas d'emoji.\n" +
+    "- Responsive mobile et bureau. N'utilise ni localStorage, ni cookie, ni eval.\n" +
+    "- Design soigné et vivant : grands titres, beaucoup d'espace, cartes arrondies, animations discrètes, touches de couleur cohérentes.\n" +
+    "- Contenu concret adapté à la demande, sans inventer de numéro de téléphone, d'adresse précise ni de prix.\n" +
+    "- Sections : navigation avec nom du site, hero (titre + phrase + bouton), 3 ou 4 cartes de services, section histoire ou méthode, galerie, formulaire de contact avec validation JS et message de confirmation, footer avec l'année.\n" +
+    "- Sois concis : environ 6000 à 9000 caractères de code, propre et sans erreur JavaScript.\n\n" +
+    "IMAGES :\n" + imgs + rs + "\nDEMANDE DE L'UTILISATEUR :\n" + prompt;
+}
+
+function applyVisualTokens(html, aiPhoto, ownPhotos, kit) {
+  let out = String(html || "");
+  const fallbackImg = function (i) { return "https://images.unsplash.com/" + kit.images[((i % kit.images.length) + kit.images.length) % kit.images.length] + "?auto=format&fit=crop&w=1400&q=80"; };
+  if (aiPhoto) out = out.split("__YIRI_MAIN__").join(aiPhoto);
+  for (let i = 1; i <= 8; i++) {
+    const v = ownPhotos && ownPhotos[i - 1] ? ownPhotos[i - 1] : fallbackImg(i);
+    out = out.split("__YIRI_PHOTO_" + i + "__").join(v);
+  }
+  for (let i = 1; i <= 4; i++) out = out.split("__YIRI_IMG_" + i + "__").join(fallbackImg(i + 1));
+  out = out.split("__YIRI_MAIN__").join(fallbackImg(0));
+  return out;
+}
+
 
 const SITE_KITS = {
   hotel: {
@@ -406,101 +479,395 @@ async function keyMeta(env, client, provider) {
   return { provider, connected: true, label: rec.label, last4: rec.last4, createdAt: rec.createdAt };
 }
 
-async function handleFetch(request, env, ctx) {
-    const url = new URL(request.url);
-    const path = url.pathname;
-    if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
-    try {
-      if (path === "/api/health" && request.method === "GET") {
-        return json({ ok: true, service: "yiri-mvp", version: "0.1.0", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
-      }
-      if (path === "/api/quota" && request.method === "GET") {
-        const client = url.searchParams.get("client") || "";
-        if (!client) return err("client manquant");
-        return json({ ok: true, quota: await quotaInfo(env, client) });
-      }
-      if (path === "/api/keys" && request.method === "GET") {
-        const client = url.searchParams.get("client") || "";
-        if (!client) return err("client manquant");
-        const keys = []; for (const p of PROVIDERS) keys.push(await keyMeta(env, client, p));
-        return json({ ok: true, keys });
-      }
-      if (path === "/api/keys" && request.method === "POST") {
-        const b = await request.json(); const { client, provider, key, label } = b || {};
-        if (!client || !provider || !PROVIDERS.includes(provider)) return err("parametres invalides");
-        if (!key || String(key).length < 16) return err("cle trop courte");
-        if (provider === "openrouter") {
-          const r = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: "Bearer " + key } });
-          if (!r.ok) return err("Cle OpenRouter refusee (" + r.status + ")", 400);
-        }
-        if (provider === "openai") {
-          const r = await fetch("https://api.openai.com/v1/models", { headers: { authorization: "Bearer " + key } });
-          if (!r.ok) return err("Cle OpenAI refusee (" + r.status + "). Verifie la cle et la facturation du projet.", 400);
-        }
-        const enc = await encryptSecret(String(key), env);
-        const rec = { ...enc, label: label || (provider === "openrouter" ? "OpenRouter" : (provider === "openai" ? "OpenAI" : provider)), last4: String(key).slice(-4), createdAt: now() };
-        await env.YIRI_KV.put("cred:" + client + ":" + provider, JSON.stringify(rec));
-        return json({ ok: true, key: { provider, connected: true, label: rec.label, last4: rec.last4, createdAt: rec.createdAt } });
-      }
-      if (path === "/api/keys" && request.method === "DELETE") {
-        const b = await request.json().catch(() => ({})); const client = b.client || url.searchParams.get("client"); const provider = b.provider || url.searchParams.get("provider");
-        if (!client || !provider) return err("parametres manquants");
-        await env.YIRI_KV.delete("cred:" + client + ":" + provider);
-        return json({ ok: true });
-      }
-      if (path === "/api/projects" && request.method === "GET") {
-        const client = url.searchParams.get("client") || ""; if (!client) return err("client manquant");
-        return json({ ok: true, projects: await getIndex(env, client) });
-      }
-      if (path.startsWith("/api/projects/") && request.method === "GET") {
-        const id = path.split("/")[3]; const client = url.searchParams.get("client") || "";
-        const p = await env.YIRI_KV.get("project:" + id, "json");
-        if (!p || p.owner !== client) return err("projet introuvable", 404);
-        return json({ ok: true, project: p });
-      }
-      if (path.startsWith("/api/projects/") && path.endsWith("/photos") && request.method === "POST") {
-        const id = path.split("/")[3]; const b = await request.json().catch(() => ({})); const client = String(b.client || "");
-        const p = await env.YIRI_KV.get("project:" + id, "json");
-        if (!p || p.owner !== client) return err("projet introuvable", 404);
-        const incoming = (Array.isArray(b.photos) ? b.photos : []).filter(x => typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000).slice(0, 8);
-        if (!incoming.length) return err("aucune photo valide");
-        p.photos = ((Array.isArray(p.photos) ? p.photos : []).concat(incoming)).slice(-8);
-        p.html = studioHtml(p.theme, p.prompt, p.name, p.photos);
-        p.updatedAt = now();
-        await env.YIRI_KV.put("project:" + id, JSON.stringify(p));
-        if (p.published && p.slug) await env.YIRI_KV.put("site:" + p.slug, p.html);
-        const idx = await getIndex(env, client); const i = idx.findIndex(x => x.id === id); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
-        return json({ ok: true, project: p });
-      }
-      if (path.startsWith("/api/projects/") && request.method === "DELETE") {
-        const id = path.split("/")[3]; const client = url.searchParams.get("client") || "";
-        const p = await env.YIRI_KV.get("project:" + id, "json");
-        if (!p || p.owner !== client) return err("projet introuvable", 404);
-        await env.YIRI_KV.delete("project:" + id);
-        if (p.slug) await env.YIRI_KV.delete("site:" + p.slug);
-        const idx = (await getIndex(env, client)).filter(x => x.id !== id); await putIndex(env, client, idx);
-        return json({ ok: true });
-      }
-      if (path === "/api/generate" && request.method === "POST") return await handleGenerate(request, env);
-      if (path === "/api/publish" && request.method === "POST") return await handlePublish(request, env, url);
-      if (path.startsWith("/s/") && request.method === "GET") {
-        const slug = decodeURIComponent(path.slice(3)).replace(/[^a-z0-9-]/g, "");
-        const html = await env.YIRI_KV.get("site:" + slug);
-        if (!html) return new Response("<h1>Site introuvable</h1>", { status: 404, headers: { "content-type": "text/html; charset=utf-8" } });
-        return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", "x-content-type-options": "nosniff" } });
-      }
-      if (path === "/" && request.method === "GET") {
-        return json({ ok: true, name: "Yiri API", message: "API du MVP Yiri. Interface : https://yiri-web.pages.dev", health: "/api/health" });
-      }
-      return err("route introuvable", 404);
-    } catch (e) {
-      return json({ ok: false, error: "Erreur interne : " + (e && e.message ? e.message : String(e)) }, 500);
+function sseHeaders() {
+  return { ...CORS, "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", "connection": "keep-alive", "x-accel-buffering": "no" };
+}
+function sseResponse(run) {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      let closed = false;
+      const send = function (ev) { if (closed) return; try { controller.enqueue(encoder.encode("data: " + JSON.stringify(ev) + "\n\n")); } catch (e) {} };
+      try { const result = await run(send); send(Object.assign({ type: "result" }, result)); }
+      catch (e) { send({ type: "error", message: (e && e.message) ? e.message : String(e) }); }
+      finally { closed = true; try { controller.close(); } catch (e) {} }
     }
+  });
+  return new Response(stream, { headers: sseHeaders() });
+}
+function b64Utf8(str) {
+  const bytes = new TextEncoder().encode(String(str));
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return btoa(bin);
 }
 
-export default {
-  async fetch(request, env, ctx) { return handleFetch(request, env, ctx); }
-};
+async function generateProject(env, client, prompt, ownPhotos, emit) {
+  const id = crypto.randomUUID();
+  const kit = pickSiteKit(prompt);
+  const nameGuess = inferName(prompt);
+  const seed = prompt + "|" + id + "|" + Date.now();
+  const theme = themeFor(seed);
+  const meta = themeMeta(theme);
+  const logs = [];
+  const pushLog = function (agentId, agentName, tone, status) { logs.push({ agent: agentName, status: status, tone: tone, agentId: agentId }); };
+
+  emit({ type: "agent", agent: "naya", state: "thinking", text: "Je lis ta demande et je repère le type de projet." });
+  const kindText = kit && kit.eyebrow ? kit.eyebrow : "projet";
+  const naya = "Projet identifié : " + kindText + (nameGuess && nameGuess !== "Nouveau projet" ? " — « " + nameGuess + " »" : "") + ". Objectif : une page unique claire (présentation, services, galerie, contact).";
+  pushLog("naya", "Naya", "amber", naya);
+  emit({ type: "agent", agent: "naya", state: "done", text: naya });
+
+  emit({ type: "agent", agent: "archi", state: "thinking", text: "Je trace le plan et l'identité visuelle." });
+  const fontA = String(meta.display).split(",")[0].replace(/'/g, "");
+  const fontB = String(meta.body).split(",")[0].replace(/'/g, "");
+  const archi = "Palette « " + meta.paletteName + " », polices " + fontA + " + " + fontB + ", structure « " + meta.layout + " », icônes " + meta.iconFamily + ".";
+  pushLog("archi", "Architecte", "blue", archi);
+  emit({ type: "agent", agent: "archi", state: "done", text: archi });
+
+  emit({ type: "agent", agent: "search", state: "thinking", text: "Je cherche des informations fiables et je prépare les visuels." });
+  const research = await researchWeb(prompt).catch(function () { return { summary: "", sources: [], query: "" }; });
+  let aiPhoto = null; let imageProvider = null;
+  if (!ownPhotos.length) {
+    try {
+      const openaiKey = await getOpenAIKey(env, client);
+      const visual = await generateUniqueVisual(env, kit, prompt, nameGuess, openaiKey);
+      aiPhoto = visual && visual.image ? visual.image : null; imageProvider = visual ? visual.provider : null;
+    } catch (e) { aiPhoto = null; imageProvider = null; }
+  }
+  const searchNote = research.sources.length ? (research.sources.length + " source(s) consultée(s) : " + research.sources.slice(0, 3).map(function (s) { return s.title; }).join(" · ")) : "Aucune source web pertinente trouvée ; je m'appuie sur ta demande.";
+  const imgNote = aiPhoto ? ("Image principale générée par " + (imageProvider === "openai" ? "GPT Image (OpenAI)" : "FLUX (gratuit, Cloudflare)")) : (ownPhotos.length ? (ownPhotos.length + " photo(s) du client intégrée(s)") : "Visuels libres de droits sélectionnés");
+  const searchText = searchNote + ". " + imgNote + ".";
+  pushLog("search", "Chercheur", "blue", searchText);
+  emit({ type: "agent", agent: "search", state: "done", text: searchText });
+
+  const model = await getModelFor(env, client);
+  let html = ""; let engine = "gabarit-local"; let modelLabel = "gabarit local"; let usedAI = false; let aiProblem = "";
+  if (model) {
+    emit({ type: "agent", agent: "redac", state: "working", text: "Je rédige les textes avec " + model.label + "." });
+    emit({ type: "agent", agent: "front", state: "working", text: "Je génère le site avec " + model.label + "…" });
+    const imgMode = ownPhotos.length ? "photos" : (aiPhoto ? "ai" : "stock");
+    const messages = [ { role: "system", content: siteSystemPrompt(theme, prompt, kit, research, imgMode, ownPhotos.length) }, { role: "user", content: prompt } ];
+    let lastEmit = 0;
+    try {
+      const raw = await streamModelText(model, env, messages, { max_tokens: 4096, temperature: 0.7 }, function (chars) {
+        const t = Date.now();
+        if (t - lastEmit > 600) { lastEmit = t; emit({ type: "progress", agent: "front", text: "J'écris le code du site… " + chars + " caractères reçus" }); }
+      });
+      let candidate = extractHtml(String(raw || ""));
+      candidate = applyVisualTokens(candidate, aiPhoto, ownPhotos, kit);
+      const issues = validateHtml(candidate);
+      const safety = scanSafety(candidate);
+      if (issues.length === 0 && safety.length === 0) { html = candidate; engine = "modele"; modelLabel = model.label; usedAI = true; }
+      else { aiProblem = issues.concat(safety).join(", "); }
+    } catch (e) { aiProblem = (e && e.message) ? e.message : String(e); }
+    if (usedAI) {
+      emit({ type: "agent", agent: "redac", state: "done", text: "Textes rédigés par " + modelLabel + "." });
+      emit({ type: "agent", agent: "front", state: "done", text: "Page HTML générée par " + modelLabel + " (" + html.length + " caractères)." });
+      pushLog("redac", "Rédacteur", "pink", "Textes rédigés par " + modelLabel);
+      pushLog("front", "Dév front", "violet", "Page HTML générée (" + html.length + " caractères)");
+    } else {
+      emit({ type: "agent", agent: "redac", state: "done", text: "Le modèle n'a pas abouti ; je passe au gabarit local." });
+      emit({ type: "agent", agent: "front", state: "done", text: "Gabarit local construit à partir de la palette." });
+      pushLog("redac", "Rédacteur", "pink", "Gabarit local (modèle indisponible)");
+      pushLog("front", "Dév front", "violet", "Gabarit local (" + (aiProblem ? aiProblem.slice(0, 140) : "modèle indisponible") + ")");
+    }
+  } else {
+    emit({ type: "agent", agent: "redac", state: "done", text: "Aucun modèle disponible : j'utilise le gabarit local." });
+    emit({ type: "agent", agent: "front", state: "done", text: "Gabarit local construit à partir de la palette." });
+    pushLog("redac", "Rédacteur", "pink", "Gabarit local (aucun modèle disponible)");
+    pushLog("front", "Dév front", "violet", "Gabarit local construit");
+  }
+  if (!usedAI) { html = studioHtml(theme, prompt, nameGuess, aiPhoto ? [aiPhoto].concat(ownPhotos) : ownPhotos); }
+
+  emit({ type: "agent", agent: "test", state: "thinking", text: "Je vérifie le HTML, le mobile et les scripts." });
+  const testText = usedAI ? ("Site complet : " + html.length + " caractères, viewport mobile présent, aucun script externe.") : "Gabarit local : structure, viewport mobile et scripts vérifiés.";
+  pushLog("test", "Testeur", "lime", testText);
+  emit({ type: "agent", agent: "test", state: "done", text: testText });
+
+  emit({ type: "agent", agent: "sent", state: "thinking", text: "Je scanne les scripts et les liens." });
+  const bad = scanSafety(html);
+  const sentText = bad.length ? ("Points à corriger : " + bad.join(", ")) : "Aucun script dangereux, aucun cookie, aucun stockage navigateur.";
+  pushLog("sent", "Sentinelle", "steel", sentText);
+  emit({ type: "agent", agent: "sent", state: "done", text: sentText });
+
+  emit({ type: "agent", agent: "assem", state: "thinking", text: "J'harmonise le titre, le thème et l'adresse." });
+  let name = nameGuess;
+  const titleMatch = html.match(/<title[^>]*>([^<]{2,90})<\/title>/i);
+  if (titleMatch && titleMatch[1].trim() && titleMatch[1].trim().toLowerCase() !== "document") name = titleMatch[1].trim();
+  const baseSlug = slugify(name);
+  let slug = baseSlug;
+  if (await env.YIRI_KV.get("site:" + slug)) slug = baseSlug + "-" + id.slice(0, 4);
+  const assemText = "Titre « " + name + " », adresse publique /s/" + slug + ", thème harmonisé.";
+  pushLog("assem", "Assembleur", "amber", assemText);
+  emit({ type: "agent", agent: "assem", state: "done", text: assemText });
+
+  emit({ type: "agent", agent: "deploy", state: "done", text: "Prêt à publier. Le bouton Publier crée l'adresse /s/" + slug + "." });
+  pushLog("deploy", "Déployeur", "emerald", "Prêt à publier");
+
+  const excerpt = prompt.length > 140 ? prompt.slice(0, 137).trimEnd() + "…" : prompt;
+  const project = { id: id, owner: client, name: name, slug: slug, prompt: prompt, html: html, photos: aiPhoto ? [aiPhoto].concat(ownPhotos) : ownPhotos, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, createdAt: now(), updatedAt: now(), published: false, url: null, engine: engine, model: modelLabel, logs: logs, excerpt: excerpt, version: 1, history: [] };
+  await env.YIRI_KV.put("project:" + id, JSON.stringify(project));
+  const idx = await getIndex(env, client); idx.unshift(metaOf(project)); await putIndex(env, client, idx);
+  return project;
+}
+
+async function handleGenerate(request, env, stream) {
+  const b = await request.json().catch(function () { return {}; });
+  const client = String(b.client || ""); const prompt = String(b.prompt || "").trim();
+  if (client.length < 8) return err("identifiant client invalide");
+  if (prompt.length < 8) return err("Décris ton projet en quelques mots de plus.");
+  if (prompt.length > 2500) return err("La description est trop longue (2500 caractères max).");
+  const q = await quotaInfo(env, client);
+  if (q.remaining <= 0) return err("Quota quotidien gratuit atteint (" + q.dailyLimit + "/" + q.dailyLimit + "). Ajoute ta clé OpenRouter dans Applications connectées ou reviens demain.", 429);
+  const ownPhotos = (Array.isArray(b.photos) ? b.photos : []).filter(function (x) { return typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000; }).slice(0, 8);
+  if (!stream) {
+    const events = [];
+    const project = await generateProject(env, client, prompt, ownPhotos, function (ev) { events.push(ev); });
+    await bumpQuota(env, client);
+    const quota = await quotaInfo(env, client);
+    return json({ ok: true, project: project, quota: quota });
+  }
+  return sseResponse(async function (send) {
+    const project = await generateProject(env, client, prompt, ownPhotos, send);
+    await bumpQuota(env, client);
+    const quota = await quotaInfo(env, client);
+    return { project: project, quota: quota };
+  });
+}
+
+async function editProjectCore(env, client, p, instruction, emit) {
+  emit({ type: "agent", agent: "naya", state: "thinking", text: "Je lis la modification demandée." });
+  const instructionShort = instruction.length > 160 ? instruction.slice(0, 157) + "…" : instruction;
+  emit({ type: "agent", agent: "naya", state: "done", text: "Modification comprise : « " + instructionShort + " »." });
+  const model = await getModelFor(env, client);
+  if (!model) throw new Error("Aucun modèle IA disponible. Ouvre Applications connectées → OpenRouter, ou réessaie plus tard.");
+  emit({ type: "agent", agent: "front", state: "working", text: "Je modifie le code du site avec " + model.label + "…" });
+  const sys = "Tu es Yiri, un studio de création de sites web. Tu reçois le code HTML complet d'un site existant et une demande de modification. Applique la modification demandée avec soin, en gardant le style, la palette et tout ce qui n'est pas concerné. Réponds UNIQUEMENT par le nouveau code HTML complet : <!DOCTYPE html> ... </html>, sans markdown ni explication. Contraintes : un seul fichier, pas de script externe, pas de localStorage, pas de cookie, pas d'eval, responsive.";
+  const messages = [ { role: "system", content: sys }, { role: "user", content: "DEMANDE DE MODIFICATION :\n" + instruction + "\n\nSITE ACTUEL (HTML complet) :\n" + p.html } ];
+  let lastEmit = 0;
+  const raw = await streamModelText(model, env, messages, { max_tokens: 4096, temperature: 0.4 }, function (chars) {
+    const t = Date.now();
+    if (t - lastEmit > 600) { lastEmit = t; emit({ type: "progress", agent: "front", text: "Je modifie le code… " + chars + " caractères reçus" }); }
+  });
+  const newHtml = extractHtml(String(raw || ""));
+  const issues = validateHtml(newHtml); const safety = scanSafety(newHtml);
+  if (issues.length || safety.length) throw new Error("La modification n'a pas produit un site valide (" + issues.concat(safety).join(", ") + "). Reformule ta demande plus simplement.");
+  emit({ type: "agent", agent: "front", state: "done", text: "Code modifié (" + newHtml.length + " caractères)." });
+  emit({ type: "agent", agent: "test", state: "thinking", text: "Je vérifie le site modifié." });
+  emit({ type: "agent", agent: "test", state: "done", text: "HTML complet, viewport mobile, aucun script dangereux." });
+  emit({ type: "agent", agent: "sent", state: "done", text: "Aucun script hostile détecté." });
+  const logs = [
+    { agent: "Naya", status: "Modification comprise : « " + instructionShort + " »", tone: "amber", agentId: "naya" },
+    { agent: "Dév front", status: "Code modifié avec " + model.label + " (" + newHtml.length + " caractères)", tone: "violet", agentId: "front" },
+    { agent: "Testeur", status: "HTML complet, viewport mobile vérifiés", tone: "lime", agentId: "test" },
+    { agent: "Sentinelle", status: "Aucun script hostile détecté", tone: "steel", agentId: "sent" }
+  ];
+  p.html = newHtml; p.updatedAt = now(); p.version = (p.version || 1) + 1; p.engine = "modele"; p.model = model.label;
+  p.history = (Array.isArray(p.history) ? p.history : []).concat([{ at: now(), instruction: instructionShort, model: model.label }]).slice(-10);
+  p.logs = logs;
+  await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p));
+  if (p.published) {
+    await env.YIRI_KV.put("site:" + p.slug, p.html);
+    emit({ type: "agent", agent: "deploy", state: "done", text: "Site publié mis à jour à la même adresse." });
+    logs.push({ agent: "Déployeur", status: "Site publié mis à jour", tone: "emerald", agentId: "deploy" });
+  }
+  const idx = await getIndex(env, client); const i = idx.findIndex(function (x) { return x.id === p.id; }); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
+  await bumpQuota(env, client);
+  return p;
+}
+
+async function handleEdit(request, env, url, id) {
+  const b = await request.json().catch(function () { return {}; });
+  const client = String(b.client || ""); const instruction = String(b.instruction || "").trim();
+  if (!client) return err("identifiant client manquant");
+  if (instruction.length < 4) return err("Décris la modification en quelques mots.");
+  if (instruction.length > 1200) return err("Demande trop longue (1200 caractères max).");
+  const p = await env.YIRI_KV.get("project:" + id, "json");
+  if (!p || p.owner !== client) return err("projet introuvable", 404);
+  const q = await quotaInfo(env, client);
+  if (q.remaining <= 0) return err("Quota quotidien gratuit atteint. Réessaie demain ou connecte OpenRouter.", 429);
+  if (!b.stream) {
+    const updated = await editProjectCore(env, client, p, instruction, function () {});
+    const quota = await quotaInfo(env, client);
+    return json({ ok: true, project: updated, quota: quota });
+  }
+  return sseResponse(async function (send) {
+    const updated = await editProjectCore(env, client, p, instruction, send);
+    const quota = await quotaInfo(env, client);
+    return { project: updated, quota: quota };
+  });
+}
+
+async function githubSync(env, client, p) {
+  const rec = await env.YIRI_KV.get("cred:" + client + ":github", "json");
+  if (!rec) return null;
+  let token = ""; try { token = await decryptSecret(rec, env); } catch (e) { return { error: "Jeton GitHub illisible." }; }
+  const H = { "authorization": "Bearer " + token, "accept": "application/vnd.github+json", "user-agent": "YiriStudio", "content-type": "application/json" };
+  const ur = await fetch("https://api.github.com/user", { headers: H });
+  if (!ur.ok) return { error: "Jeton GitHub refusé (" + ur.status + ")." };
+  const u = await ur.json(); const login = u.login;
+  const repo = ("yiri-" + p.slug).slice(0, 60);
+  const rr = await fetch("https://api.github.com/repos/" + login + "/" + repo, { headers: H });
+  if (rr.status === 404) {
+    const cr = await fetch("https://api.github.com/user/repos", { method: "POST", headers: H, body: JSON.stringify({ name: repo, private: false, auto_init: true, description: "Site créé avec Yiri : " + p.name }) });
+    if (!cr.ok && cr.status !== 422) return { error: "Création du dépôt GitHub impossible (" + cr.status + ")." };
+  } else if (!rr.ok) return { error: "Accès au dépôt GitHub refusé (" + rr.status + ")." };
+  let sha = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ex = await fetch("https://api.github.com/repos/" + login + "/" + repo + "/contents/index.html", { headers: H });
+    if (ex.ok) { const ej = await ex.json(); sha = ej.sha; break; }
+    if (ex.status !== 404) break;
+    await new Promise(function (res) { setTimeout(res, 900); });
+  }
+  const payload = { message: "Publication Yiri — " + p.name, content: b64Utf8(p.html), branch: "main" };
+  if (sha) payload.sha = sha;
+  const put = await fetch("https://api.github.com/repos/" + login + "/" + repo + "/contents/index.html", { method: "PUT", headers: H, body: JSON.stringify(payload) });
+  if (!put.ok) { const t = await put.text().catch(function () { return ""; }); return { error: "Écriture GitHub impossible (" + put.status + ") " + t.slice(0, 120) }; }
+  return { repo: "https://github.com/" + login + "/" + repo, login: login, syncedAt: now() };
+}
+
+async function handlePublish(request, env, url) {
+  const b = await request.json().catch(function () { return {}; });
+  const client = String(b.client || ""); const id = String(b.id || "");
+  const p = await env.YIRI_KV.get("project:" + id, "json");
+  if (!p || p.owner !== client) return err("projet introuvable", 404);
+  p.published = true; if (!p.publishedAt) p.publishedAt = now(); p.updatedAt = now();
+  p.yiriUrl = url.origin + "/s/" + p.slug;
+  p.url = p.yiriUrl;
+  await env.YIRI_KV.put("site:" + p.slug, p.html);
+  let msg = "Site publié à l'adresse " + p.yiriUrl + ".";
+  try {
+    const gh = await githubSync(env, client, p);
+    if (gh && gh.repo) { p.github = gh; msg += " Code enregistré dans ton dépôt GitHub : " + gh.repo; }
+    else if (gh && gh.error) { p.github = { error: gh.error }; msg += " GitHub : " + gh.error; }
+  } catch (e) { p.github = { error: (e && e.message) ? e.message : String(e) }; }
+  await env.YIRI_KV.put("project:" + id, JSON.stringify(p));
+  const idx = await getIndex(env, client); const i = idx.findIndex(function (x) { return x.id === id; }); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
+  return json({ ok: true, project: p, message: msg });
+}
+
+async function validateProvider(provider, key, email, authType) {
+  if (provider === "openrouter") {
+    const r = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: "Bearer " + key } });
+    if (!r.ok) return { error: "Clé OpenRouter refusée (" + r.status + ")." };
+    return { ok: true, label: "OpenRouter", extra: {} };
+  }
+  if (provider === "openai") {
+    const r = await fetch("https://api.openai.com/v1/models", { headers: { authorization: "Bearer " + key } });
+    if (!r.ok) return { error: "Clé OpenAI refusée (" + r.status + "). Vérifie la clé et la facturation du projet." };
+    return { ok: true, label: "OpenAI", extra: {} };
+  }
+  if (provider === "github") {
+    if (!/^(gh[pousr]_|github_pat_)/.test(key)) return { error: "GitHub n'accepte plus les mots de passe dans les applications. Colle un jeton personnel (il commence par ghp_ ou github_pat_) à la place du mot de passe." };
+    const r = await fetch("https://api.github.com/user", { headers: { authorization: "Bearer " + key, accept: "application/vnd.github+json", "user-agent": "YiriStudio" } });
+    if (!r.ok) return { error: "Jeton GitHub refusé (" + r.status + ")." };
+    const u = await r.json().catch(function () { return {}; });
+    return { ok: true, label: u.login ? ("GitHub · " + u.login) : "GitHub", extra: { login: u.login || null, email: email || null } };
+  }
+  if (provider === "cloudflare") {
+    const useGlobal = authType === "global" || (email && typeof key === "string" && key.length === 37 && /^[0-9a-f]+$/i.test(key));
+    if (useGlobal && !email) return { error: "Renseigne l'e-mail du compte Cloudflare avec la clé globale." };
+    const headers = useGlobal ? { "X-Auth-Email": email, "X-Auth-Key": key } : { authorization: "Bearer " + key };
+    const r = await fetch("https://api.cloudflare.com/client/v4/user", { headers: headers });
+    if (!r.ok) return { error: "Identifiants Cloudflare refusés (" + r.status + "). Vérifie l'e-mail et la clé, ou utilise un jeton API." };
+    return { ok: true, label: useGlobal ? ("Cloudflare · " + email) : "Cloudflare (jeton API)", extra: { email: email || null, authType: useGlobal ? "global" : "token" } };
+  }
+  return { error: "Application inconnue." };
+}
+
+async function handleFetch(request, env, ctx) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
+  try {
+    if (path === "/api/health" && request.method === "GET") {
+      return json({ ok: true, service: "yiri-mvp", version: "0.2.0", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
+    }
+    if (path === "/api/quota" && request.method === "GET") {
+      const client = url.searchParams.get("client") || "";
+      if (!client) return err("client manquant");
+      return json({ ok: true, quota: await quotaInfo(env, client) });
+    }
+    if (path === "/api/keys" && request.method === "GET") {
+      const client = url.searchParams.get("client") || "";
+      if (!client) return err("client manquant");
+      const keys = []; for (const p of PROVIDERS) keys.push(await keyMeta(env, client, p));
+      return json({ ok: true, keys: keys });
+    }
+    if (path === "/api/keys" && request.method === "POST") {
+      const b = await request.json().catch(function () { return {}; });
+      const client = b.client || ""; const provider = b.provider || ""; const key = b.key || ""; const email = String(b.email || "").trim(); const authType = b.authType || "";
+      if (!client || !provider || !PROVIDERS.includes(provider)) return err("paramètres invalides");
+      if (!key || String(key).length < 16) return err("clé trop courte");
+      const check = await validateProvider(provider, String(key), email, authType);
+      if (check.error) return err(check.error, 400);
+      const enc = await encryptSecret(String(key), env);
+      const rec = Object.assign({}, enc, { label: check.label, last4: String(key).slice(-4), createdAt: now(), email: (check.extra && check.extra.email) || null, authType: (check.extra && check.extra.authType) || null, login: (check.extra && check.extra.login) || null });
+      await env.YIRI_KV.put("cred:" + client + ":" + provider, JSON.stringify(rec));
+      return json({ ok: true, key: { provider: provider, connected: true, label: rec.label, last4: rec.last4, createdAt: rec.createdAt, email: rec.email, authType: rec.authType } });
+    }
+    if (path === "/api/keys" && request.method === "DELETE") {
+      const b = await request.json().catch(function () { return {}; });
+      const client = b.client || url.searchParams.get("client"); const provider = b.provider || url.searchParams.get("provider");
+      if (!client || !provider) return err("paramètres manquants");
+      await env.YIRI_KV.delete("cred:" + client + ":" + provider);
+      return json({ ok: true });
+    }
+    if (path === "/api/projects" && request.method === "GET") {
+      const client = url.searchParams.get("client") || ""; if (!client) return err("client manquant");
+      return json({ ok: true, projects: await getIndex(env, client) });
+    }
+    if (path.startsWith("/api/projects/") && path.endsWith("/edit") && request.method === "POST") {
+      const id = path.split("/")[3];
+      return await handleEdit(request, env, url, id);
+    }
+    if (path.startsWith("/api/projects/") && request.method === "GET") {
+      const id = path.split("/")[3]; const client = url.searchParams.get("client") || "";
+      const p = await env.YIRI_KV.get("project:" + id, "json");
+      if (!p || p.owner !== client) return err("projet introuvable", 404);
+      return json({ ok: true, project: p });
+    }
+    if (path.startsWith("/api/projects/") && path.endsWith("/photos") && request.method === "POST") {
+      const id = path.split("/")[3]; const b = await request.json().catch(function () { return {}; }); const client = String(b.client || "");
+      const p = await env.YIRI_KV.get("project:" + id, "json");
+      if (!p || p.owner !== client) return err("projet introuvable", 404);
+      const incoming = (Array.isArray(b.photos) ? b.photos : []).filter(function (x) { return typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000; }).slice(0, 8);
+      if (!incoming.length) return err("aucune photo valide");
+      p.photos = ((Array.isArray(p.photos) ? p.photos : []).concat(incoming)).slice(-8);
+      p.html = studioHtml(p.theme, p.prompt, p.name, p.photos);
+      p.updatedAt = now(); p.version = (p.version || 1) + 1; p.engine = "gabarit-local";
+      await env.YIRI_KV.put("project:" + id, JSON.stringify(p));
+      if (p.published && p.slug) await env.YIRI_KV.put("site:" + p.slug, p.html);
+      const idx = await getIndex(env, client); const i = idx.findIndex(function (x) { return x.id === id; }); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
+      return json({ ok: true, project: p });
+    }
+    if (path.startsWith("/api/projects/") && request.method === "DELETE") {
+      const id = path.split("/")[3]; const client = url.searchParams.get("client") || "";
+      const p = await env.YIRI_KV.get("project:" + id, "json");
+      if (!p || p.owner !== client) return err("projet introuvable", 404);
+      await env.YIRI_KV.delete("project:" + id);
+      if (p.slug) await env.YIRI_KV.delete("site:" + p.slug);
+      const idx = (await getIndex(env, client)).filter(function (x) { return x.id !== id; }); await putIndex(env, client, idx);
+      return json({ ok: true });
+    }
+    if (path === "/api/generate" && request.method === "POST") return await handleGenerate(request, env, false);
+    if (path === "/api/generate/stream" && request.method === "POST") return await handleGenerate(request, env, true);
+    if (path === "/api/publish" && request.method === "POST") return await handlePublish(request, env, url);
+    if (path.startsWith("/s/") && request.method === "GET") {
+      const slug = decodeURIComponent(path.slice(3)).replace(/[^a-z0-9-]/g, "");
+      const html = await env.YIRI_KV.get("site:" + slug);
+      if (!html) return new Response("<h1>Site introuvable</h1>", { status: 404, headers: { "content-type": "text/html; charset=utf-8" } });
+      return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=30", "x-content-type-options": "nosniff" } });
+    }
+    if (path === "/" && request.method === "GET") {
+      return json({ ok: true, name: "Yiri API", message: "API Yiri 0.2. Accueil : https://yiri-web.pages.dev", health: "/api/health" });
+    }
+    return err("route introuvable", 404);
+  } catch (e) {
+    return json({ ok: false, error: "Erreur interne : " + (e && e.message ? e.message : String(e)) }, 500);
+  }
+}
 
 function researchQueries(prompt) {
   const out = [];
@@ -599,73 +966,5 @@ async function generateUniqueVisual(env, kit, prompt, name, openaiKey) {
   return { image: null, provider: null };
 }
 
-async function handleGenerate(request, env) {
-  const b = await request.json().catch(() => ({}));
-  const client = String(b.client || ""); const prompt = String(b.prompt || "").trim();
-  if (client.length < 8) return err("identifiant client invalide");
-  if (prompt.length < 8) return err("Decris ton projet en quelques mots de plus.");
-  if (prompt.length > 2500) return err("La description est trop longue (2500 caracteres max).");
-  const q = await quotaInfo(env, client);
-  if (q.remaining <= 0) return err("Quota quotidien gratuit atteint (" + q.dailyLimit + "/" + q.dailyLimit + "). Ajoute ta cle OpenRouter dans Applications connectees ou reviens demain.", 429);
-  const id = crypto.randomUUID();
-  const seed = prompt + "|" + id + "|" + Date.now();
-  const theme = themeFor(seed);
-  const meta = themeMeta(theme);
-  const logs = [];
-  logs.push({ agent: "Architecte", status: "Cadrage et plan valides", tone: "blue" });
-  logs.push({ agent: "Rédacteur", status: "Contenu et structure rédigés", tone: "pink" });
-  logs.push({ agent: "Dév front", status: "Interface en cours de génération", tone: "violet" });
 
-  // Clés utilisateur si elles existent
-  let userKey = null;
-  const rec = await env.YIRI_KV.get("cred:" + client + ":openrouter", "json");
-  if (rec) { try { userKey = await decryptSecret(rec, env); } catch (e) { userKey = null; } }
-  let openaiKey = null;
-  const openaiRec = await env.YIRI_KV.get("cred:" + client + ":openai", "json");
-  if (openaiRec) { try { openaiKey = await decryptSecret(openaiRec, env); } catch (e) { openaiKey = null; } }
-
-  const ownPhotos = (Array.isArray(b.photos) ? b.photos : []).filter(x => typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000).slice(0, 8);
-  const research = await researchWeb(prompt);
-  let aiPhoto = null; let imageProvider = null;
-  if (!ownPhotos.length) { try { const visual = await generateUniqueVisual(env, pickSiteKit(prompt), prompt, inferName(prompt), openaiKey); aiPhoto = visual && visual.image ? visual.image : null; imageProvider = visual ? visual.provider : null; } catch (e) { aiPhoto = null; imageProvider = null; } }
-  const photosForSite = aiPhoto ? [aiPhoto].concat(ownPhotos) : ownPhotos;
-  let engine = "studio-yiri";
-  let model = aiPhoto ? "direction créative + " + (imageProvider === "openai" ? "image GPT Image" : "image unique FLUX") : (ownPhotos.length ? "direction créative + photos du client" : "direction créative + photos réelles");
-  let html = studioHtml(theme, prompt, inferName(prompt), photosForSite);
-  let fallbackUsed = false;
-  const researchStatus = research.sources.length ? ("Recherche web : " + research.sources.length + " source(s)") : "Recherche web effectuée";
-  const visualStatus = aiPhoto ? (imageProvider === "openai" ? "image GPT Image générée sur mesure" : "image unique FLUX générée sur mesure") : (ownPhotos.length ? ownPhotos.length + " photo(s) du client intégrée(s)" : "photos réelles sélectionnées");
-  logs.push({ agent: "Chercheur", status: researchStatus + " · " + visualStatus, tone: "blue" });
-  logs.push({ agent: "Testeur", status: "HTML, responsive et sécurité vérifiés", tone: "lime" });
-  let name = inferName(prompt);
-  const titleMatch = html.match(/<title[^>]*>([^<]{2,90})<\/title>/i);
-  if (titleMatch && titleMatch[1].trim() && titleMatch[1].trim().toLowerCase() !== "document") name = titleMatch[1].trim();
-  const baseSlug = slugify(name);
-  let slug = baseSlug;
-  if (await env.YIRI_KV.get("site:" + slug)) slug = baseSlug + "-" + id.slice(0, 4);
-  logs.push({ agent: "Assembleur", status: "Titre, style et fichier harmonisés", tone: "amber" });
-  logs.push({ agent: "Sentinelle", status: "Aucun script hostile détecté", tone: "steel" });
-  logs.push({ agent: "Déployeur", status: "Prêt à publier", tone: "emerald" });
-  const excerpt = prompt.length > 140 ? prompt.slice(0, 137).trimEnd() + "…" : prompt;
-  const project = { id, owner: client, name, slug, prompt, html, photos: photosForSite, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, createdAt: now(), updatedAt: now(), published: false, url: null, engine: fallbackUsed ? "fallback" : engine, model: fallbackUsed ? "moteur de secours local" : model, logs, excerpt };
-  await env.YIRI_KV.put("project:" + id, JSON.stringify(project));
-  const idx = await getIndex(env, client); idx.unshift(metaOf(project)); await putIndex(env, client, idx);
-  await bumpQuota(env, client);
-  const quota = await quotaInfo(env, client);
-  return json({ ok: true, project, quota });
-}
-
-async function handlePublish(request, env, url) {
-  const b = await request.json().catch(() => ({}));
-  const client = String(b.client || ""); const id = String(b.id || "");
-  const p = await env.YIRI_KV.get("project:" + id, "json");
-  if (!p || p.owner !== client) return err("projet introuvable", 404);
-  if (!p.published) {
-    p.published = true; p.publishedAt = now(); p.updatedAt = now();
-    p.url = url.origin + "/s/" + p.slug;
-    await env.YIRI_KV.put("project:" + id, JSON.stringify(p));
-    await env.YIRI_KV.put("site:" + p.slug, p.html);
-    const idx = await getIndex(env, client); const i = idx.findIndex(x => x.id === id); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
-  }
-  return json({ ok: true, project: p });
-}
+export default { async fetch(request, env, ctx) { return handleFetch(request, env, ctx); } };
