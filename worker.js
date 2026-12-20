@@ -1381,6 +1381,8 @@ document.getElementById("btn").addEventListener("click",function(){
     else{msg(okc+" enregistree(s), "+ko+" refusee(s). Corrige les champs en rouge puis reessaie.","bad");}
   }).catch(function(e){btn.disabled=false;msg("Connexion impossible. Verifie le reseau puis reessaie.","bad");});
 });
+var AUTO=/[?&]auto=1/.test(location.search||"");
+if(AUTO){LIST.forEach(function(it){var inp=document.getElementById("k-"+it.id);var timer=null;inp.addEventListener("input",function(){clearTimeout(timer);timer=setTimeout(function(){if(inp.value.trim().length>=16&&!document.getElementById("btn").disabled){document.getElementById("btn").click();}},700);});});}
 loadStatus();
 })();
 </script>
@@ -1394,7 +1396,7 @@ async function handleFetch(request, env, ctx) {
   if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
     if (path === "/api/health" && request.method === "GET") {
-      return json({ ok: true, service: "yiri-mvp", version: "0.7.2", build: "beauty-first", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
+      return json({ ok: true, service: "yiri-mvp", version: "0.7.3", build: "beauty-first", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
     }
     if (path === "/api/quota" && request.method === "GET") {
       const client = url.searchParams.get("client") || "";
