@@ -5,7 +5,7 @@ const CORS = {
   "Access-Control-Allow-Headers": "Content-Type"
 };
 const DAILY_LIMIT = 20;
-const APP_ORIGIN = "https://yiri-1te.pages.dev";
+const APP_ORIGIN = "https://yiri-web.pages.dev";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -340,7 +340,7 @@ async function handleFetch(request, env, ctx) {
         return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", "x-content-type-options": "nosniff" } });
       }
       if (path === "/" && request.method === "GET") {
-        return json({ ok: true, name: "Yiri API", message: "API du MVP Yiri. Interface : https://yiri-1te.pages.dev", health: "/api/health" });
+        return json({ ok: true, name: "Yiri API", message: "API du MVP Yiri. Interface : https://yiri-web.pages.dev", health: "/api/health" });
       }
       return err("route introuvable", 404);
     } catch (e) {
@@ -348,14 +348,9 @@ async function handleFetch(request, env, ctx) {
     }
 }
 
-addEventListener("fetch", (event) => {
-  const env = {
-    YIRI_KV: typeof YIRI_KV !== "undefined" ? YIRI_KV : undefined,
-    AI: typeof AI !== "undefined" ? AI : undefined,
-    YIRI_ENC_KEY: typeof YIRI_ENC_KEY !== "undefined" ? YIRI_ENC_KEY : undefined
-  };
-  event.respondWith(handleFetch(event.request, env, event));
-});
+export default {
+  async fetch(request, env, ctx) { return handleFetch(request, env, ctx); }
+};
 
 async function handleGenerate(request, env) {
   const b = await request.json().catch(() => ({}));
