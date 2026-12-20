@@ -1,4 +1,4 @@
-// Yiri MVP \u2014 Cloudflare Worker
+// Yiri MVP — Cloudflare Worker
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
@@ -26,41 +26,41 @@ function esc(s) {
 }
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return Math.abs(h); }
 
-// 24 palettes \u2014 l'empreinte visuelle du site g\u00e9n\u00e9r\u00e9
+// 24 palettes — l'empreinte visuelle du site généré
 const PALETTES = [
-  ["Terracotta \u00e9ditorial", "#F7EFE5", "#FFF9F1", "#2A1B14", "#7B5A48", "#C25A36", "#65764A"],
+  ["Terracotta éditorial", "#F7EFE5", "#FFF9F1", "#2A1B14", "#7B5A48", "#C25A36", "#65764A"],
   ["Encre et or", "#F6EFDF", "#FFF9EA", "#1E2436", "#6E7184", "#B7791F", "#4F5BD5"],
-  ["For\u00eat profonde", "#E9F6EF", "#F5FCF8", "#0F2E24", "#58796D", "#047857", "#B45309"],
+  ["Forêt profonde", "#E9F6EF", "#F5FCF8", "#0F2E24", "#58796D", "#047857", "#B45309"],
   ["Sable et indigo", "#F5F1E8", "#FFFDF7", "#1A1C3A", "#6B6A88", "#4338CA", "#D97706"],
-  ["Rose poudr\u00e9", "#FFF1F2", "#FFFAFA", "#3B1326", "#8B5A70", "#DB2777", "#7C3AED"],
+  ["Rose poudré", "#FFF1F2", "#FFFAFA", "#3B1326", "#8B5A70", "#DB2777", "#7C3AED"],
   ["Bleu nuit et menthe", "#EAF4FB", "#F7FCFF", "#0B2A45", "#5C7B94", "#0F766E", "#2563EB"],
   ["Citron et charbon", "#FBF9E8", "#FFFFF4", "#22241A", "#6E725F", "#4D7C0F", "#CA8A04"],
   ["Lavande douce", "#F5F1FF", "#FCFAFF", "#241B3A", "#74658F", "#7C3AED", "#EC4899"],
   ["Cuivre et craie", "#FAF4EC", "#FFFBF4", "#26201B", "#8A7766", "#B45309", "#0F766E"],
-  ["Oc\u00e9an profond", "#E6F5F9", "#F4FDFF", "#083344", "#4D7C8A", "#0E7490", "#C2410C"],
-  ["Olive et cr\u00e8me", "#F3F0E2", "#FAF8EE", "#26301D", "#6E7A5A", "#4D7C0F", "#B45309"],
+  ["Océan profond", "#E6F5F9", "#F4FDFF", "#083344", "#4D7C8A", "#0E7490", "#C2410C"],
+  ["Olive et crème", "#F3F0E2", "#FAF8EE", "#26301D", "#6E7A5A", "#4D7C0F", "#B45309"],
   ["Aubergine et or rose", "#F9ECF5", "#FFF7FC", "#351A3B", "#7C5B82", "#BE185D", "#B45309"],
   ["Ardoise et corail", "#EEF2F6", "#F8FAFC", "#172033", "#64748B", "#E11D48", "#0369A1"],
   ["Matcha et riz", "#F4F7EC", "#FBFDF7", "#1E2A1B", "#6D7D63", "#65A30D", "#D97706"],
-  ["Minuit et n\u00e9on", "#F1ECFF", "#FAF7FF", "#261B4D", "#6B5B95", "#7C3AED", "#0891B2"],
+  ["Minuit et néon", "#F1ECFF", "#FAF7FF", "#261B4D", "#6B5B95", "#7C3AED", "#0891B2"],
   ["Papier et bordeaux", "#FBF7F0", "#FFFFFF", "#2A1518", "#8C6568", "#9F1239", "#B7791F"],
   ["Sauge et cuivre", "#EDF2EE", "#F8FBF8", "#20302A", "#6D8076", "#D97757", "#2F6F64"],
-  ["Nuit \u00e9toil\u00e9e et ambre", "#EEF3FB", "#F8FBFF", "#15213B", "#5F6F8C", "#B45309", "#0369A1"],
-  ["Coquelicot et cr\u00e8me", "#FFF7ED", "#FFFCF6", "#3B1510", "#9A6F65", "#DC2626", "#0D9488"],
+  ["Nuit étoilée et ambre", "#EEF3FB", "#F8FBFF", "#15213B", "#5F6F8C", "#B45309", "#0369A1"],
+  ["Coquelicot et crème", "#FFF7ED", "#FFFCF6", "#3B1510", "#9A6F65", "#DC2626", "#0D9488"],
   ["Glacier", "#F0F9FF", "#FFFFFF", "#0C4A6E", "#5B8DA8", "#0284C7", "#06B6D4"],
   ["Graphite et lime", "#EEF5E8", "#F8FCF4", "#1F2A18", "#617054", "#4D7C0F", "#A16207"],
   ["Chocolat et caramel", "#F7EDE3", "#FFF8F1", "#332015", "#755B47", "#B45309", "#92400E"],
-  ["Lilas et p\u00e9trole", "#F7F4FB", "#FFFFFF", "#231B33", "#7D7192", "#6D28D9", "#0F766E"],
-  ["Aurore bor\u00e9ale", "#E9FAF3", "#F6FFFB", "#12352F", "#517873", "#047857", "#7C3AED"]
+  ["Lilas et pétrole", "#F7F4FB", "#FFFFFF", "#231B33", "#7D7192", "#6D28D9", "#0F766E"],
+  ["Aurore boréale", "#E9FAF3", "#F6FFFB", "#12352F", "#517873", "#047857", "#7C3AED"]
 ];
 const FONTS = [
-  ["'Playfair Display', Georgia, serif", "'DM Sans', system-ui, sans-serif", "\u00e9l\u00e9gant \u00e9ditorial"],
+  ["'Playfair Display', Georgia, serif", "'DM Sans', system-ui, sans-serif", "élégant éditorial"],
   ["'Space Grotesk', system-ui, sans-serif", "'Inter', system-ui, sans-serif", "moderne technologique"],
   ["'Fraunces', Georgia, serif", "'Manrope', system-ui, sans-serif", "chaleureux haut de gamme"],
-  ["'Bricolage Grotesque', system-ui, sans-serif", "'Outfit', system-ui, sans-serif", "cr\u00e9atif expressif"],
+  ["'Bricolage Grotesque', system-ui, sans-serif", "'Outfit', system-ui, sans-serif", "créatif expressif"],
   ["'Cormorant Garamond', Georgia, serif", "'Montserrat', system-ui, sans-serif", "luxe sobre"],
   ["'Sora', system-ui, sans-serif", "'Inter', system-ui, sans-serif", "premium lisible"],
-  ["'Libre Baskerville', Georgia, serif", "'Work Sans', system-ui, sans-serif", "\u00e9ditorial classique"],
+  ["'Libre Baskerville', Georgia, serif", "'Work Sans', system-ui, sans-serif", "éditorial classique"],
   ["'Syne', system-ui, sans-serif", "'Plus Jakarta Sans', system-ui, sans-serif", "audacieux contemporain"],
   ["'Lora', Georgia, serif", "'Nunito Sans', system-ui, sans-serif", "doux humain"],
   ["'Outfit', system-ui, sans-serif", "'DM Sans', system-ui, sans-serif", "net convivial"],
@@ -68,18 +68,18 @@ const FONTS = [
   ["'Urbanist', system-ui, sans-serif", "'IBM Plex Sans', system-ui, sans-serif", "institutionnel moderne"]
 ];
 const LAYOUTS = [
-  ["split \u00e9ditorial", "hero en deux colonnes, grand titre \u00e0 gauche, composition graphique \u00e0 droite"],
-  ["manifeste centr\u00e9", "tr\u00e8s grand titre centr\u00e9, filets fins, beaucoup de respiration"],
-  ["immersion plein \u00e9cran", "hero sombre avec d\u00e9grad\u00e9 et carte flottante en verre"],
-  ["grille suisse", "grille asym\u00e9trique, grands num\u00e9ros, blocs align\u00e9s"],
+  ["split éditorial", "hero en deux colonnes, grand titre à gauche, composition graphique à droite"],
+  ["manifeste centré", "très grand titre centré, filets fins, beaucoup de respiration"],
+  ["immersion plein écran", "hero sombre avec dégradé et carte flottante en verre"],
+  ["grille suisse", "grille asymétrique, grands numéros, blocs alignés"],
   ["carte postale", "formes arrondies qui se chevauchent, composition chaleureuse"],
-  ["magazine", "grand titre serif, colonne de m\u00e9tadonn\u00e9es lat\u00e9rale"],
-  ["produit", "hero orient\u00e9 b\u00e9n\u00e9fice avec carte de fonctionnalit\u00e9s"],
-  ["portrait typographique", "monogramme monumental, mise en page tr\u00e8s sobre"],
-  ["vitrine chaleureuse", "texte \u00e0 gauche, collage de formes \u00e0 droite"],
-  ["galerie cin\u00e9tique", "grandes formes diagonales, animation douce au d\u00e9filement"]
+  ["magazine", "grand titre serif, colonne de métadonnées latérale"],
+  ["produit", "hero orienté bénéfice avec carte de fonctionnalités"],
+  ["portrait typographique", "monogramme monumental, mise en page très sobre"],
+  ["vitrine chaleureuse", "texte à gauche, collage de formes à droite"],
+  ["galerie cinétique", "grandes formes diagonales, animation douce au défilement"]
 ];
-const ICONS = ["trait arrondi", "pleins doux", "duotone", "g\u00e9om\u00e9trique", "fine ligne", "badges ronds", "carr\u00e9s arrondis", "\u00e9tincelles"];
+const ICONS = ["trait arrondi", "pleins doux", "duotone", "géométrique", "fine ligne", "badges ronds", "carrés arrondis", "étincelles"];
 
 function themeFor(seed) {
   const h = hashStr(seed);
@@ -94,16 +94,16 @@ function themeMeta(t) { return { paletteName: t.palette[0], bg: t.palette[1], su
 function inferName(prompt) {
   const p = String(prompt || "").replace(/\s+/g, " ").trim();
   const candidates = [];
-  let m = p.match(/\b(?:pour|de)\s+(?:mon|ma|mes|notre|nos|un|une|le|la|les|l['\u2019])?\s*([^.,;:!?]{3,78})/i);
+  let m = p.match(/\b(?:pour|de)\s+(?:mon|ma|mes|notre|nos|un|une|le|la|les|l['’])?\s*([^.,;:!?]{3,78})/i);
   if (m) candidates.push(m[1]);
-  m = p.match(/\b(?:cr\u00e9e|cr\u00e9er|fais|faire|construis|construire|veux|souhaite)\s+(?:un|une)?\s*(?:site(?: web| vitrine)?(?: [a-z\u00e0-\u00ff]+){0,3}\s+)?([^.,;:!?]{3,78})/i);
+  m = p.match(/\b(?:crée|créer|fais|faire|construis|construire|veux|souhaite)\s+(?:un|une)?\s*(?:site(?: web| vitrine)?(?: [a-zà-ÿ]+){0,3}\s+)?([^.,;:!?]{3,78})/i);
   if (m) candidates.push(m[1]);
-  const stop = /\s+(?:\u00e0|au|aux|avec|qui|o\u00f9|pour|et|dans|sur|pr\u00e8s|en ligne|de style|sp\u00e9cialis\u00e9|sp\u00e9cialis\u00e9e)(?=\s|$).*$/i;
+  const stop = /\s+(?:à|au|aux|avec|qui|où|pour|et|dans|sur|près|en ligne|de style|spécialisé|spécialisée)(?=\s|$).*$/i;
   const generic = /^(?:site|site web|site vitrine|application|app|plateforme|projet|nouveau projet)$/i;
   for (let raw of candidates) {
-    let n = raw.replace(/^(?:mon|ma|mes|notre|nos|un|une|le|la|les)\s+/i, "").replace(stop, "").replace(/[\s:\u2013\u2014-]+$/, "").trim();
+    let n = raw.replace(/^(?:mon|ma|mes|notre|nos|un|une|le|la|les)\s+/i, "").replace(stop, "").replace(/[\s:–—-]+$/, "").trim();
     if (generic.test(n) || n.length < 3) continue;
-    const small = new Set(["de","du","des","la","le","les","\u00e0","au","aux","en","et","sur","pour"]);
+    const small = new Set(["de","du","des","la","le","les","à","au","aux","en","et","sur","pour"]);
     n = n.split(/\s+/).slice(0, 6).map((word, i) => (i === 0 || !small.has(word.toLowerCase())) ? word.charAt(0).toUpperCase() + word.slice(1) : word.toLowerCase()).join(" ");
     return n;
   }
@@ -138,9 +138,9 @@ function validateHtml(html) {
 }
 function scanSafety(html) {
   const bad = [];
-  if (/document\.cookie/i.test(html)) bad.push("acc\u00e8s aux cookies");
+  if (/document\.cookie/i.test(html)) bad.push("accès aux cookies");
   if (/localStorage|sessionStorage/i.test(html)) bad.push("stockage navigateur interdit");
-  if (/<script[^>]+src\s*=\s*["']https?:/i.test(html)) bad.push("script externe non autoris\u00e9");
+  if (/<script[^>]+src\s*=\s*["']https?:/i.test(html)) bad.push("script externe non autorisé");
   if (/eval\s*\(/i.test(html)) bad.push("eval interdit");
   return bad;
 }
@@ -214,11 +214,11 @@ async function streamModelText(model, env, messages, opts, onDelta) {
           }
         }
         if (text && text.length >= minLength) return text;
-        lastErr = "r\u00e9ponse vide";
+        lastErr = "réponse vide";
       } else {
         const t = cleanModelText(out);
         if (t && t.length >= minLength) return t;
-        lastErr = "r\u00e9ponse vide";
+        lastErr = "réponse vide";
       }
     } catch (e) { lastErr = e && e.message ? e.message : String(e); }
   }
@@ -228,31 +228,31 @@ async function streamModelText(model, env, messages, opts, onDelta) {
 function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount) {
   const m = themeMeta(theme);
   let imgs = "";
-  if (imgMode === "ai") imgs += "- Photo principale du hero : utilise exactement src=\"__YIRI_MAIN__\" (une image unique g\u00e9n\u00e9r\u00e9e pour ce site sera ins\u00e9r\u00e9e \u00e0 la place).\n";
+  if (imgMode === "ai") imgs += "- Photo principale du hero : utilise exactement src=\"__YIRI_MAIN__\" (une image unique générée pour ce site sera insérée à la place).\n";
   if (imgMode === "photos" && photoCount > 0) {
     imgs += "- Photos du client : utilise exactement __YIRI_PHOTO_1__";
     for (let i = 2; i <= photoCount; i++) imgs += ", __YIRI_PHOTO_" + i + "__";
-    imgs += " comme src d'images (elles seront remplac\u00e9es par les vraies photos).\n";
+    imgs += " comme src d'images (elles seront remplacées par les vraies photos).\n";
   }
   imgs += "- Autres visuels : utilise uniquement ces jetons comme src d'image :";
   for (let i = 1; i <= 4; i++) imgs += " __YIRI_IMG_" + i + "__";
-  imgs += " (photos r\u00e9elles libres de droits, remplac\u00e9es automatiquement).\n";
+  imgs += " (photos réelles libres de droits, remplacées automatiquement).\n";
   let rs = "";
-  if (research && research.summary) rs = "\n\u00c9L\u00c9MENTS DE RECHERCHE (fiables, \u00e0 r\u00e9utiliser sans inventer davantage) :\n" + String(research.summary).slice(0, 500) + "\n";
-  return "Tu es Yiri, un studio de cr\u00e9ation de sites web professionnel. Tu \u00e9cris le code complet d'un site vitrine, en fran\u00e7ais, pour la demande ci-dessous.\n\n" +
-    "DIRECTION VISUELLE IMPOS\u00c9E (\u00e0 respecter strictement) :\n" +
-    "- Palette \u00ab " + m.paletteName + " \u00bb : fond " + m.bg + ", cartes " + m.surface + ", texte " + m.ink + ", texte secondaire " + m.muted + ", accent " + m.accent + ", accent secondaire " + m.accent2 + ".\n" +
+  if (research && research.summary) rs = "\nÉLÉMENTS DE RECHERCHE (fiables, à réutiliser sans inventer davantage) :\n" + String(research.summary).slice(0, 500) + "\n";
+  return "Tu es Yiri, un studio de création de sites web professionnel. Tu écris le code complet d'un site vitrine, en français, pour la demande ci-dessous.\n\n" +
+    "DIRECTION VISUELLE IMPOSÉE (à respecter strictement) :\n" +
+    "- Palette « " + m.paletteName + " » : fond " + m.bg + ", cartes " + m.surface + ", texte " + m.ink + ", texte secondaire " + m.muted + ", accent " + m.accent + ", accent secondaire " + m.accent2 + ".\n" +
     "- Titres : " + m.display + " ; texte courant : " + m.body + ". Charge ces deux polices avec un lien Google Fonts.\n" +
-    "- Structure d'accueil : " + theme.layout[0] + " \u2014 " + theme.layout[1] + ".\n" +
-    "- Ic\u00f4nes : " + m.iconFamily + ", en SVG inline uniquement, traits arrondis, courbures douces (squircle).\n\n" +
+    "- Structure d'accueil : " + theme.layout[0] + " — " + theme.layout[1] + ".\n" +
+    "- Icônes : " + m.iconFamily + ", en SVG inline uniquement, traits arrondis, courbures douces (squircle).\n\n" +
     "CONTRAINTES TECHNIQUES :\n" +
-    "- R\u00e9ponds UNIQUEMENT par le code : <!DOCTYPE html> ... </html>, sans markdown, sans texte avant ni apr\u00e8s.\n" +
+    "- Réponds UNIQUEMENT par le code : <!DOCTYPE html> ... </html>, sans markdown, sans texte avant ni après.\n" +
     "- Un seul fichier : tout le CSS dans <style>, tout le JS dans <script>. Pas de framework, pas de script externe, pas d'emoji.\n" +
     "- Responsive mobile et bureau. N'utilise ni localStorage, ni cookie, ni eval.\n" +
-    "- Design soign\u00e9 et vivant : grands titres, beaucoup d'espace, cartes arrondies, animations discr\u00e8tes, touches de couleur coh\u00e9rentes.\n" +
-    "- Contenu concret adapt\u00e9 \u00e0 la demande, sans inventer de num\u00e9ro de t\u00e9l\u00e9phone, d'adresse pr\u00e9cise ni de prix.\n" +
-    "- Sections : navigation avec nom du site, hero (titre + phrase + bouton), 3 ou 4 cartes de services, section histoire ou m\u00e9thode, galerie, formulaire de contact avec validation JS et message de confirmation, footer avec l'ann\u00e9e.\n" +
-    "- Sois concis : environ 6000 \u00e0 9000 caract\u00e8res de code, propre et sans erreur JavaScript.\n\n" +
+    "- Design soigné et vivant : grands titres, beaucoup d'espace, cartes arrondies, animations discrètes, touches de couleur cohérentes.\n" +
+    "- Contenu concret adapté à la demande, sans inventer de numéro de téléphone, d'adresse précise ni de prix.\n" +
+    "- Sections : navigation avec nom du site, hero (titre + phrase + bouton), 3 ou 4 cartes de services, section histoire ou méthode, galerie, formulaire de contact avec validation JS et message de confirmation, footer avec l'année.\n" +
+    "- Sois concis : environ 6000 à 9000 caractères de code, propre et sans erreur JavaScript.\n\n" +
     "IMAGES :\n" + imgs + rs + "\nDEMANDE DE L'UTILISATEUR :\n" + prompt;
 }
 
@@ -272,106 +272,106 @@ function applyVisualTokens(html, aiPhoto, ownPhotos, kit) {
 
 const SITE_KITS = {
   hotel: {
-    eyebrow: "H\u00f4tellerie & s\u00e9jours",
-    lead: "Des espaces pens\u00e9s pour ralentir, se retrouver et profiter pleinement de chaque moment.",
-    cta: "Pr\u00e9parer mon s\u00e9jour",
-    services: [["Chambres & suites","Des espaces lumineux, calmes et confortables pour bien r\u00e9cup\u00e9rer."],["Table & d\u00e9tente","Une cuisine g\u00e9n\u00e9reuse et des espaces o\u00f9 l\u2019on aime rester."],["\u00c9v\u00e9nements","Un cadre soign\u00e9 pour vos r\u00e9unions, f\u00eates et moments importants."],["Visite sur mesure","Dites-nous ce que vous cherchez, nous vous guidons simplement."]],
-    about: "L\u2019hospitalit\u00e9 se joue dans les d\u00e9tails : un accueil attentif, une chambre agr\u00e9able, un bon repas et l\u2019envie de revenir. D\u00e9couvrez un lieu pens\u00e9 pour votre confort.",
-    values: ["Accueil attentionn\u00e9","Confort r\u00e9el","R\u00e9servation simple"],
+    eyebrow: "Hôtellerie & séjours",
+    lead: "Des espaces pensés pour ralentir, se retrouver et profiter pleinement de chaque moment.",
+    cta: "Préparer mon séjour",
+    services: [["Chambres & suites","Des espaces lumineux, calmes et confortables pour bien récupérer."],["Table & détente","Une cuisine généreuse et des espaces où l’on aime rester."],["Événements","Un cadre soigné pour vos réunions, fêtes et moments importants."],["Visite sur mesure","Dites-nous ce que vous cherchez, nous vous guidons simplement."]],
+    about: "L’hospitalité se joue dans les détails : un accueil attentif, une chambre agréable, un bon repas et l’envie de revenir. Découvrez un lieu pensé pour votre confort.",
+    values: ["Accueil attentionné","Confort réel","Réservation simple"],
     images: ["photo-1566073771259-6a8506099945","photo-1542314831-068cd1dbfeeb","photo-1520250497591-112f2f40a3f4","photo-1551882547-ff40c63fe5fa","photo-1571896349842-33c89424de2d","photo-1590490360182-c33d57733427"],
-    captions: ["L\u2019arriv\u00e9e","La chambre","Le moment du repos","Les espaces communs"]
+    captions: ["L’arrivée","La chambre","Le moment du repos","Les espaces communs"]
   },
   restaurant: {
-    eyebrow: "Cuisine & convivialit\u00e9",
-    lead: "Des saveurs g\u00e9n\u00e9reuses, un accueil chaleureux et l\u2019envie de partager un bon moment autour de la table.",
-    cta: "R\u00e9server une table",
-    services: [["La carte","Des plats pr\u00e9par\u00e9s avec soin, entre classiques aim\u00e9s et cr\u00e9ations de saison."],["Sur place","Un cadre chaleureux pour d\u00e9jeuner, d\u00eener ou simplement prendre un verre."],["\u00c0 emporter","Vos plats favoris pr\u00e9par\u00e9s pour \u00eatre savour\u00e9s o\u00f9 vous voulez."],["Groupes & \u00e9v\u00e9nements","Une formule adapt\u00e9e \u00e0 votre tabl\u00e9e, votre f\u00eate ou votre entreprise."]],
-    about: "Bien manger, c\u2019est simple : de vrais produits, une pr\u00e9paration soign\u00e9e et une \u00e9quipe qui aime recevoir. Installez-vous, on s\u2019occupe du reste.",
-    values: ["Produits choisis","Service chaleureux","Plaisir partag\u00e9"],
+    eyebrow: "Cuisine & convivialité",
+    lead: "Des saveurs généreuses, un accueil chaleureux et l’envie de partager un bon moment autour de la table.",
+    cta: "Réserver une table",
+    services: [["La carte","Des plats préparés avec soin, entre classiques aimés et créations de saison."],["Sur place","Un cadre chaleureux pour déjeuner, dîner ou simplement prendre un verre."],["À emporter","Vos plats favoris préparés pour être savourés où vous voulez."],["Groupes & événements","Une formule adaptée à votre tablée, votre fête ou votre entreprise."]],
+    about: "Bien manger, c’est simple : de vrais produits, une préparation soignée et une équipe qui aime recevoir. Installez-vous, on s’occupe du reste.",
+    values: ["Produits choisis","Service chaleureux","Plaisir partagé"],
     images: ["photo-1517248135467-4c7edcad34c4","photo-1414235077428-338989a2e8c0","photo-1504674900247-0877df9cc836","photo-1552566626-52f8b828add9","photo-1555396273-367ea4eb4db5","photo-1544148103-0773bf10d330"],
-    captions: ["La salle","Le plat signature","La table","L\u2019ambiance"]
+    captions: ["La salle","Le plat signature","La table","L’ambiance"]
   },
   couture: {
     eyebrow: "Mode & sur-mesure",
-    lead: "Des pi\u00e8ces dessin\u00e9es pour vous, coup\u00e9es avec pr\u00e9cision et faites pour vous ressembler.",
+    lead: "Des pièces dessinées pour vous, coupées avec précision et faites pour vous ressembler.",
     cta: "Parler de mon projet",
-    services: [["Cr\u00e9ation sur mesure","Une pi\u00e8ce unique pens\u00e9e selon votre style, votre morphologie et l\u2019occasion."],["Retouches & transformations","Un v\u00eatement retrouve sa juste forme et devient vraiment le v\u00f4tre."],["Collections","Des lignes actuelles, des mati\u00e8res choisies et une finition soign\u00e9e."],["Conseil style","Un accompagnement simple pour trouver les coupes et couleurs qui vous mettent en valeur."]],
-    about: "Chaque v\u00eatement raconte quelque chose de celui ou celle qui le porte. Ici, le temps est pris pour \u00e9couter, dessiner, ajuster et livrer une pi\u00e8ce qui vous pla\u00eet vraiment.",
-    values: ["Finition soign\u00e9e","Coupe personnelle","\u00c9coute r\u00e9elle"],
+    services: [["Création sur mesure","Une pièce unique pensée selon votre style, votre morphologie et l’occasion."],["Retouches & transformations","Un vêtement retrouve sa juste forme et devient vraiment le vôtre."],["Collections","Des lignes actuelles, des matières choisies et une finition soignée."],["Conseil style","Un accompagnement simple pour trouver les coupes et couleurs qui vous mettent en valeur."]],
+    about: "Chaque vêtement raconte quelque chose de celui ou celle qui le porte. Ici, le temps est pris pour écouter, dessiner, ajuster et livrer une pièce qui vous plaît vraiment.",
+    values: ["Finition soignée","Coupe personnelle","Écoute réelle"],
     images: ["photo-1445205170230-053b83016050","photo-1483985988355-763728e1935b","photo-1521572163474-6864f9cf17ab","photo-1537832816519-689ad163238b","photo-1558769132-cb1aea458c5e","photo-1509631179647-0177331693ae"],
-    captions: ["Les mati\u00e8res","Les silhouettes","Le d\u00e9tail","L\u2019atelier"]
+    captions: ["Les matières","Les silhouettes","Le détail","L’atelier"]
   },
   ecole: {
-    eyebrow: "\u00c9ducation & transmission",
-    lead: "Un lieu o\u00f9 apprendre prend du sens, o\u00f9 chacun est accompagn\u00e9 et o\u00f9 les id\u00e9es grandissent.",
+    eyebrow: "Éducation & transmission",
+    lead: "Un lieu où apprendre prend du sens, où chacun est accompagné et où les idées grandissent.",
     cta: "Nous contacter",
-    services: [["Formation","Des enseignements structur\u00e9s et des m\u00e9thodes claires pour progresser."],["Accompagnement","Une \u00e9quipe disponible pour \u00e9couter, guider et encourager chaque apprenant."],["Vie scolaire","Des espaces et des temps forts qui font aussi grandir autrement."],["Orientation","Des r\u00e9ponses concr\u00e8tes pour choisir sereinement son parcours."]],
-    about: "Apprendre demande un cadre solide et une attention sinc\u00e8re. Nous cr\u00e9ons les conditions pour que chaque \u00e9l\u00e8ve avance avec confiance et ouvre de nouveaux choix.",
+    services: [["Formation","Des enseignements structurés et des méthodes claires pour progresser."],["Accompagnement","Une équipe disponible pour écouter, guider et encourager chaque apprenant."],["Vie scolaire","Des espaces et des temps forts qui font aussi grandir autrement."],["Orientation","Des réponses concrètes pour choisir sereinement son parcours."]],
+    about: "Apprendre demande un cadre solide et une attention sincère. Nous créons les conditions pour que chaque élève avance avec confiance et ouvre de nouveaux choix.",
     values: ["Exigence bienveillante","Suivi individuel","Ouverture"],
     images: ["photo-1509062522246-3755977927d7","photo-1523050854058-8df90110c9f1","photo-1503676260728-1c00da094a0b","photo-1497486751825-1233686d5d80","photo-1523240795612-9a054b0db644","photo-1580582932707-520aed937b7b"],
-    captions: ["Apprendre","Grandir","Se d\u00e9passer","La communaut\u00e9"]
+    captions: ["Apprendre","Grandir","Se dépasser","La communauté"]
   },
   sante: {
-    eyebrow: "Sant\u00e9 & bien-\u00eatre",
+    eyebrow: "Santé & bien-être",
     lead: "Une prise en charge claire, humaine et attentive, pour prendre soin de vous avec confiance.",
     cta: "Prendre contact",
-    services: [["Consultation","Une \u00e9coute s\u00e9rieuse et des explications simples pour comprendre et agir."],["Suivi personnalis\u00e9","Un accompagnement dans le temps, adapt\u00e9 \u00e0 chaque situation."],["Pr\u00e9vention","Des conseils pratiques pour pr\u00e9server votre sant\u00e9 au quotidien."],["Patients & familles","Des r\u00e9ponses claires et un accueil rassurant \u00e0 chaque \u00e9tape."]],
-    about: "La sant\u00e9 m\u00e9rite des explications claires, un temps d\u2019\u00e9coute r\u00e9el et une relation de confiance. Nous privil\u00e9gions une approche humaine \u00e0 chaque rendez-vous.",
-    values: ["\u00c9coute","Clart\u00e9","Continuit\u00e9"],
+    services: [["Consultation","Une écoute sérieuse et des explications simples pour comprendre et agir."],["Suivi personnalisé","Un accompagnement dans le temps, adapté à chaque situation."],["Prévention","Des conseils pratiques pour préserver votre santé au quotidien."],["Patients & familles","Des réponses claires et un accueil rassurant à chaque étape."]],
+    about: "La santé mérite des explications claires, un temps d’écoute réel et une relation de confiance. Nous privilégions une approche humaine à chaque rendez-vous.",
+    values: ["Écoute","Clarté","Continuité"],
     images: ["photo-1576091160399-112ba8d25d1d","photo-1519494026892-80bbd2d6fd0d","photo-1544367567-0f2fcb009e0b","photo-1579684385127-1ef15d508118","photo-1505751172876-fa1923c5c528","photo-1532938911079-1b06ac7ceec7"],
-    captions: ["L\u2019accueil","Le soin","Le bien-\u00eatre","Le suivi"]
+    captions: ["L’accueil","Le soin","Le bien-être","Le suivi"]
   },
   commerce: {
     eyebrow: "Boutique & produits",
-    lead: "Des produits choisis avec soin, une exp\u00e9rience simple et un service qui prend le temps de vous conseiller.",
-    cta: "D\u00e9couvrir la boutique",
-    services: [["S\u00e9lection","Des produits utiles et qualitatifs, r\u00e9unis au m\u00eame endroit."],["Conseil","Une \u00e9quipe qui vous aide \u00e0 choisir ce qui correspond r\u00e9ellement \u00e0 votre besoin."],["Commande","Un parcours simple, clair et rassurant du premier clic \u00e0 la r\u00e9ception."],["Service apr\u00e8s-vente","Disponible et attentif avant, pendant et apr\u00e8s votre achat."]],
-    about: "Acheter ne devrait jamais \u00eatre compliqu\u00e9. Nous r\u00e9unissons de beaux produits, des explications honn\u00eates et un accompagnement humain.",
-    values: ["Qualit\u00e9 choisie","Prix justes","Service r\u00e9actif"],
+    lead: "Des produits choisis avec soin, une expérience simple et un service qui prend le temps de vous conseiller.",
+    cta: "Découvrir la boutique",
+    services: [["Sélection","Des produits utiles et qualitatifs, réunis au même endroit."],["Conseil","Une équipe qui vous aide à choisir ce qui correspond réellement à votre besoin."],["Commande","Un parcours simple, clair et rassurant du premier clic à la réception."],["Service après-vente","Disponible et attentif avant, pendant et après votre achat."]],
+    about: "Acheter ne devrait jamais être compliqué. Nous réunissons de beaux produits, des explications honnêtes et un accompagnement humain.",
+    values: ["Qualité choisie","Prix justes","Service réactif"],
     images: ["photo-1441986300917-64674bd600d8","photo-1523275335684-37898b6baf30","photo-1542291026-7eec264c27ff","photo-1542838132-92c53300491e","photo-1526170375885-4d8ecf77b99f","photo-1556742049-0cfed4f6a45d"],
-    captions: ["La s\u00e9lection","Les essentiels","Le d\u00e9tail","La boutique"]
+    captions: ["La sélection","Les essentiels","Le détail","La boutique"]
   },
   association: {
-    eyebrow: "Engagement & communaut\u00e9",
-    lead: "Une initiative utile, port\u00e9e par des personnes engag\u00e9es et ouverte \u00e0 tous ceux qui veulent agir.",
+    eyebrow: "Engagement & communauté",
+    lead: "Une initiative utile, portée par des personnes engagées et ouverte à tous ceux qui veulent agir.",
     cta: "Nous rejoindre",
-    services: [["Notre mission","Des actions concr\u00e8tes pour r\u00e9pondre \u00e0 un besoin r\u00e9el."],["Nos actions","Des projets men\u00e9s sur le terrain avec et pour les communaut\u00e9s."],["Vous impliquer","Donnez du temps, partagez une id\u00e9e ou soutenez une initiative."],["Ensemble","Des partenariats qui renforcent l\u2019impact et font grandir le projet."]],
-    about: "Changer les choses commence par regarder ensemble ce qui compte. Chaque geste utile rapproche d\u2019un r\u00e9sultat concret.",
-    values: ["Action concr\u00e8te","Transparence","Solidarit\u00e9"],
+    services: [["Notre mission","Des actions concrètes pour répondre à un besoin réel."],["Nos actions","Des projets menés sur le terrain avec et pour les communautés."],["Vous impliquer","Donnez du temps, partagez une idée ou soutenez une initiative."],["Ensemble","Des partenariats qui renforcent l’impact et font grandir le projet."]],
+    about: "Changer les choses commence par regarder ensemble ce qui compte. Chaque geste utile rapproche d’un résultat concret.",
+    values: ["Action concrète","Transparence","Solidarité"],
     images: ["photo-1469571486292-0ba58a3f068b","photo-1488521787991-ed7bbaae773c","photo-1509099836639-18ba1795216d","photo-1529156069898-49953e39b3ac","photo-1559027615-cd4628902d4a","photo-1542601906990-b4d3fb778b09"],
     captions: ["Agir","Partager","Soutenir","Ensemble"]
   },
   portfolio: {
-    eyebrow: "Cr\u00e9ation & savoir-faire",
-    lead: "Des id\u00e9es claires, un travail soign\u00e9 et des r\u00e9alisations qui parlent d\u2019elles-m\u00eames.",
+    eyebrow: "Création & savoir-faire",
+    lead: "Des idées claires, un travail soigné et des réalisations qui parlent d’elles-mêmes.",
     cta: "Me contacter",
-    services: [["Direction cr\u00e9ative","Comprendre l\u2019essentiel et proposer une direction juste et personnelle."],["Conception","Transformer une id\u00e9e en r\u00e9sultat concret, lisible et bien fini."],["Accompagnement","Avancer \u00e9tape par \u00e9tape avec des retours clairs et utiles."],["Livraison","Un rendu propre, pr\u00eat \u00e0 \u00eatre partag\u00e9 et utilis\u00e9."]],
-    about: "Chaque projet m\u00e9rite mieux qu\u2019un mod\u00e8le g\u00e9n\u00e9rique. On commence par \u00e9couter, puis on construit ensemble quelque chose de juste, de simple et d\u2019abouti.",
-    values: ["\u00c9coute","Pr\u00e9cision","Style"],
+    services: [["Direction créative","Comprendre l’essentiel et proposer une direction juste et personnelle."],["Conception","Transformer une idée en résultat concret, lisible et bien fini."],["Accompagnement","Avancer étape par étape avec des retours clairs et utiles."],["Livraison","Un rendu propre, prêt à être partagé et utilisé."]],
+    about: "Chaque projet mérite mieux qu’un modèle générique. On commence par écouter, puis on construit ensemble quelque chose de juste, de simple et d’abouti.",
+    values: ["Écoute","Précision","Style"],
     images: ["photo-1497366754035-f200968a6e72","photo-1517245386807-bb43f82c33c4","photo-1522202176988-66273c2fd55f","photo-1521737604893-d14cc237f11d","photo-1486406146926-c627a92ad1ab","photo-1503387762-592deb58ef4e"],
-    captions: ["Le processus","L\u2019atelier","Les id\u00e9es","Le r\u00e9sultat"]
+    captions: ["Le processus","L’atelier","Les idées","Le résultat"]
   },
   default: {
-    eyebrow: "Une adresse \u00e0 d\u00e9couvrir",
-    lead: "Un projet clair, un accueil sinc\u00e8re et un savoir-faire qui met vraiment votre besoin au centre.",
-    cta: "\u00c9changer avec nous",
-    services: [["Votre besoin d\u2019abord","Nous prenons le temps de comprendre ce que vous cherchez."],["Une r\u00e9ponse claire","Des solutions concises et honn\u00eates, sans d\u00e9tour inutile."],["Un travail soign\u00e9","Chaque d\u00e9tail est pens\u00e9 pour un r\u00e9sultat agr\u00e9able et durable."],["Un suivi attentif","Nous restons disponibles pour vous accompagner dans la dur\u00e9e."]],
-    about: "Les meilleures exp\u00e9riences naissent d\u2019une attention sinc\u00e8re. D\u00e9couvrez notre univers et \u00e9crivez-nous pour commencer simplement.",
-    values: ["\u00c9coute","Soin","Fiabilit\u00e9"],
+    eyebrow: "Une adresse à découvrir",
+    lead: "Un projet clair, un accueil sincère et un savoir-faire qui met vraiment votre besoin au centre.",
+    cta: "Échanger avec nous",
+    services: [["Votre besoin d’abord","Nous prenons le temps de comprendre ce que vous cherchez."],["Une réponse claire","Des solutions concises et honnêtes, sans détour inutile."],["Un travail soigné","Chaque détail est pensé pour un résultat agréable et durable."],["Un suivi attentif","Nous restons disponibles pour vous accompagner dans la durée."]],
+    about: "Les meilleures expériences naissent d’une attention sincère. Découvrez notre univers et écrivez-nous pour commencer simplement.",
+    values: ["Écoute","Soin","Fiabilité"],
     images: ["photo-1497366754035-f200968a6e72","photo-1521737604893-d14cc237f11d","photo-1486406146926-c627a92ad1ab","photo-1522202176988-66273c2fd55f","photo-1503387762-592deb58ef4e","photo-1517245386807-bb43f82c33c4"],
-    captions: ["D\u00e9couvrir","Le savoir-faire","Les d\u00e9tails","Le r\u00e9sultat"]
+    captions: ["Découvrir","Le savoir-faire","Les détails","Le résultat"]
   }
 };
 function pickSiteKit(prompt){
   const t = (prompt || "").toLowerCase();
-  if (/h[o\u00f4]tel|r[e\u00e9]sidence|h[e\u00e9]bergement|auberge|villa|lodge|resort/.test(t)) return SITE_KITS.hotel;
-  if (/restaurant|maquis|cuisine|traiteur|p[a\u00e2]tisserie|boulangerie|caf[e\u00e9]|bar\b/.test(t)) return SITE_KITS.restaurant;
-  if (/couture|mode\b|v[e\u00ea]tement|styliste|tailleur|fashion|linge|tissu/.test(t)) return SITE_KITS.couture;
-  if (/[e\u00e9]cole|lyc[e\u00e9]e|coll[e\u00e8]ge|universit[e\u00e9]|formation|cours\b|institut|[e\u00e9]tudiant/.test(t)) return SITE_KITS.ecole;
-  if (/clinique|cabinet|dentiste|m[e\u00e9]decin|pharmacie|sant[e\u00e9]|spa\b|bien-[e\u00ea]tre|th[e\u00e9]rapeute/.test(t)) return SITE_KITS.sante;
-  if (/association|ong\b|humanitaire|communaut[e\u00e9]|solidarit[e\u00e9]|b[e\u00e9]n[e\u00e9]vole/.test(t)) return SITE_KITS.association;
-  if (/portfolio|d[e\u00e9]veloppeur|graphiste|photographe|artiste|musicien|freelance|cr[e\u00e9]atif/.test(t)) return SITE_KITS.portfolio;
-  if (/boutique|magasin|vente|produit|cosm[e\u00e9]tique|accessoire|t[e\u00e9]l[e\u00e9]phone|commerce/.test(t)) return SITE_KITS.commerce;
+  if (/h[oô]tel|r[eé]sidence|h[eé]bergement|auberge|villa|lodge|resort/.test(t)) return SITE_KITS.hotel;
+  if (/restaurant|maquis|cuisine|traiteur|p[aâ]tisserie|boulangerie|caf[eé]|bar\b/.test(t)) return SITE_KITS.restaurant;
+  if (/couture|mode\b|v[eê]tement|styliste|tailleur|fashion|linge|tissu/.test(t)) return SITE_KITS.couture;
+  if (/[eé]cole|lyc[eé]e|coll[eè]ge|universit[eé]|formation|cours\b|institut|[eé]tudiant/.test(t)) return SITE_KITS.ecole;
+  if (/clinique|cabinet|dentiste|m[eé]decin|pharmacie|sant[eé]|spa\b|bien-[eê]tre|th[eé]rapeute/.test(t)) return SITE_KITS.sante;
+  if (/association|ong\b|humanitaire|communaut[eé]|solidarit[eé]|b[eé]n[eé]vole/.test(t)) return SITE_KITS.association;
+  if (/portfolio|d[eé]veloppeur|graphiste|photographe|artiste|musicien|freelance|cr[eé]atif/.test(t)) return SITE_KITS.portfolio;
+  if (/boutique|magasin|vente|produit|cosm[eé]tique|accessoire|t[eé]l[eé]phone|commerce/.test(t)) return SITE_KITS.commerce;
   return SITE_KITS.default;
 }
 function studioHtml(theme, prompt, name, photos = []){
@@ -385,10 +385,10 @@ function studioHtml(theme, prompt, name, photos = []){
   const slug = slugify(name);
   const variant = seed % 3;
   const pic = (i) => own[i] || `https://images.unsplash.com/${kit.images[i % kit.images.length]}?auto=format&fit=crop&w=1500&q=82`;
-  const alt = (i) => `${kit.captions[i % kit.captions.length]} \u2014 ${name}`;
+  const alt = (i) => `${kit.captions[i % kit.captions.length]} — ${name}`;
   const fallback = (i) => `this.onerror=null;this.src='https://picsum.photos/seed/${slug}-${variant}-${i}/1200/900'`;
   const serviceCards = kit.services.map((s,i)=>`<article class="svc-card"><span class="svc-num">0${i+1}</span><h3>${esc(s[0])}</h3><p>${esc(s[1])}</p></article>`).join("");
-  const valueRows = kit.values.map(v=>`<li><span>\u2713</span>${esc(v)}</li>`).join("");
+  const valueRows = kit.values.map(v=>`<li><span>✓</span>${esc(v)}</li>`).join("");
   const galleryCards = kit.captions.slice(0,4).map((c,i)=>`<figure class="g-item g${i+1}"><img src="${pic(i+3)}" alt="${esc(alt(i+1))}" loading="lazy" onerror="${fallback(i+3)}"><figcaption>${esc(c)}</figcaption></figure>`).join("");
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -416,19 +416,19 @@ footer{padding:46px 0;color:var(--muted);font-size:.86rem;display:flex;justify-c
 @media(max-width:620px){h1{font-size:clamp(2.9rem,15vw,4.6rem)}.visual{min-height:420px}.ph.main{width:84%;height:80%}.ph.a{width:47%;height:36%}.ph.b{width:34%;height:24%}.seal{width:92px;height:92px;font-size:.7rem}.services{grid-template-columns:1fr}.gallery-grid{grid-template-columns:1fr;grid-template-rows:auto}.g-item{height:240px}.story-img,.story-img img{min-height:340px}.form-grid{grid-template-columns:1fr}.nav .btn{padding:12px 16px}.sec{padding:60px 0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style></head><body class="variant-${variant}">
-<header class="wrap"><nav class="nav"><a class="brand" href="#"><i>${esc((name||"Y").charAt(0).toUpperCase())}</i>${esc(name)}</a><div class="links"><a href="#services">D\u00e9couvrir</a><a href="#galerie">Galerie</a><a href="#histoire">Notre approche</a><a href="#contact">Contact</a></div><a class="btn primary" href="#contact">${esc(kit.cta)}</a></nav></header>
+<header class="wrap"><nav class="nav"><a class="brand" href="#"><i>${esc((name||"Y").charAt(0).toUpperCase())}</i>${esc(name)}</a><div class="links"><a href="#services">Découvrir</a><a href="#galerie">Galerie</a><a href="#histoire">Notre approche</a><a href="#contact">Contact</a></div><a class="btn primary" href="#contact">${esc(kit.cta)}</a></nav></header>
 <main>
 <section class="wrap hero">
- <div class="hero-copy"><span class="pill"><i></i>${esc(kit.eyebrow)}</span><h1>${esc(name)}<span>.</span></h1><p class="lead">${esc(kit.lead)}</p><div class="actions"><a class="btn primary" href="#contact">${esc(kit.cta)} \u2192</a><a class="btn ghost" href="#services">Voir l\u2019essentiel</a></div><div class="mini-proof"><div><strong>Accueil humain</strong><span>On vous \u00e9coute vraiment</span></div><div><strong>Sur mesure</strong><span>Chaque d\u00e9tail compte</span></div><div><strong>R\u00e9ponse simple</strong><span>Sans d\u00e9tour inutile</span></div></div></div>
- <div class="visual"><figure class="ph main"><img src="${pic(0)}" alt="${esc(alt(0))}" onerror="${fallback(0)}"></figure><figure class="ph a"><img src="${pic(1)}" alt="${esc(alt(1))}" loading="lazy" onerror="${fallback(1)}"></figure><figure class="ph b"><img src="${pic(2)}" alt="${esc(alt(2))}" loading="lazy" onerror="${fallback(2)}"></figure><div class="seal">YIRI<br>CR\u00c9ATION</div></div>
+ <div class="hero-copy"><span class="pill"><i></i>${esc(kit.eyebrow)}</span><h1>${esc(name)}<span>.</span></h1><p class="lead">${esc(kit.lead)}</p><div class="actions"><a class="btn primary" href="#contact">${esc(kit.cta)} →</a><a class="btn ghost" href="#services">Voir l’essentiel</a></div><div class="mini-proof"><div><strong>Accueil humain</strong><span>On vous écoute vraiment</span></div><div><strong>Sur mesure</strong><span>Chaque détail compte</span></div><div><strong>Réponse simple</strong><span>Sans détour inutile</span></div></div></div>
+ <div class="visual"><figure class="ph main"><img src="${pic(0)}" alt="${esc(alt(0))}" onerror="${fallback(0)}"></figure><figure class="ph a"><img src="${pic(1)}" alt="${esc(alt(1))}" loading="lazy" onerror="${fallback(1)}"></figure><figure class="ph b"><img src="${pic(2)}" alt="${esc(alt(2))}" loading="lazy" onerror="${fallback(2)}"></figure><div class="seal">YIRI<br>CRÉATION</div></div>
 </section>
-<div class="marquee"><div>${kit.values.map(v=>`<b>\u2726</b>${esc(v)}`).join(" ")}<b>\u2726</b>${esc(name)}</div></div>
-<section class="wrap sec" id="services"><div class="sec-head"><div><span class="kicker">Ce que nous faisons</span><h2 class="h2">L\u2019essentiel,<br>bien fait.</h2></div><p>Une exp\u00e9rience pens\u00e9e pour aller \u00e0 l\u2019essentiel sans sacrifier la qualit\u00e9, avec une attention sinc\u00e8re port\u00e9e \u00e0 chaque \u00e9tape.</p></div><div class="services">${serviceCards}</div></section>
-<section class="wrap sec" id="galerie"><div class="sec-head"><div><span class="kicker">En images</span><h2 class="h2">L\u2019atmosph\u00e8re.</h2></div><p>Quelques aper\u00e7us de l\u2019univers et du soin apport\u00e9 au cadre.</p></div><div class="gallery-grid">${galleryCards}</div></section>
+<div class="marquee"><div>${kit.values.map(v=>`<b>✦</b>${esc(v)}`).join(" ")}<b>✦</b>${esc(name)}</div></div>
+<section class="wrap sec" id="services"><div class="sec-head"><div><span class="kicker">Ce que nous faisons</span><h2 class="h2">L’essentiel,<br>bien fait.</h2></div><p>Une expérience pensée pour aller à l’essentiel sans sacrifier la qualité, avec une attention sincère portée à chaque étape.</p></div><div class="services">${serviceCards}</div></section>
+<section class="wrap sec" id="galerie"><div class="sec-head"><div><span class="kicker">En images</span><h2 class="h2">L’atmosphère.</h2></div><p>Quelques aperçus de l’univers et du soin apporté au cadre.</p></div><div class="gallery-grid">${galleryCards}</div></section>
 <section class="wrap sec story" id="histoire"><div class="story-img"><img src="${pic(7)}" alt="${esc(alt(3))}" loading="lazy" onerror="${fallback(7)}"></div><div class="story-copy"><span class="kicker">Notre approche</span><h2 class="h2">Simple, juste,<br>humain.</h2><p>${esc(kit.about)}</p><ul class="values">${valueRows}</ul></div></section>
-<section class="wrap sec" id="contact"><div class="cta-panel"><div><span class="kicker">Contact</span><h2 class="h2">Parlons de votre projet.</h2><p>Laissez-nous un message. Nous vous r\u00e9pondrons avec attention.</p></div><form id="contactForm"><div class="form-grid"><input aria-label="Votre nom" placeholder="Votre nom" required><input aria-label="Votre e-mail" type="email" placeholder="Votre e-mail" required><textarea aria-label="Votre message" placeholder="Dites-nous ce que vous souhaitez\u2026" required></textarea><button class="btn" type="submit">Envoyer le message</button></div><div class="ok" id="ok">Merci ! Votre message a bien \u00e9t\u00e9 enregistr\u00e9. Nous revenons vers vous rapidement.</div></form></div></section>
+<section class="wrap sec" id="contact"><div class="cta-panel"><div><span class="kicker">Contact</span><h2 class="h2">Parlons de votre projet.</h2><p>Laissez-nous un message. Nous vous répondrons avec attention.</p></div><form id="contactForm"><div class="form-grid"><input aria-label="Votre nom" placeholder="Votre nom" required><input aria-label="Votre e-mail" type="email" placeholder="Votre e-mail" required><textarea aria-label="Votre message" placeholder="Dites-nous ce que vous souhaitez…" required></textarea><button class="btn" type="submit">Envoyer le message</button></div><div class="ok" id="ok">Merci ! Votre message a bien été enregistré. Nous revenons vers vous rapidement.</div></form></div></section>
 </main>
-<footer class="wrap"><span>\u00a9 ${new Date().getFullYear()} <b>${esc(name)}</b>. Tous droits r\u00e9serv\u00e9s.</span><span>Site cr\u00e9\u00e9 avec Yiri \u00b7 Visuels d\u2019illustration \u00e0 personnaliser</span></footer>
+<footer class="wrap"><span>© ${new Date().getFullYear()} <b>${esc(name)}</b>. Tous droits réservés.</span><span>Site créé avec Yiri · Visuels d’illustration à personnaliser</span></footer>
 <script>document.getElementById('contactForm').addEventListener('submit',function(e){e.preventDefault();if(!this.reportValidity())return;document.getElementById('ok').classList.add('show');this.reset();});</script>
 </body></html>`;
 }
@@ -446,7 +446,7 @@ function metaOf(p) { return { id:p.id, name:p.name, slug:p.slug, themeName:p.the
 async function quotaInfo(env, client) {
   const key = "quota:" + client + ":" + new Date().toISOString().slice(0,10);
   const used = Number((await env.YIRI_KV.get(key)) || 0);
-  return { planMode: "free_period", dailyLimit: DAILY_LIMIT, used, remaining: Math.max(0, DAILY_LIMIT - used), banner: "Yiri est gratuit pendant une p\u00e9riode limit\u00e9e." };
+  return { planMode: "free_period", dailyLimit: DAILY_LIMIT, used, remaining: Math.max(0, DAILY_LIMIT - used), banner: "Yiri est gratuit pendant une période limitée." };
 }
 async function bumpQuota(env, client) {
   const key = "quota:" + client + ":" + new Date().toISOString().slice(0,10);
@@ -455,7 +455,7 @@ async function bumpQuota(env, client) {
   return used;
 }
 
-// --- chiffrement des cl\u00e9s utilisateur ---
+// --- chiffrement des clés utilisateur ---
 function b64(bytes) { let s = ""; const a = new Uint8Array(bytes); for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
 function unb64(s) { const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
 async function aesKey(env) {
@@ -523,14 +523,14 @@ function fallbackBrief(prompt) {
   const low = String(prompt || "").toLowerCase();
   const qs = [];
   qs.push("Quel est le nom exact du projet ou de l'entreprise ?");
-  if (/restaurant|maquis|bar|caf\u00e9|cafe|cuisine|p\u00e2tisserie|patisserie/.test(low)) qs.push("Quels plats ou sp\u00e9cialit\u00e9s veux-tu mettre en avant, et quels sont tes horaires ?");
-  else if (/\u00e9cole|ecole|\u00e9cole|formation|cours|universit\u00e9|universite/.test(low)) qs.push("Quelles classes, formations ou valeurs veux-tu pr\u00e9senter en priorit\u00e9 ?");
-  else if (/portfolio|photographe|artiste|cr\u00e9atif|creatif|designer/.test(low)) qs.push("Quels sont tes meilleurs projets ou r\u00e9alisations \u00e0 montrer, et comment te pr\u00e9sentes-tu en une phrase ?");
-  else if (/boutique|magasin|vente|commerce|salon|coiffure|mode|couture/.test(low)) qs.push("Quels produits ou services veux-tu pr\u00e9senter, avec quels tarifs indicatifs ?");
-  else qs.push("Quelles informations essentielles veux-tu pr\u00e9senter (services, histoire, horaires, tarifs, galerie) ?");
-  qs.push("Quel style pr\u00e9f\u00e8res-tu (sobre et \u00e9l\u00e9gant, chaleureux et color\u00e9, moderne) et as-tu des couleurs \u00e0 imposer ?");
-  qs.push("Quel moyen de contact afficher (t\u00e9l\u00e9phone, WhatsApp, e-mail, adresse) et dans quelle ville es-tu situ\u00e9 ?");
-  return { intro: "Pour que le site te ressemble vraiment, r\u00e9ponds \u00e0 ces quelques questions :", questions: qs.slice(0, 5) };
+  if (/restaurant|maquis|bar|café|cafe|cuisine|pâtisserie|patisserie/.test(low)) qs.push("Quels plats ou spécialités veux-tu mettre en avant, et quels sont tes horaires ?");
+  else if (/école|ecole|école|formation|cours|université|universite/.test(low)) qs.push("Quelles classes, formations ou valeurs veux-tu présenter en priorité ?");
+  else if (/portfolio|photographe|artiste|créatif|creatif|designer/.test(low)) qs.push("Quels sont tes meilleurs projets ou réalisations à montrer, et comment te présentes-tu en une phrase ?");
+  else if (/boutique|magasin|vente|commerce|salon|coiffure|mode|couture/.test(low)) qs.push("Quels produits ou services veux-tu présenter, avec quels tarifs indicatifs ?");
+  else qs.push("Quelles informations essentielles veux-tu présenter (services, histoire, horaires, tarifs, galerie) ?");
+  qs.push("Quel style préfères-tu (sobre et élégant, chaleureux et coloré, moderne) et as-tu des couleurs à imposer ?");
+  qs.push("Quel moyen de contact afficher (téléphone, WhatsApp, e-mail, adresse) et dans quelle ville es-tu situé ?");
+  return { intro: "Pour que le site te ressemble vraiment, réponds à ces quelques questions :", questions: qs.slice(0, 5) };
 }
 function parseBrief(raw, prompt) {
   const t = String(raw || "").replace(/```json|```/gi, "").trim();
@@ -540,25 +540,25 @@ function parseBrief(raw, prompt) {
   if (obj && Array.isArray(obj.questions)) qs = obj.questions.map(function (x) { return typeof x === "string" ? x : (x && x.q ? x.q : (x && x.question ? x.question : "")); }).filter(Boolean);
   if (qs.length < 2) {
     const hits = t.match(/[^?{}\[\]"]+\?/g) || [];
-    qs = hits.map(function (x) { return x.replace(/^[\s,;:"'\u00ab\u00bb\-\d\.\)]+/, "").replace(/^intro\s*:\s*/i, "").replace(/\s+/g, " ").trim(); }).filter(function (q) { return q.length >= 8 && !/^intro/i.test(q); });
+    qs = hits.map(function (x) { return x.replace(/^[\s,;:"'«»\-\d\.\)]+/, "").replace(/^intro\s*:\s*/i, "").replace(/\s+/g, " ").trim(); }).filter(function (q) { return q.length >= 8 && !/^intro/i.test(q); });
   }
   if (qs.length < 2) {
     const m = t.match(/"?questions"?\s*:\s*\[([\s\S]*?)\]/i);
-    if (m) qs = m[1].split(/,\s*(?=["A-Z\u00c0\u00c2\u00c4\u00c7\u00c9\u00c8\u00ca\u00cb\u00ce\u00cf\u00d4\u00d6\u00d9\u00db\u00dc])|",\s*"/).map(function (x) { return x.replace(/^[\s,"']+|[\s,"']+$/g, "").trim(); });
+    if (m) qs = m[1].split(/,\s*(?=["A-ZÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ])|",\s*"/).map(function (x) { return x.replace(/^[\s,"']+|[\s,"']+$/g, "").trim(); });
   }
-  qs = qs.map(function (q) { return String(q).replace(/^["'\u00ab\s]+|["'\u00bb\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 220); }).filter(function (q) { return q.length >= 5; }).slice(0, 5);
+  qs = qs.map(function (q) { return String(q).replace(/^["'«\s]+|["'»\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 220); }).filter(function (q) { return q.length >= 5; }).slice(0, 5);
   if (qs.length < 2) return fallbackBrief(prompt);
   let intro = "";
   if (obj && typeof obj.intro === "string") intro = obj.intro.trim();
   if (!intro) { const mi = t.match(/intro["']?\s*:\s*["']?([^",\n{}\[\]]+)/i); if (mi) intro = mi[1].trim(); }
-  if (!intro) intro = "Pour que le site te ressemble vraiment, r\u00e9ponds \u00e0 ces quelques questions :";
+  if (!intro) intro = "Pour que le site te ressemble vraiment, réponds à ces quelques questions :";
   return { intro: intro.slice(0, 220), questions: qs };
 }
 async function buildBrief(env, client, prompt) {
   const model = await getModelFor(env, client);
   if (!model) { const fb = fallbackBrief(prompt); fb.model = "Questions standard"; return fb; }
-  const sys = "Tu es Naya, strat\u00e8ge de Yiri, un studio de cr\u00e9ation de sites web. On te donne l'id\u00e9e d'un site. Pose entre 3 et 5 questions COURTES, concr\u00e8tes et personnalis\u00e9es pour obtenir les informations qui manquent vraiment avant de g\u00e9n\u00e9rer le site : nom exact, activit\u00e9, informations cl\u00e9s \u00e0 afficher, style ou couleurs, contact, photos, ton. N'inclus aucune question \u00e0 laquelle la demande r\u00e9pond d\u00e9j\u00e0. Chaque question doit tenir en une seule phrase de moins de 140 caract\u00e8res, en fran\u00e7ais, tutoiement. R\u00e9ponds UNIQUEMENT par un objet JSON valide, sans texte autour : {\"intro\":\"une phrase courte\",\"questions\":[\"question 1\",\"question 2\",\"question 3\"]}";
-  const messages = [ { role: "system", content: sys }, { role: "user", content: "Id\u00e9e du site :\n" + prompt } ];
+  const sys = "Tu es Naya, stratège de Yiri, un studio de création de sites web. On te donne l'idée d'un site. Pose entre 3 et 5 questions COURTES, concrètes et personnalisées pour obtenir les informations qui manquent vraiment avant de générer le site : nom exact, activité, informations clés à afficher, style ou couleurs, contact, photos, ton. N'inclus aucune question à laquelle la demande répond déjà. Chaque question doit tenir en une seule phrase de moins de 140 caractères, en français, tutoiement. Réponds UNIQUEMENT par un objet JSON valide, sans texte autour : {\"intro\":\"une phrase courte\",\"questions\":[\"question 1\",\"question 2\",\"question 3\"]}";
+  const messages = [ { role: "system", content: sys }, { role: "user", content: "Idée du site :\n" + prompt } ];
   try { const raw = await streamModelText(model, env, messages, { max_tokens: 520, temperature: 0.5, minLength: 1 }, null); const br = parseBrief(raw, prompt); br.model = model.label; return br; }
   catch (e) { const fb = fallbackBrief(prompt); fb.model = "Questions standard"; return fb; }
 }
@@ -566,10 +566,186 @@ async function handleBrief(request, env) {
   const b = await request.json().catch(function () { return {}; });
   const client = String(b.client || ""); const prompt = String(b.prompt || "").trim();
   if (client.length < 8) return err("identifiant client invalide");
-  if (prompt.length < 8) return err("D\u00e9cris ton projet en quelques mots de plus.");
-  if (prompt.length > 2500) return err("La description est trop longue (2500 caract\u00e8res max).");
+  if (prompt.length < 8) return err("Décris ton projet en quelques mots de plus.");
+  if (prompt.length > 2500) return err("La description est trop longue (2500 caractères max).");
   const brief = await buildBrief(env, client, prompt);
   return json({ ok: true, intro: brief.intro, questions: brief.questions, model: brief.model || "" });
+}
+
+function sigClean(s){
+  return String(s || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#0*39;|&rsquo;|&apos;/gi, "'").replace(/&eacute;/gi, "é").replace(/&egrave;/gi, "è").replace(/&agrave;/gi, "à").replace(/&ccedil;/gi, "ç").replace(/&ocirc;/gi, "ô").replace(/&icirc;/gi, "î").replace(/&ecirc;/gi, "ê").replace(/&u([0-9a-f]{4})/gi, function(_,h){ try{return String.fromCharCode(parseInt(h,16));}catch(e){return "";} }).replace(/\s+/g, " ").trim();
+}
+function sigExtract(sourceHtml, prompt, kit, nameHint){
+  const src = String(sourceHtml || "");
+  const body = src.replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<script[\s\S]*?<\/script>/gi, " ");
+  const tm = src.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = tm ? sigClean(tm[1]) : "";
+  const tokens = []; const re = /<(h[1-4]|p|li|blockquote)[^>]*>([\s\S]*?)<\/\1>/gi; let mm;
+  while ((mm = re.exec(body))) { const txt = sigClean(mm[2]); if (txt && txt.length >= 3) tokens.push({ tag: mm[1].toLowerCase(), text: txt }); }
+  const generic = /^(accueil|services?|nos services|notre histoire|histoire|galerie|contact|menu|envoyer|découvrir|voir|en savoir plus|bienvenue.*|retour|haut)$/i;
+  const seen = {}; const features = []; let pending = "";
+  for (let i = 0; i < tokens.length; i++) {
+    const tk = tokens[i];
+    if (tk.tag === "h2" || tk.tag === "h3" || tk.tag === "h4") pending = tk.text;
+    else if ((tk.tag === "p" || tk.tag === "blockquote") && pending) {
+      const t = pending; pending = "";
+      const k = t.toLowerCase();
+      if (!generic.test(t) && t.length <= 95 && tk.text.length >= 18 && tk.text.length <= 300 && !seen[k]) { seen[k] = 1; features.push([t, tk.text]); }
+    }
+  }
+  const cleanFeatures = features.filter(function(f){ return f[0].length >= 4 && f[1].length >= 18; }).slice(0, 4);
+  const paras = tokens.filter(function(t){ return t.tag === "p" && t.text.length >= 28 && t.text.length <= 460; }).map(function(t){ return t.text; });
+  const tagline = paras.find(function(p){ return !cleanFeatures.some(function(f){ return f[1] === p; }) && p.length >= 24 && p.length <= 170; }) || kit.lead;
+  const about = paras.filter(function(p){ return p.length >= 80 && p !== tagline; }).sort(function(a,b){ return b.length - a.length; })[0] || kit.about;
+  const ptxt = String(prompt || "");
+  let phone = "";
+  const pm = ptxt.match(/(?:Téléphone|Telephone|Tél|Tel|WhatsApp|Contact|Appel)\s*:\s*([+0-9][0-9\s.\-()]{6,22})/i) || ptxt.match(/(?:\+226)[\s.-]?\d{2}[\s.-]?\d{2}[\s.-]?\d{2}[\s.-]?\d{2}/);
+  if (pm) phone = String(pm[1] || pm[0]).trim();
+  let address = ""; const am = ptxt.match(/Adresse\s*:\s*([^\n.<]{4,120})/i); if (am) address = am[1].trim();
+  let hours = ""; const hm = ptxt.match(/(?:heures|horaires)[^:\n]*:\s*([^\n.<]{4,140})/i); if (hm) hours = hm[1].trim();
+  return { title: title, features: cleanFeatures, tagline: tagline, about: about, phone: phone, address: address, hours: hours };
+}
+function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel){
+  const m = (theme && theme.paletteName) ? theme : themeMeta(theme);
+  const kit = pickSiteKit(prompt);
+  const C = sigExtract(sourceHtml, prompt, kit, nameHint);
+  let name = String(nameHint || C.title || inferName(prompt) || "Nouveau projet").replace(/[<>]/g, "").trim();
+  if (!name || name.toLowerCase() === "document") name = "Nouveau projet";
+  const seed = hashStr(prompt + "|" + name);
+  const variant = seed % 3;
+  const dark = isDark(m.bg);
+  const onAccent = isDark(m.accent) ? "#FFFFFF" : "#17101C";
+  const slug = slugify(name);
+  const soft = dark ? "rgba(255,255,255,.14)" : "rgba(34,20,50,.09)";
+  const own = Array.isArray(photos) ? photos.filter(function(x){ return typeof x === "string" && /^(https:\/\/|data:image\/(jpeg|jpg|png|webp);base64,)/i.test(x); }) : [];
+  const noPhoto = /(?:sans\s+photos?|pas\s+de\s+photos?|aucune\s+photo|photos?\s*[:\-]?\s*non\b|\bnon\s+(?:pour\s+les\s+)?photos?)/i.test(String(prompt || ""));
+  const allowPhotos = !noPhoto;
+  const pic = function(i){ return own[i] || ("https://images.unsplash.com/" + kit.images[i % kit.images.length] + "?auto=format&fit=crop&w=1600&q=82"); };
+  const alt = function(i){ return (kit.captions[i % kit.captions.length] || name) + " — " + name; };
+  const fb = function(i){ return "this.onerror=null;this.src='https://picsum.photos/seed/" + slug + "-sig-" + i + "/1400/1000'"; };
+  const features = C.features.slice(0, 4);
+  const fallbacks = kit.services || [];
+  let fIdx = 0;
+  while (features.length < 3 && fallbacks.length) {
+    const f = fallbacks[fIdx % fallbacks.length]; fIdx++;
+    if (!features.some(function(x){ return x[0].toLowerCase() === String(f[0]).toLowerCase(); })) features.push([f[0], f[1]]);
+    if (fIdx > fallbacks.length * 2) break;
+  }
+  if (!features.length) features.push(["Un accueil sur mesure", "Une expérience pensée avec attention pour répondre à l'essentiel."]);
+  const ICONS = [
+    '<path d="M12 2.5l1.9 5.7 6 1L15.1 13l.7 6-3.8-3.1L8.2 19l.7-6-4.8-3.8 6-1z"/>',
+    '<path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/>',
+    '<path d="M12 21s-7-4.3-7-10a4.5 4.5 0 018-2.8A4.5 4.5 0 0119 11c0 5.7-7 10-7 10z"/>',
+    '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    '<path d="M12 3l7 4v5c0 4.4-3 7.8-7 9-4-1.2-7-4.6-7-9V7z"/><path d="M9 12l2 2 4-4"/>',
+    '<path d="M12 3c4 0 7 3 7 7 0 5-7 11-7 11S5 15 5 10c0-4 3-7 7-7z"/><circle cx="12" cy="10" r="2.4"/>',
+    '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    '<path d="M6 3h4l2 5-3 2a13 13 0 006 6l2-3 5 2v4a2 2 0 01-2 2A17 17 0 013 6a2 2 0 012-3z"/>',
+    '<path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/>',
+    '<path d="M4 20c3-9 8-14 16-16-2 8-7 13-16 16z"/><path d="M4 20l7-7"/>',
+    '<path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/>',
+    '<path d="M3 12a9 9 0 1018 0 9 9 0 10-18 0"/><path d="M12 8v8m-4-4h8"/>'
+  ];
+  const svg = function(idx){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[Math.abs(idx) % ICONS.length] + '</svg>'; };
+  const nameWords = name.split(/\s+/).filter(Boolean);
+  const titleHtml = nameWords.length > 1 ? esc(nameWords.slice(0, -1).join(" ")) + ' <span class="grad">' + esc(nameWords[nameWords.length - 1]) + '</span><span class="dot">.</span>' : '<span class="grad">' + esc(name) + '</span><span class="dot">.</span>';
+  const tagline = (C.tagline || kit.lead || "").slice(0, 240);
+  const about = (C.about || kit.about || "").slice(0, 620);
+  const values = (kit.values || []).slice(0, 4).map(function(v){ return '<li><span class="chk">' + svg(4) + '</span>' + esc(v) + '</li>'; }).join("");
+  const proof = (kit.values || []).slice(0, 3).map(function(v){ return '<span class="proof-pill">' + svg(11) + esc(v) + '</span>'; }).join("");
+  const featureCards = features.map(function(f, i){
+    return '<article class="feat" data-reveal>' +
+      '<div class="feat-top"><span class="feat-ico">' + svg(i) + '</span><span class="feat-num">0' + (i + 1) + '</span></div>' +
+      '<div><h3>' + esc(f[0]) + '</h3><p>' + esc(f[1]) + '</p></div>' +
+      '<a class="feat-link" href="#contact" aria-label="En savoir plus">' + svg(6) + '</a>' +
+    '</article>';
+  }).join("");
+  const quoteTile = '<article class="feat feat-quote' + (features.length >= 4 ? ' wide' : '') + '" data-reveal>' +
+    '<div class="stars" aria-hidden="true"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>' +
+    '<p>« ' + esc((kit.lead || tagline).slice(0, 150)) + ' »</p>' +
+    '<div class="quote-by"><span class="q-av">' + esc(name.charAt(0).toUpperCase()) + '</span><span><b>' + esc(name) + '</b><small>L’expérience, en confiance</small></span></div>' +
+  '</article>';
+  const ctaTile = '<article class="feat feat-cta" data-reveal>' +
+    '<span class="feat-ico light">' + svg(6) + '</span>' +
+    '<div><h3>' + esc(kit.cta || "Parlons de votre projet") + '</h3><p>Un échange simple pour donner vie à votre idée.</p></div>' +
+    '<a class="btn light" href="#contact">Écrire maintenant</a>' +
+  '</article>';
+  const galleryImgs = allowPhotos ? [1,2,3,4,5].map(function(n, i){ return '<figure class="g g' + (i + 1) + '" data-reveal><img src="' + pic(n) + '" alt="' + esc(alt(n)) + '" loading="lazy" onerror="' + fb(n) + '"><figcaption>' + esc(kit.captions[(n + 1) % kit.captions.length]) + '</figcaption></figure>'; }).join("") : "";
+  const heroArt = allowPhotos
+    ? '<div class="hero-art" data-reveal>' +
+        '<div class="art-main"><img src="' + pic(0) + '" alt="' + esc(alt(0)) + '" onerror="' + fb(0) + '"><span class="art-cap"><span class="live"></span>' + esc(kit.eyebrow || "L’univers") + '</span></div>' +
+        '<div class="art-secondary"><img src="' + pic(6) + '" alt="' + esc(alt(6)) + '" loading="lazy" onerror="' + fb(6) + '"></div>' +
+        '<div class="art-badge"><span class="badge-ico">' + svg(10) + '</span><span><b>Fait avec soin</b><small>pour vous</small></span></div>' +
+        '<div class="art-rating"><span class="rate-ico">' + svg(0) + '</span><span><b>5,0</b><small>Une expérience qui inspire confiance</small></span></div>' +
+        '<span class="ring r1"></span><span class="ring r2"></span>' +
+      '</div>'
+    : '<div class="hero-art abstract" data-reveal>' +
+        '<div class="abstract-card ac1"><span>' + svg(0) + '</span><b>' + esc(kit.eyebrow || "Création") + '</b><small>Une identité qui vous ressemble</small></div>' +
+        '<div class="abstract-card ac2">' + svg(2) + '<span>' + esc(name) + '</span></div>' +
+        '<div class="abstract-orb o1"></div><div class="abstract-orb o2"></div><div class="abstract-orb o3"></div>' +
+        '<div class="abstract-ring"></div>' +
+      '</div>';
+  const storyVisual = allowPhotos
+    ? '<div class="story-visual" data-reveal><div class="story-img"><img src="' + pic(7) + '" alt="' + esc(alt(7)) + '" loading="lazy" onerror="' + fb(7) + '"></div><div class="story-badge"><span class="badge-ico">' + svg(4) + '</span><span><b>' + esc(kit.values && kit.values[0] ? kit.values[0] : "Qualité") + '</b><small>au quotidien</small></span></div></div>'
+    : '<div class="story-visual abstract-mini" data-reveal><span class="big-ico">' + svg(9) + '</span><b>' + esc(name) + '</b><small>Une approche simple, juste, humaine.</small></div>';
+  const contactRows = [];
+  if (C.phone) contactRows.push('<a class="contact-row" href="tel:' + esc(C.phone.replace(/[^+0-9]/g, "")) + '"><span>' + svg(7) + '</span><span><small>Téléphone</small><b>' + esc(C.phone) + '</b></span></a>');
+  if (C.address) contactRows.push('<div class="contact-row"><span>' + svg(5) + '</span><span><small>Adresse</small><b>' + esc(C.address) + '</b></span></div>');
+  if (C.hours) contactRows.push('<div class="contact-row"><span>' + svg(3) + '</span><span><small>Horaires</small><b>' + esc(C.hours) + '</b></span></div>');
+  if (!contactRows.length) contactRows.push('<div class="contact-row"><span>' + svg(8) + '</span><span><small>Écrivez-nous</small><b>Le formulaire est à votre écoute</b></span></div>');
+  const fontHref = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Space+Grotesk:wght@500;600;700&family=Sora:wght@500;600;700&family=Fraunces:wght@600;700&family=Bricolage+Grotesque:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Libre+Baskerville:wght@400;700&family=Syne:wght@600;700&family=Lora:wght@600;700&family=Outfit:wght@500;600;700&family=Instrument+Serif&family=Urbanist:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Montserrat:wght@500;600;700&family=Work+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap";
+  const H = [];
+  H.push('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">');
+  H.push('<title>' + esc(name) + '</title><meta name="description" content="' + esc(tagline) + '">');
+  H.push('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="' + fontHref + '" rel="stylesheet">');
+  H.push('<style>');
+  H.push(':root{--bg:' + m.bg + ';--surface:' + m.surface + ';--ink:' + m.ink + ';--muted:' + m.muted + ';--accent:' + m.accent + ';--accent2:' + m.accent2 + ';--display:' + m.display + ';--body:' + m.body + ';--on:' + onAccent + ';--soft:' + soft + '}');
+  H.push('*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);background-image:radial-gradient(circle at 7% 4%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 27%),radial-gradient(circle at 94% 10%,color-mix(in srgb,var(--accent2) 24%,transparent),transparent 31%),radial-gradient(circle at 50% 100%,color-mix(in srgb,var(--accent2) 12%,transparent),transparent 38%);background-attachment:fixed;color:var(--ink);font-family:var(--body);line-height:1.62;font-size:17px;overflow-x:hidden;-webkit-font-smoothing:antialiased}');
+  H.push('a{color:inherit;text-decoration:none}img{display:block;max-width:100%}::selection{background:var(--accent);color:var(--on)}.wrap{width:min(1240px,92vw);margin:auto;position:relative;z-index:2}');
+  H.push('.amb{position:fixed;pointer-events:none;filter:blur(80px);opacity:.28;z-index:0;border-radius:50%}.amb.a{width:420px;height:420px;left:-160px;top:8%;background:var(--accent);animation:drift 18s ease-in-out infinite alternate}.amb.b{width:380px;height:380px;right:-140px;top:38%;background:var(--accent2);animation:drift 22s ease-in-out infinite alternate-reverse}.amb.c{width:300px;height:300px;left:34%;bottom:-140px;background:color-mix(in srgb,var(--accent) 70%,var(--accent2));animation:drift 26s ease-in-out infinite alternate}');
+  H.push('.site-header{position:sticky;top:14px;z-index:30;padding-top:14px}.nav-shell{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:10px 12px 10px 16px;border:1px solid color-mix(in srgb,var(--ink) 9%,transparent);border-radius:999px;background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:blur(20px);box-shadow:0 18px 50px -30px color-mix(in srgb,var(--ink) 42%,transparent),inset 0 1px 0 rgba(255,255,255,.75)}');
+  H.push('.brand{display:flex;align-items:center;gap:11px;font-family:var(--display);font-weight:800;font-size:1.18rem;letter-spacing:-.03em;min-width:0}.brand-mark{width:38px;height:38px;flex:0 0 38px;border-radius:13px;display:grid;place-items:center;color:var(--on);background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 10px 24px -10px var(--accent);font-family:var(--display);font-weight:800;font-size:1rem}.brand-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px}.links{display:flex;align-items:center;gap:4px;font-size:.9rem;color:var(--muted)}.links a{padding:9px 13px;border-radius:999px;transition:.2s ease}.links a:hover{color:var(--ink);background:var(--soft)}');
+  H.push('.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:14px 22px;border-radius:999px;font-family:var(--body);font-size:.9rem;font-weight:800;letter-spacing:-.01em;border:1px solid transparent;cursor:pointer;transition:transform .22s ease,box-shadow .22s ease,background .22s ease;white-space:nowrap}.btn:hover{transform:translateY(-2px)}.btn svg{width:17px;height:17px}.btn.primary{background:linear-gradient(120deg,var(--accent),var(--accent2));color:var(--on);box-shadow:0 18px 34px -16px color-mix(in srgb,var(--accent) 80%,transparent)}.btn.primary:hover{box-shadow:0 24px 44px -16px color-mix(in srgb,var(--accent) 90%,transparent)}.btn.ghost{background:color-mix(in srgb,var(--surface) 72%,transparent);border-color:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink);backdrop-filter:blur(12px)}.btn.light{background:var(--surface);color:var(--ink);box-shadow:0 16px 30px -18px rgba(0,0,0,.28)}');
+  H.push('.hero{display:grid;grid-template-columns:1.03fr .97fr;gap:clamp(34px,6vw,80px);align-items:center;padding:clamp(46px,6vw,86px) 0 clamp(54px,7vw,96px);min-height:76vh}.eyebrow{display:inline-flex;align-items:center;gap:9px;width:fit-content;padding:8px 13px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);background:color-mix(in srgb,var(--surface) 72%,transparent);color:var(--accent);font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;backdrop-filter:blur(10px)}.eyebrow .live{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 16%,transparent);animation:pulse 2.4s ease-in-out infinite}');
+  H.push('h1{font-family:var(--display);font-size:clamp(3.15rem,7.6vw,7rem);line-height:.9;letter-spacing:-.065em;margin:22px 0 24px;font-weight:800;text-wrap:balance}.grad{background:linear-gradient(100deg,var(--accent),var(--accent2),var(--accent));background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:shine 8s linear infinite}.dot{color:var(--accent2)}.lead{font-size:clamp(1.05rem,1.5vw,1.24rem);color:var(--muted);max-width:58ch;margin:0}.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}.proof{display:flex;flex-wrap:wrap;gap:9px;margin-top:36px}.proof-pill{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:999px;background:color-mix(in srgb,var(--surface) 65%,transparent);border:1px solid color-mix(in srgb,var(--ink) 8%,transparent);font-size:.78rem;font-weight:700;color:var(--muted);backdrop-filter:blur(8px)}.proof-pill svg{width:14px;height:14px;color:var(--accent)}');
+  H.push('.hero-art{position:relative;min-height:590px}.art-main{position:absolute;right:0;top:0;width:84%;height:88%;border-radius:46px;overflow:hidden;background:var(--surface);box-shadow:0 42px 90px -38px color-mix(in srgb,var(--ink) 58%,transparent);border:1px solid rgba(255,255,255,.32)}.art-main img{width:100%;height:100%;object-fit:cover}.art-main:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(14,10,25,.58))}.art-cap{position:absolute;z-index:2;left:18px;bottom:18px;display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(14px);color:#fff;font-size:.76rem;font-weight:700}.art-cap .live{width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.22)}');
+  H.push('.art-secondary{position:absolute;left:0;bottom:5%;width:47%;height:38%;border-radius:34px;overflow:hidden;border:6px solid var(--bg);background:var(--surface);box-shadow:0 26px 55px -28px rgba(0,0,0,.42);transform:rotate(-1.4deg)}.art-secondary img{width:100%;height:100%;object-fit:cover}.art-badge{position:absolute;z-index:4;left:2%;top:6%;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:22px;background:color-mix(in srgb,var(--surface) 88%,transparent);border:1px solid rgba(255,255,255,.65);backdrop-filter:blur(14px);box-shadow:0 20px 44px -24px rgba(0,0,0,.34);animation:bob 5s ease-in-out infinite}.badge-ico{width:38px;height:38px;flex:0 0 38px;border-radius:13px;display:grid;place-items:center;color:var(--on);background:linear-gradient(135deg,var(--accent),var(--accent2))}.badge-ico svg{width:19px;height:19px}.art-badge b,.art-rating b{display:block;font-family:var(--display);font-size:.86rem;line-height:1.2}.art-badge small,.art-rating small{display:block;font-size:.7rem;color:var(--muted);line-height:1.3}');
+  H.push('.art-rating{position:absolute;z-index:4;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:12px 15px;border-radius:22px;background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid rgba(255,255,255,.65);backdrop-filter:blur(14px);box-shadow:0 22px 48px -24px rgba(0,0,0,.34);max-width:230px;animation:bob 6s ease-in-out infinite reverse}.rate-ico{width:36px;height:36px;flex:0 0 36px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}.rate-ico svg{width:18px;height:18px}.ring{position:absolute;border-radius:50%;border:1px dashed color-mix(in srgb,var(--accent) 40%,transparent);pointer-events:none}.ring.r1{width:150px;height:150px;right:-36px;top:-24px;animation:spin 34s linear infinite}.ring.r2{width:84px;height:84px;left:-22px;bottom:30%;border-style:solid;border-color:color-mix(in srgb,var(--accent2) 35%,transparent)}');
+  H.push('.hero-art.abstract{display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:46px;background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 22%,var(--surface)),color-mix(in srgb,var(--accent2) 26%,var(--surface)));border:1px solid rgba(255,255,255,.55);min-height:540px;box-shadow:0 42px 90px -38px color-mix(in srgb,var(--ink) 42%,transparent)}.abstract-orb{position:absolute;border-radius:50%;filter:blur(4px);opacity:.85}.o1{width:280px;height:280px;right:6%;top:8%;background:linear-gradient(135deg,var(--accent),var(--accent2));animation:drift 12s ease-in-out infinite alternate}.o2{width:180px;height:180px;left:8%;bottom:12%;background:color-mix(in srgb,var(--accent2) 72%,white);animation:drift 15s ease-in-out infinite alternate-reverse}.o3{width:90px;height:90px;left:20%;top:18%;background:var(--accent);opacity:.45}.abstract-ring{position:absolute;width:320px;height:320px;border-radius:50%;border:1px dashed rgba(255,255,255,.5);animation:spin 40s linear infinite}.abstract-card{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px 28px;border-radius:30px;background:color-mix(in srgb,var(--surface) 78%,transparent);border:1px solid rgba(255,255,255,.64);backdrop-filter:blur(18px);box-shadow:0 26px 60px -28px rgba(0,0,0,.28);text-align:center}.abstract-card svg{width:36px;height:36px;color:var(--accent)}.abstract-card b{font-family:var(--display);font-size:1.5rem;letter-spacing:-.03em}.abstract-card small{color:var(--muted);font-size:.82rem}.abstract-card.ac2{position:absolute;right:8%;bottom:10%;flex-direction:row;padding:12px 16px;border-radius:999px}.abstract-card.ac2 svg{width:20px;height:20px}.abstract-card.ac2 span{font-weight:800;font-size:.8rem}');
+  H.push('.marquee-band{margin:0 0 4px;overflow:hidden;transform:rotate(-1.1deg);background:linear-gradient(90deg,var(--accent),var(--accent2));color:var(--on);box-shadow:0 24px 60px -30px color-mix(in srgb,var(--accent) 82%,transparent);border-top:1px solid rgba(255,255,255,.24);border-bottom:1px solid rgba(255,255,255,.18)}.marquee-track{display:flex;width:max-content;animation:marquee 28s linear infinite;padding:15px 0}.marquee-track span{display:inline-flex;align-items:center;gap:26px;padding-right:26px;font-family:var(--display);font-weight:700;font-size:clamp(.86rem,1.4vw,1.05rem);letter-spacing:.01em;white-space:nowrap}.marquee-track b{opacity:.65;font-size:1.1em}');
+  H.push('.sec{padding:clamp(76px,9vw,128px) 0}.sec-head{display:grid;grid-template-columns:1.1fr .65fr;gap:36px;align-items:end;margin-bottom:42px}.kicker{display:inline-flex;align-items:center;gap:9px;color:var(--accent);font-size:.75rem;font-weight:800;letter-spacing:.17em;text-transform:uppercase}.kicker:before{content:"";width:26px;height:2px;border-radius:2px;background:currentColor}.h2{font-family:var(--display);font-size:clamp(2.35rem,4.8vw,4.5rem);line-height:.98;letter-spacing:-.05em;margin:13px 0 0;font-weight:800;text-wrap:balance}.sec-head p{color:var(--muted);margin:0;max-width:44ch}');
+  H.push('.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:17px}.feat{position:relative;grid-column:span 4;min-height:272px;display:flex;flex-direction:column;justify-content:space-between;padding:26px 26px 24px;border-radius:32px;background:color-mix(in srgb,var(--surface) 82%,transparent);border:1px solid rgba(255,255,255,.58);box-shadow:0 24px 55px -36px color-mix(in srgb,var(--ink) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.72);backdrop-filter:blur(14px);overflow:hidden;transition:transform .3s ease,box-shadow .3s ease}.feat:before{content:"";position:absolute;width:180px;height:180px;border-radius:50%;right:-75px;top:-80px;background:linear-gradient(135deg,var(--accent),var(--accent2));opacity:.1;pointer-events:none}.feat:hover{transform:translateY(-5px);box-shadow:0 34px 70px -36px color-mix(in srgb,var(--ink) 52%,transparent)}.feat:nth-child(1){grid-column:span 7;background:linear-gradient(140deg,var(--accent),var(--accent2));color:var(--on);border-color:transparent}.feat:nth-child(2){grid-column:span 5}.feat:nth-child(1):before{background:rgba(255,255,255,.16);opacity:1}.feat:nth-child(1) p{color:inherit;opacity:.86}.feat:nth-child(1) .feat-num,.feat:nth-child(1) .feat-link{border-color:rgba(255,255,255,.34);color:inherit}.feat-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.feat-ico{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--on);box-shadow:0 12px 24px -14px color-mix(in srgb,var(--accent) 80%,transparent)}.feat:nth-child(1) .feat-ico{background:rgba(255,255,255,.2);box-shadow:none}.feat-ico svg{width:23px;height:23px}.feat-ico.light{background:rgba(255,255,255,.22)}.feat-num{font-family:var(--display);font-size:.75rem;font-weight:700;padding:6px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);color:var(--muted)}.feat h3{font-family:var(--display);font-size:clamp(1.25rem,2vw,1.55rem);letter-spacing:-.035em;line-height:1.1;margin:22px 0 9px}.feat p{margin:0;color:var(--muted);font-size:.93rem;line-height:1.55;max-width:48ch}.feat-link{position:absolute;right:20px;bottom:20px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--ink) 13%,transparent);color:var(--ink);transition:.22s ease}.feat-link svg{width:16px;height:16px}.feat-link:hover{background:var(--ink);color:var(--surface);transform:translate(2px,-2px)}');
+  H.push('.feat-cta{background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 86%,var(--ink)),var(--accent2));color:var(--on);border-color:transparent}.feat-cta p{color:inherit;opacity:.84}.feat-cta .feat-ico{margin-bottom:20px}.feat-cta .btn{margin-top:18px;width:fit-content}.feat-quote{background:color-mix(in srgb,var(--surface) 88%,transparent);justify-content:center;gap:14px}.feat-quote.wide{grid-column:span 12;flex-direction:row;align-items:center;justify-content:space-between;gap:30px;min-height:auto;padding:30px 34px}.feat-quote.wide p{max-width:720px;font-family:var(--display);font-size:clamp(1.15rem,2vw,1.55rem);letter-spacing:-.025em;color:var(--ink)}.stars{display:flex;gap:4px;color:var(--accent);font-size:1.07rem;letter-spacing:1px}.feat-quote p{font-family:var(--display);font-size:1.15rem;line-height:1.35;letter-spacing:-.02em;color:var(--ink);margin:0}.quote-by{display:flex;align-items:center;gap:10px}.q-av{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--on);font-weight:800;font-size:.84rem}.quote-by b{display:block;font-size:.8rem}.quote-by small{display:block;color:var(--muted);font-size:.7rem}');
+  H.push('.gallery-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:250px 215px;gap:15px}.g{position:relative;margin:0;border-radius:30px;overflow:hidden;background:var(--surface);min-height:200px}.g img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}.g:hover img{transform:scale(1.07)}.g:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(12,8,24,.5))}.g figcaption{position:absolute;z-index:2;left:14px;bottom:14px;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(12px);color:#fff;font-size:.76rem;font-weight:700}.g1{grid-column:1/3;grid-row:1/3}.g2{grid-column:3/4;grid-row:1}.g3{grid-column:4/5;grid-row:1}.g4{grid-column:3/4;grid-row:2}.g5{grid-column:4/5;grid-row:2}');
+  H.push('.story{display:grid;grid-template-columns:.95fr 1.05fr;gap:clamp(36px,6vw,84px);align-items:center}.story-visual{position:relative}.story-img{border-radius:44px;overflow:hidden;min-height:510px;box-shadow:0 36px 80px -42px color-mix(in srgb,var(--ink) 58%,transparent)}.story-img img{width:100%;height:100%;min-height:510px;object-fit:cover}.story-badge{position:absolute;right:-16px;bottom:26px;display:flex;align-items:center;gap:10px;padding:12px 15px;border-radius:22px;background:color-mix(in srgb,var(--surface) 90%,transparent);border:1px solid rgba(255,255,255,.68);backdrop-filter:blur(16px);box-shadow:0 24px 52px -24px rgba(0,0,0,.34);animation:bob 5.5s ease-in-out infinite}.story-badge b{display:block;font-family:var(--display);font-size:.86rem}.story-badge small{display:block;font-size:.7rem;color:var(--muted)}.story-visual.abstract-mini{min-height:440px;border-radius:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;padding:30px;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 24%,var(--surface)),color-mix(in srgb,var(--accent2) 28%,var(--surface)));border:1px solid rgba(255,255,255,.6);color:var(--ink)}.abstract-mini .big-ico{width:74px;height:74px;border-radius:24px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--on);margin-bottom:8px}.abstract-mini .big-ico svg{width:36px;height:36px}.abstract-mini b{font-family:var(--display);font-size:1.8rem;letter-spacing:-.04em}.abstract-mini small{color:var(--muted)}');
+  H.push('.story-copy .h2{margin-bottom:20px}.story-copy p{color:var(--muted);font-size:1.04rem;max-width:55ch}.values{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:12px}.values li{display:flex;align-items:center;gap:11px;font-weight:750;font-size:.93rem}.chk{width:29px;height:29px;flex:0 0 29px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}.chk svg{width:16px;height:16px}');
+  H.push('.cta-box{position:relative;overflow:hidden;border-radius:46px;padding:clamp(30px,5vw,64px);background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--on);display:grid;grid-template-columns:.88fr 1.12fr;gap:clamp(28px,5vw,60px);align-items:center;box-shadow:0 42px 95px -44px color-mix(in srgb,var(--accent) 84%,transparent)}.cta-box:before,.cta-box:after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.18);pointer-events:none}.cta-box:before{width:420px;height:420px;right:-140px;top:-200px}.cta-box:after{width:260px;height:260px;left:-120px;bottom:-150px}.cta-box .kicker{color:inherit;opacity:.8}.cta-box .h2{color:inherit}.cta-box p{color:inherit;opacity:.84;max-width:38ch}.contact-list{display:grid;gap:9px;margin-top:26px}.contact-row{display:flex;align-items:center;gap:11px;padding:11px 13px;border-radius:18px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(10px);width:fit-content;max-width:100%}.contact-row>span:first-child{width:34px;height:34px;flex:0 0 34px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.18)}.contact-row svg{width:17px;height:17px}.contact-row small{display:block;font-size:.64rem;letter-spacing:.08em;text-transform:uppercase;opacity:.75}.contact-row b{display:block;font-size:.8rem;line-height:1.35;font-weight:700;word-break:break-word}');
+  H.push('.form-card{position:relative;z-index:2;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(16px);border-radius:30px;padding:clamp(18px,2.4vw,28px)}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.form-grid input,.form-grid textarea{width:100%;padding:14px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.14);color:inherit;font:inherit;font-size:.9rem;outline:none;transition:border .2s ease,background .2s ease}.form-grid input:focus,.form-grid textarea:focus{border-color:rgba(255,255,255,.8);background:rgba(255,255,255,.2)}.form-grid input::placeholder,.form-grid textarea::placeholder{color:inherit;opacity:.68}.form-grid textarea{grid-column:1/-1;min-height:116px;resize:vertical}.form-grid .btn{grid-column:1/-1;background:var(--surface);color:var(--ink);box-shadow:none}.ok{display:none;margin-top:10px;font-weight:800;font-size:.86rem}.ok.show{display:block}');
+  H.push('footer{padding:42px 0 48px;color:var(--muted);font-size:.84rem;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}footer b{color:var(--ink)}.foot-brand{display:inline-flex;align-items:center;gap:8px}.foot-brand .brand-mark{width:28px;height:28px;flex:0 0 28px;border-radius:9px;font-size:.78rem}');
+  H.push('[data-reveal]{opacity:0;transform:translateY(24px);transition:opacity .75s cubic-bezier(.2,.7,.2,1),transform .75s cubic-bezier(.2,.7,.2,1)}[data-reveal].in{opacity:1;transform:none}');
+  H.push('@keyframes shine{to{background-position:220% center}}@keyframes marquee{to{transform:translateX(-50%)}}@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}@keyframes drift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(24px,-20px,0) scale(1.08)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{0%,100%{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 16%,transparent)}50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 5%,transparent)}}');
+  H.push('.variant-1 .hero{grid-template-columns:.98fr 1.02fr}.variant-2 .hero{grid-template-columns:1.06fr .94fr}.variant-1 .art-main{right:auto;left:0}.variant-1 .art-secondary{left:auto;right:0}.variant-1 .art-badge{left:auto;right:24%;top:3%}.variant-2 .hero-art{transform:translateY(4px)}');
+  H.push('@media(max-width:980px){.links{display:none}.hero,.story,.cta-box,.sec-head{grid-template-columns:1fr}.hero{gap:42px;padding-top:42px;min-height:auto}.hero-art{min-height:520px}.sec-head{gap:13px}.bento .feat,.feat:nth-child(1),.feat:nth-child(2){grid-column:span 6}.feat-quote.wide{grid-column:span 12}.gallery-grid{grid-template-columns:1fr 1fr;grid-template-rows:230px 210px 220px}.g1{grid-column:1/3;grid-row:1}.g2{grid-column:1/2;grid-row:2}.g3{grid-column:2/3;grid-row:2}.g4{grid-column:1/2;grid-row:3}.g5{grid-column:2/3;grid-row:3}.story-visual{order:1}.story-copy{order:2}.story-img,.story-img img{min-height:380px}.story-badge{right:12px}}');
+  H.push('@media(max-width:640px){body{font-size:16px}.nav-shell{padding:8px 9px 8px 11px;gap:10px}.brand-name{max-width:150px}.nav-shell>.btn{display:none}.hero{padding:36px 0 56px}.hero-art{min-height:440px}.art-main{width:88%;height:84%;border-radius:34px}.art-secondary{width:48%;height:34%;border-radius:25px;border-width:4px}.art-badge{padding:8px 10px;border-radius:17px;left:0;top:2%}.art-badge .badge-ico{width:32px;height:32px;flex-basis:32px;border-radius:11px}.art-rating{padding:9px 11px;border-radius:17px;max-width:190px}.ring.r1{width:100px;height:100px;right:-18px;top:-14px}.actions .btn{flex:1 1 auto}.bento .feat,.feat:nth-child(1),.feat:nth-child(2),.feat-quote.wide{grid-column:span 12;min-height:auto}.feat-quote.wide{flex-direction:column;align-items:flex-start;gap:14px}.gallery-grid{grid-template-columns:1fr;grid-template-rows:auto}.g{height:225px;grid-column:auto!important;grid-row:auto!important}.story-img,.story-img img{min-height:320px;border-radius:34px}.cta-box{border-radius:34px}.form-grid{grid-template-columns:1fr}.form-grid textarea{grid-column:auto}.contact-row{width:100%}.h2{font-size:clamp(2.2rem,11vw,3.2rem)}h1{font-size:clamp(2.95rem,14vw,4.5rem)}.sec{padding:62px 0}.marquee-track span{font-size:.82rem}}');
+  H.push('@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}[data-reveal]{opacity:1!important;transform:none!important}}');
+  H.push('</style></head><body class="variant-' + variant + '">');
+  H.push('<div class="amb a"></div><div class="amb b"></div><div class="amb c"></div>');
+  H.push('<header class="site-header"><div class="wrap"><nav class="nav-shell">');
+  H.push('<a class="brand" href="#top"><span class="brand-mark">' + esc(name.charAt(0).toUpperCase()) + '</span><span class="brand-name">' + esc(name) + '</span></a>');
+  H.push('<div class="links"><a href="#services">Découvrir</a><a href="#galerie">Galerie</a><a href="#histoire">Notre approche</a><a href="#contact">Contact</a></div>');
+  H.push('<a class="btn primary" href="#contact">' + esc(kit.cta || "Nous écrire") + ' ' + svg(6) + '</a>');
+  H.push('</nav></div></header><main id="top">');
+  H.push('<section class="wrap hero"><div class="hero-copy"><span class="eyebrow"><span class="live"></span>' + esc(kit.eyebrow || "Expérience sur mesure") + '</span><h1>' + titleHtml + '</h1><p class="lead">' + esc(tagline) + '</p><div class="actions"><a class="btn primary" href="#contact">' + esc(kit.cta || "Démarrer") + ' ' + svg(6) + '</a><a class="btn ghost" href="#services">Voir l’univers ' + svg(6) + '</a></div><div class="proof">' + proof + '</div></div>' + heroArt + '</section>');
+  const marqueeWords = (kit.values && kit.values.length ? kit.values : ["Sur mesure", "Avec soin", "Pour durer"]).concat([name]).map(function(w){ return '<span><b>✦</b>' + esc(w) + '</span>'; }).join("");
+  H.push('<div class="marquee-band"><div class="marquee-track">' + marqueeWords + marqueeWords + '</div></div>');
+  H.push('<section class="wrap sec" id="services"><div class="sec-head"><div><span class="kicker">' + esc(kit.eyebrow || "Ce que nous faisons") + '</span><h2 class="h2">L’essentiel,<br><span class="grad">bien fait.</span></h2></div><p>Une expérience pensée pour aller à l’essentiel sans sacrifier la qualité, avec une attention sincère portée à chaque étape.</p></div><div class="bento">' + featureCards + ctaTile + quoteTile + '</div></section>');
+  if (allowPhotos) H.push('<section class="wrap sec" id="galerie"><div class="sec-head"><div><span class="kicker">En images</span><h2 class="h2">L’atmosphère,<br><span class="grad">en un regard.</span></h2></div><p>Quelques aperçus de l’univers et du soin apporté au cadre.</p></div><div class="gallery-grid">' + galleryImgs + '</div></section>');
+  H.push('<section class="wrap sec story" id="histoire">' + storyVisual + '<div class="story-copy"><span class="kicker">Notre approche</span><h2 class="h2">Simple, juste,<br><span class="grad">humain.</span></h2><p>' + esc(about) + '</p><ul class="values">' + values + '</ul></div></section>');
+  H.push('<section class="wrap sec" id="contact"><div class="cta-box"><div><span class="kicker">Contact</span><h2 class="h2">Parlons de votre projet.</h2><p>Laissez-nous un message. Nous vous répondrons avec attention.</p><div class="contact-list">' + contactRows.join("") + '</div></div><form id="contactForm" class="form-card"><div class="form-grid"><input aria-label="Votre nom" placeholder="Votre nom" required><input aria-label="Votre e-mail" type="email" placeholder="Votre e-mail" required><textarea aria-label="Votre message" placeholder="Dites-nous ce que vous souhaitez…" required></textarea><button class="btn" type="submit">Envoyer le message ' + svg(6) + '</button></div><div class="ok" id="ok">Merci ! Votre message a bien été enregistré. Nous revenons vers vous rapidement.</div></form></div></section>');
+  H.push('</main><footer class="wrap"><span class="foot-brand"><span class="brand-mark">' + esc(name.charAt(0).toUpperCase()) + '</span><b>' + esc(name) + '</b></span><span>© ' + new Date().getFullYear() + ' ' + esc(name) + ' — Tous droits réservés</span><span>Design signature par Yiri' + (aiLabel ? ' · textes assistés par IA' : '') + '</span></footer>');
+  H.push('<script>(function(){var els=document.querySelectorAll("[data-reveal]");if("IntersectionObserver" in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);}});},{threshold:.12});els.forEach(function(el){io.observe(el);});}else{els.forEach(function(el){el.classList.add("in");});}var f=document.getElementById("contactForm");if(f){f.addEventListener("submit",function(e){e.preventDefault();if(!f.reportValidity())return;var ok=document.getElementById("ok");if(ok)ok.classList.add("show");f.reset();});}})();</script>');
+  H.push('</body></html>');
+  return H.join("");
 }
 
 async function generateProject(env, client, prompt, ownPhotos, emit) {
@@ -582,23 +758,24 @@ async function generateProject(env, client, prompt, ownPhotos, emit) {
   const logs = [];
   const pushLog = function (agentId, agentName, tone, status) { logs.push({ agent: agentName, status: status, tone: tone, agentId: agentId }); };
 
-  emit({ type: "agent", agent: "naya", state: "thinking", text: "Je lis ta demande et je rep\u00e8re le type de projet." });
+  emit({ type: "agent", agent: "naya", state: "thinking", text: "Je lis ta demande et je repère le type de projet." });
   const kindText = kit && kit.eyebrow ? kit.eyebrow : "projet";
-  const naya = "Projet identifi\u00e9 : " + kindText + (nameGuess && nameGuess !== "Nouveau projet" ? " \u2014 \u00ab " + nameGuess + " \u00bb" : "") + ". Objectif : une page unique claire (pr\u00e9sentation, services, galerie, contact).";
+  const naya = "Projet identifié : " + kindText + (nameGuess && nameGuess !== "Nouveau projet" ? " — « " + nameGuess + " »" : "") + ". Objectif : une page unique claire (présentation, services, galerie, contact).";
   pushLog("naya", "Naya", "amber", naya);
   emit({ type: "agent", agent: "naya", state: "done", text: naya });
 
-  emit({ type: "agent", agent: "archi", state: "thinking", text: "Je trace le plan et l'identit\u00e9 visuelle." });
+  emit({ type: "agent", agent: "archi", state: "thinking", text: "Je trace le plan et l'identité visuelle." });
   const fontA = String(meta.display).split(",")[0].replace(/'/g, "");
   const fontB = String(meta.body).split(",")[0].replace(/'/g, "");
-  const archi = "Palette \u00ab " + meta.paletteName + " \u00bb, polices " + fontA + " + " + fontB + ", structure \u00ab " + meta.layout + " \u00bb, ic\u00f4nes " + meta.iconFamily + ".";
+  const archi = "Palette « " + meta.paletteName + " », polices " + fontA + " + " + fontB + ", structure « " + meta.layout + " », icônes " + meta.iconFamily + ".";
   pushLog("archi", "Architecte", "blue", archi);
   emit({ type: "agent", agent: "archi", state: "done", text: archi });
 
-  emit({ type: "agent", agent: "search", state: "thinking", text: "Je cherche des informations fiables et je pr\u00e9pare les visuels." });
+  emit({ type: "agent", agent: "search", state: "thinking", text: "Je cherche des informations fiables et je prépare les visuels." });
   const research = await researchWeb(prompt).catch(function () { return { summary: "", sources: [], query: "" }; });
   let aiPhoto = null; let imageProvider = null;
-  if (!ownPhotos.length) {
+  const noPhotoAsked = /(?:sans\s+photos?|pas\s+de\s+photos?|aucune\s+photo|photos?\s*[:\-]?\s*non\b|\bnon\s+(?:pour\s+les\s+)?photos?)/i.test(prompt);
+  if (!ownPhotos.length && !noPhotoAsked) {
     try {
       const openaiKey = await getOpenAIKey(env, client);
       const visual = await generateUniqueVisual(env, kit, prompt, nameGuess, openaiKey);
@@ -607,8 +784,8 @@ async function generateProject(env, client, prompt, ownPhotos, emit) {
   }
   const ownStored = await persistImages(env, "", ownPhotos); const ownUrls = ownStored.photos;
   let aiPhotoUrl = null; if (aiPhoto) { const aiStored = await persistImages(env, "", [aiPhoto]); aiPhotoUrl = aiStored.photos[0] || null; }
-  const searchNote = research.sources.length ? (research.sources.length + " source(s) consult\u00e9e(s) : " + research.sources.slice(0, 3).map(function (s) { return s.title; }).join(" \u00b7 ")) : "Aucune source web pertinente trouv\u00e9e ; je m'appuie sur ta demande.";
-  const imgNote = aiPhoto ? ("Image principale g\u00e9n\u00e9r\u00e9e par " + (imageProvider === "openai" ? "GPT Image (OpenAI)" : "FLUX (gratuit, Cloudflare)")) : (ownPhotos.length ? (ownPhotos.length + " photo(s) du client int\u00e9gr\u00e9e(s)") : "Visuels libres de droits s\u00e9lectionn\u00e9s");
+  const searchNote = research.sources.length ? (research.sources.length + " source(s) consultée(s) : " + research.sources.slice(0, 3).map(function (s) { return s.title; }).join(" · ")) : "Aucune source web pertinente trouvée ; je m'appuie sur ta demande.";
+  const imgNote = aiPhoto ? ("Image principale générée par " + (imageProvider === "openai" ? "GPT Image (OpenAI)" : "FLUX (gratuit, Cloudflare)")) : (ownPhotos.length ? (ownPhotos.length + " photo(s) du client intégrée(s)") : "Visuels libres de droits sélectionnés");
   const searchText = searchNote + ". " + imgNote + ".";
   pushLog("search", "Chercheur", "blue", searchText);
   emit({ type: "agent", agent: "search", state: "done", text: searchText });
@@ -616,15 +793,15 @@ async function generateProject(env, client, prompt, ownPhotos, emit) {
   const model = await getModelFor(env, client);
   let html = ""; let engine = "gabarit-local"; let modelLabel = "gabarit local"; let usedAI = false; let aiProblem = "";
   if (model) {
-    emit({ type: "agent", agent: "redac", state: "working", text: "Je r\u00e9dige les textes avec " + model.label + "." });
-    emit({ type: "agent", agent: "front", state: "working", text: "Je g\u00e9n\u00e8re le site avec " + model.label + "\u2026" });
+    emit({ type: "agent", agent: "redac", state: "working", text: "Je rédige les textes avec " + model.label + "." });
+    emit({ type: "agent", agent: "front", state: "working", text: "Je génère le site avec " + model.label + "…" });
     const imgMode = ownPhotos.length ? "photos" : (aiPhoto ? "ai" : "stock");
     const messages = [ { role: "system", content: siteSystemPrompt(theme, prompt, kit, research, imgMode, ownPhotos.length) }, { role: "user", content: prompt } ];
     let lastEmit = 0;
     try {
       const raw = await streamModelText(model, env, messages, { max_tokens: 4096, temperature: 0.7 }, function (chars) {
         const t = Date.now();
-        if (t - lastEmit > 600) { lastEmit = t; emit({ type: "progress", agent: "front", text: "J'\u00e9cris le code du site\u2026 " + chars + " caract\u00e8res re\u00e7us" }); }
+        if (t - lastEmit > 600) { lastEmit = t; emit({ type: "progress", agent: "front", text: "J'écris le code du site… " + chars + " caractères reçus" }); }
       });
       let candidate = extractHtml(String(raw || ""));
       candidate = applyVisualTokens(candidate, aiPhotoUrl, ownUrls, kit);
@@ -634,55 +811,59 @@ async function generateProject(env, client, prompt, ownPhotos, emit) {
       else { aiProblem = issues.concat(safety).join(", "); }
     } catch (e) { aiProblem = (e && e.message) ? e.message : String(e); }
     if (usedAI) {
-      emit({ type: "agent", agent: "redac", state: "done", text: "Textes r\u00e9dig\u00e9s par " + modelLabel + "." });
-      pushLog("redac", "R\u00e9dacteur", "pink", "Textes r\u00e9dig\u00e9s par " + modelLabel);
+      emit({ type: "agent", agent: "redac", state: "done", text: "Textes rédigés par " + modelLabel + "." });
+      pushLog("redac", "Rédacteur", "pink", "Textes rédigés par " + modelLabel);
     } else {
-      emit({ type: "agent", agent: "redac", state: "done", text: "Le mod\u00e8le n'a pas abouti ; je passe au gabarit local." });
-      emit({ type: "agent", agent: "front", state: "done", text: "Gabarit local construit \u00e0 partir de la palette." });
-      pushLog("redac", "R\u00e9dacteur", "pink", "Gabarit local (mod\u00e8le indisponible)");
-      pushLog("front", "D\u00e9v front", "violet", "Gabarit local (" + (aiProblem ? aiProblem.slice(0, 140) : "mod\u00e8le indisponible") + ")");
+      emit({ type: "agent", agent: "redac", state: "done", text: "Le modèle n'a pas abouti ; je passe au gabarit local." });
+      emit({ type: "agent", agent: "front", state: "done", text: "Gabarit local construit à partir de la palette." });
+      pushLog("redac", "Rédacteur", "pink", "Gabarit local (modèle indisponible)");
+      pushLog("front", "Dév front", "violet", "Gabarit local (" + (aiProblem ? aiProblem.slice(0, 140) : "modèle indisponible") + ")");
     }
   } else {
-    emit({ type: "agent", agent: "redac", state: "done", text: "Aucun mod\u00e8le disponible : j'utilise le gabarit local." });
-    emit({ type: "agent", agent: "front", state: "done", text: "Gabarit local construit \u00e0 partir de la palette." });
-    pushLog("redac", "R\u00e9dacteur", "pink", "Gabarit local (aucun mod\u00e8le disponible)");
-    pushLog("front", "D\u00e9v front", "violet", "Gabarit local construit");
+    emit({ type: "agent", agent: "redac", state: "done", text: "Aucun modèle disponible : j'utilise le gabarit local." });
+    emit({ type: "agent", agent: "front", state: "done", text: "Gabarit local construit à partir de la palette." });
+    pushLog("redac", "Rédacteur", "pink", "Gabarit local (aucun modèle disponible)");
+    pushLog("front", "Dév front", "violet", "Gabarit local construit");
   }
-  if (!usedAI) { html = studioHtml(theme, prompt, nameGuess, aiPhotoUrl ? [aiPhotoUrl].concat(ownUrls) : ownUrls); }
   const photoUrls = aiPhotoUrl ? [aiPhotoUrl].concat(ownUrls) : ownUrls;
+  const sourceHtml = usedAI ? html : "";
+  let finalName = nameGuess;
+  const sourceTitle = String(sourceHtml || "").match(/<title[^>]*>([\s\S]{2,100}?)<\/title>/i);
+  if (sourceTitle && sigClean(sourceTitle[1]) && sigClean(sourceTitle[1]).toLowerCase() !== "document") finalName = sigClean(sourceTitle[1]);
+  html = signatureHtml(theme, prompt, finalName, photoUrls, sourceHtml, usedAI ? modelLabel : "");
   if (usedAI) {
-    emit({ type: "agent", agent: "front", state: "done", text: "Page HTML g\u00e9n\u00e9r\u00e9e par " + modelLabel + " (" + html.length + " caract\u00e8res, images servies \u00e0 part)." });
-    pushLog("front", "D\u00e9v front", "violet", "Page HTML g\u00e9n\u00e9r\u00e9e (" + html.length + " caract\u00e8res)");
+    emit({ type: "agent", agent: "front", state: "done", text: "Design signature Yiri + textes rédigés par " + modelLabel + " (" + html.length + " caractères, icônes SVG et animations)." });
+    pushLog("front", "Dév front", "violet", "Design signature généré (" + html.length + " caractères)");
   }
 
-  emit({ type: "agent", agent: "test", state: "thinking", text: "Je v\u00e9rifie le HTML, le mobile et les scripts." });
-  const testText = usedAI ? ("Site complet : " + html.length + " caract\u00e8res, viewport mobile pr\u00e9sent, aucun script externe.") : "Gabarit local : structure, viewport mobile et scripts v\u00e9rifi\u00e9s.";
+  emit({ type: "agent", agent: "test", state: "thinking", text: "Je vérifie le HTML, le mobile et les scripts." });
+  const testText = usedAI ? ("Site complet : " + html.length + " caractères, viewport mobile présent, aucun script externe.") : "Gabarit local : structure, viewport mobile et scripts vérifiés.";
   pushLog("test", "Testeur", "lime", testText);
   emit({ type: "agent", agent: "test", state: "done", text: testText });
 
   emit({ type: "agent", agent: "sent", state: "thinking", text: "Je scanne les scripts et les liens." });
   const bad = scanSafety(html);
-  const sentText = bad.length ? ("Points \u00e0 corriger : " + bad.join(", ")) : "Aucun script dangereux, aucun cookie, aucun stockage navigateur.";
+  const sentText = bad.length ? ("Points à corriger : " + bad.join(", ")) : "Aucun script dangereux, aucun cookie, aucun stockage navigateur.";
   pushLog("sent", "Sentinelle", "steel", sentText);
   emit({ type: "agent", agent: "sent", state: "done", text: sentText });
 
-  emit({ type: "agent", agent: "assem", state: "thinking", text: "J'harmonise le titre, le th\u00e8me et l'adresse." });
+  emit({ type: "agent", agent: "assem", state: "thinking", text: "J'harmonise le titre, le thème et l'adresse." });
   let name = nameGuess;
   const titleMatch = html.match(/<title[^>]*>([^<]{2,90})<\/title>/i);
   if (titleMatch && titleMatch[1].trim() && titleMatch[1].trim().toLowerCase() !== "document") name = titleMatch[1].trim();
   const baseSlug = slugify(name);
   let slug = baseSlug;
   if (await env.YIRI_KV.get("site:" + slug)) slug = baseSlug + "-" + id.slice(0, 4);
-  const assemText = "Titre \u00ab " + name + " \u00bb, adresse publique /s/" + slug + ", th\u00e8me harmonis\u00e9.";
+  const assemText = "Titre « " + name + " », adresse publique /s/" + slug + ", thème harmonisé.";
   pushLog("assem", "Assembleur", "amber", assemText);
   emit({ type: "agent", agent: "assem", state: "done", text: assemText });
 
   const previewUrl = API_ORIGIN + "/s/" + slug;
   await env.YIRI_KV.put("site:" + slug, html);
-  emit({ type: "agent", agent: "deploy", state: "done", text: "Aper\u00e7u en ligne et partageable : " + previewUrl });
-  pushLog("deploy", "D\u00e9ployeur", "emerald", "Aper\u00e7u en ligne, lien partageable");
+  emit({ type: "agent", agent: "deploy", state: "done", text: "Aperçu en ligne et partageable : " + previewUrl });
+  pushLog("deploy", "Déployeur", "emerald", "Aperçu en ligne, lien partageable");
 
-  const excerpt = prompt.length > 140 ? prompt.slice(0, 137).trimEnd() + "\u2026" : prompt;
+  const excerpt = prompt.length > 140 ? prompt.slice(0, 137).trimEnd() + "…" : prompt;
   const project = { id: id, owner: client, name: name, slug: slug, prompt: prompt, html: html, photos: photoUrls, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, createdAt: now(), updatedAt: now(), published: false, url: null, preview: true, previewUrl: previewUrl, engine: engine, model: modelLabel, logs: logs, excerpt: excerpt, version: 1, history: [] };
   await env.YIRI_KV.put("project:" + id, JSON.stringify(project));
   const idx = await getIndex(env, client); idx.unshift(metaOf(project)); await putIndex(env, client, idx);
@@ -693,16 +874,16 @@ async function handleGenerate(request, env, stream) {
   const b = await request.json().catch(function () { return {}; });
   const client = String(b.client || ""); const prompt = String(b.prompt || "").trim();
   if (client.length < 8) return err("identifiant client invalide");
-  if (prompt.length < 8) return err("D\u00e9cris ton projet en quelques mots de plus.");
-  if (prompt.length > 2500) return err("La description est trop longue (2500 caract\u00e8res max).");
+  if (prompt.length < 8) return err("Décris ton projet en quelques mots de plus.");
+  if (prompt.length > 2500) return err("La description est trop longue (2500 caractères max).");
   const brief = b.brief && typeof b.brief === "object" ? b.brief : null;
   const questions = brief && Array.isArray(brief.questions) ? brief.questions.map(function (x) { return String(x || "").trim().slice(0, 240); }).filter(Boolean).slice(0, 5) : [];
-  if (!questions.length) return err("R\u00e9ponds d'abord aux questions de Naya avant de g\u00e9n\u00e9rer le site.", 400);
+  if (!questions.length) return err("Réponds d'abord aux questions de Naya avant de générer le site.", 400);
   const answers = brief && Array.isArray(brief.answers) ? brief.answers : [];
-  const qa = questions.map(function (q, i) { const ans = String(answers[i] || "").trim().slice(0, 600); return q + "\nR\u00e9ponse : " + (ans || "Pas de pr\u00e9cision, fais un choix professionnel."); }).join("\n");
-  const fullPrompt = prompt + "\n\nPR\u00c9CISIONS DONN\u00c9ES PAR LE CLIENT APR\u00c8S LES QUESTIONS DE NAYA :\n" + qa;
+  const qa = questions.map(function (q, i) { const ans = String(answers[i] || "").trim().slice(0, 600); return q + "\nRéponse : " + (ans || "Pas de précision, fais un choix professionnel."); }).join("\n");
+  const fullPrompt = prompt + "\n\nPRÉCISIONS DONNÉES PAR LE CLIENT APRÈS LES QUESTIONS DE NAYA :\n" + qa;
   const q = await quotaInfo(env, client);
-  if (q.remaining <= 0) return err("Quota quotidien gratuit atteint (" + q.dailyLimit + "/" + q.dailyLimit + "). Ajoute ta cl\u00e9 OpenRouter dans Applications connect\u00e9es ou reviens demain.", 429);
+  if (q.remaining <= 0) return err("Quota quotidien gratuit atteint (" + q.dailyLimit + "/" + q.dailyLimit + "). Ajoute ta clé OpenRouter dans Applications connectées ou reviens demain.", 429);
   const ownPhotos = (Array.isArray(b.photos) ? b.photos : []).filter(function (x) { return typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000; }).slice(0, 8);
   if (!stream) {
     const events = [];
@@ -720,31 +901,31 @@ async function handleGenerate(request, env, stream) {
 }
 
 async function editProjectCore(env, client, p, instruction, emit) {
-  emit({ type: "agent", agent: "naya", state: "thinking", text: "Je lis la modification demand\u00e9e." });
-  const instructionShort = instruction.length > 160 ? instruction.slice(0, 157) + "\u2026" : instruction;
-  emit({ type: "agent", agent: "naya", state: "done", text: "Modification comprise : \u00ab " + instructionShort + " \u00bb." });
+  emit({ type: "agent", agent: "naya", state: "thinking", text: "Je lis la modification demandée." });
+  const instructionShort = instruction.length > 160 ? instruction.slice(0, 157) + "…" : instruction;
+  emit({ type: "agent", agent: "naya", state: "done", text: "Modification comprise : « " + instructionShort + " »." });
   const model = await getModelFor(env, client);
-  if (!model) throw new Error("Aucun mod\u00e8le IA disponible. Ouvre Applications connect\u00e9es \u2192 OpenRouter, ou r\u00e9essaie plus tard.");
-  emit({ type: "agent", agent: "front", state: "working", text: "Je modifie le code du site avec " + model.label + "\u2026" });
-  const sys = "Tu es Yiri, un studio de cr\u00e9ation de sites web. Tu re\u00e7ois le code HTML complet d'un site existant et une demande de modification. Applique la modification demand\u00e9e avec soin, en gardant le style, la palette et tout ce qui n'est pas concern\u00e9. R\u00e9ponds UNIQUEMENT par le nouveau code HTML complet : <!DOCTYPE html> ... </html>, sans markdown ni explication. Contraintes : un seul fichier, pas de script externe, pas de localStorage, pas de cookie, pas d'eval, responsive.";
+  if (!model) throw new Error("Aucun modèle IA disponible. Ouvre Applications connectées → OpenRouter, ou réessaie plus tard.");
+  emit({ type: "agent", agent: "front", state: "working", text: "Je modifie le code du site avec " + model.label + "…" });
+  const sys = "Tu es Yiri, un studio de création de sites web. Tu reçois le code HTML complet d'un site existant et une demande de modification. Applique la modification demandée avec soin, en gardant le style, la palette et tout ce qui n'est pas concerné. Réponds UNIQUEMENT par le nouveau code HTML complet : <!DOCTYPE html> ... </html>, sans markdown ni explication. Contraintes : un seul fichier, pas de script externe, pas de localStorage, pas de cookie, pas d'eval, responsive.";
   const messages = [ { role: "system", content: sys }, { role: "user", content: "DEMANDE DE MODIFICATION :\n" + instruction + "\n\nSITE ACTUEL (HTML complet) :\n" + p.html } ];
   let lastEmit = 0;
   const raw = await streamModelText(model, env, messages, { max_tokens: 4096, temperature: 0.4 }, function (chars) {
     const t = Date.now();
-    if (t - lastEmit > 600) { lastEmit = t; emit({ type: "progress", agent: "front", text: "Je modifie le code\u2026 " + chars + " caract\u00e8res re\u00e7us" }); }
+    if (t - lastEmit > 600) { lastEmit = t; emit({ type: "progress", agent: "front", text: "Je modifie le code… " + chars + " caractères reçus" }); }
   });
   const newHtml = extractHtml(String(raw || ""));
   const issues = validateHtml(newHtml); const safety = scanSafety(newHtml);
   if (issues.length || safety.length) throw new Error("La modification n'a pas produit un site valide (" + issues.concat(safety).join(", ") + "). Reformule ta demande plus simplement.");
-  emit({ type: "agent", agent: "front", state: "done", text: "Code modifi\u00e9 (" + newHtml.length + " caract\u00e8res)." });
-  emit({ type: "agent", agent: "test", state: "thinking", text: "Je v\u00e9rifie le site modifi\u00e9." });
+  emit({ type: "agent", agent: "front", state: "done", text: "Code modifié (" + newHtml.length + " caractères)." });
+  emit({ type: "agent", agent: "test", state: "thinking", text: "Je vérifie le site modifié." });
   emit({ type: "agent", agent: "test", state: "done", text: "HTML complet, viewport mobile, aucun script dangereux." });
-  emit({ type: "agent", agent: "sent", state: "done", text: "Aucun script hostile d\u00e9tect\u00e9." });
+  emit({ type: "agent", agent: "sent", state: "done", text: "Aucun script hostile détecté." });
   const logs = [
-    { agent: "Naya", status: "Modification comprise : \u00ab " + instructionShort + " \u00bb", tone: "amber", agentId: "naya" },
-    { agent: "D\u00e9v front", status: "Code modifi\u00e9 avec " + model.label + " (" + newHtml.length + " caract\u00e8res)", tone: "violet", agentId: "front" },
-    { agent: "Testeur", status: "HTML complet, viewport mobile v\u00e9rifi\u00e9s", tone: "lime", agentId: "test" },
-    { agent: "Sentinelle", status: "Aucun script hostile d\u00e9tect\u00e9", tone: "steel", agentId: "sent" }
+    { agent: "Naya", status: "Modification comprise : « " + instructionShort + " »", tone: "amber", agentId: "naya" },
+    { agent: "Dév front", status: "Code modifié avec " + model.label + " (" + newHtml.length + " caractères)", tone: "violet", agentId: "front" },
+    { agent: "Testeur", status: "HTML complet, viewport mobile vérifiés", tone: "lime", agentId: "test" },
+    { agent: "Sentinelle", status: "Aucun script hostile détecté", tone: "steel", agentId: "sent" }
   ];
   p.html = newHtml; p.updatedAt = now(); p.version = (p.version || 1) + 1; p.engine = "modele"; p.model = model.label;
   p.history = (Array.isArray(p.history) ? p.history : []).concat([{ at: now(), instruction: instructionShort, model: model.label }]).slice(-10);
@@ -753,9 +934,9 @@ async function editProjectCore(env, client, p, instruction, emit) {
   if (p.published || p.preview || p.previewUrl) {
     await env.YIRI_KV.put("site:" + p.slug, p.html);
     p.preview = true; if (!p.previewUrl) p.previewUrl = API_ORIGIN + "/s/" + p.slug;
-    const editDeployMsg = p.published ? "Site publi\u00e9 mis \u00e0 jour \u00e0 la m\u00eame adresse." : "Aper\u00e7u partag\u00e9 mis \u00e0 jour \u00e0 la m\u00eame adresse.";
+    const editDeployMsg = p.published ? "Site publié mis à jour à la même adresse." : "Aperçu partagé mis à jour à la même adresse.";
     emit({ type: "agent", agent: "deploy", state: "done", text: editDeployMsg });
-    logs.push({ agent: "D\u00e9ployeur", status: editDeployMsg, tone: "emerald", agentId: "deploy" });
+    logs.push({ agent: "Déployeur", status: editDeployMsg, tone: "emerald", agentId: "deploy" });
   }
   const idx = await getIndex(env, client); const i = idx.findIndex(function (x) { return x.id === p.id; }); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
   await bumpQuota(env, client);
@@ -766,12 +947,12 @@ async function handleEdit(request, env, url, id) {
   const b = await request.json().catch(function () { return {}; });
   const client = String(b.client || ""); const instruction = String(b.instruction || "").trim();
   if (!client) return err("identifiant client manquant");
-  if (instruction.length < 4) return err("D\u00e9cris la modification en quelques mots.");
-  if (instruction.length > 1200) return err("Demande trop longue (1200 caract\u00e8res max).");
+  if (instruction.length < 4) return err("Décris la modification en quelques mots.");
+  if (instruction.length > 1200) return err("Demande trop longue (1200 caractères max).");
   const p = await env.YIRI_KV.get("project:" + id, "json");
   if (!p || p.owner !== client) return err("projet introuvable", 404);
   const q = await quotaInfo(env, client);
-  if (q.remaining <= 0) return err("Quota quotidien gratuit atteint. R\u00e9essaie demain ou connecte OpenRouter.", 429);
+  if (q.remaining <= 0) return err("Quota quotidien gratuit atteint. Réessaie demain ou connecte OpenRouter.", 429);
   if (!b.stream) {
     const updated = await editProjectCore(env, client, p, instruction, function () {});
     const quota = await quotaInfo(env, client);
@@ -790,14 +971,14 @@ async function githubSync(env, client, p) {
   let token = ""; try { token = await decryptSecret(rec, env); } catch (e) { return { error: "Jeton GitHub illisible." }; }
   const H = { "authorization": "Bearer " + token, "accept": "application/vnd.github+json", "user-agent": "YiriStudio", "content-type": "application/json" };
   const ur = await fetch("https://api.github.com/user", { headers: H });
-  if (!ur.ok) return { error: "Jeton GitHub refus\u00e9 (" + ur.status + ")." };
+  if (!ur.ok) return { error: "Jeton GitHub refusé (" + ur.status + ")." };
   const u = await ur.json(); const login = u.login;
   const repo = ("yiri-" + p.slug).slice(0, 60);
   const rr = await fetch("https://api.github.com/repos/" + login + "/" + repo, { headers: H });
   if (rr.status === 404) {
-    const cr = await fetch("https://api.github.com/user/repos", { method: "POST", headers: H, body: JSON.stringify({ name: repo, private: false, auto_init: true, description: "Site cr\u00e9\u00e9 avec Yiri : " + p.name }) });
-    if (!cr.ok && cr.status !== 422) return { error: "Cr\u00e9ation du d\u00e9p\u00f4t GitHub impossible (" + cr.status + ")." };
-  } else if (!rr.ok) return { error: "Acc\u00e8s au d\u00e9p\u00f4t GitHub refus\u00e9 (" + rr.status + ")." };
+    const cr = await fetch("https://api.github.com/user/repos", { method: "POST", headers: H, body: JSON.stringify({ name: repo, private: false, auto_init: true, description: "Site créé avec Yiri : " + p.name }) });
+    if (!cr.ok && cr.status !== 422) return { error: "Création du dépôt GitHub impossible (" + cr.status + ")." };
+  } else if (!rr.ok) return { error: "Accès au dépôt GitHub refusé (" + rr.status + ")." };
   let sha = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     const ex = await fetch("https://api.github.com/repos/" + login + "/" + repo + "/contents/index.html", { headers: H });
@@ -805,10 +986,10 @@ async function githubSync(env, client, p) {
     if (ex.status !== 404) break;
     await new Promise(function (res) { setTimeout(res, 900); });
   }
-  const payload = { message: "Publication Yiri \u2014 " + p.name, content: b64Utf8(p.html), branch: "main" };
+  const payload = { message: "Publication Yiri — " + p.name, content: b64Utf8(p.html), branch: "main" };
   if (sha) payload.sha = sha;
   const put = await fetch("https://api.github.com/repos/" + login + "/" + repo + "/contents/index.html", { method: "PUT", headers: H, body: JSON.stringify(payload) });
-  if (!put.ok) { const t = await put.text().catch(function () { return ""; }); return { error: "\u00c9criture GitHub impossible (" + put.status + ") " + t.slice(0, 120) }; }
+  if (!put.ok) { const t = await put.text().catch(function () { return ""; }); return { error: "Écriture GitHub impossible (" + put.status + ") " + t.slice(0, 120) }; }
   return { repo: "https://github.com/" + login + "/" + repo, login: login, syncedAt: now() };
 }
 
@@ -821,10 +1002,10 @@ async function handlePublish(request, env, url) {
   p.yiriUrl = url.origin + "/s/" + p.slug;
   p.url = p.yiriUrl;
   await env.YIRI_KV.put("site:" + p.slug, p.html);
-  let msg = "Site publi\u00e9 \u00e0 l'adresse " + p.yiriUrl + ".";
+  let msg = "Site publié à l'adresse " + p.yiriUrl + ".";
   try {
     const gh = await githubSync(env, client, p);
-    if (gh && gh.repo) { p.github = gh; msg += " Code enregistr\u00e9 dans ton d\u00e9p\u00f4t GitHub : " + gh.repo; }
+    if (gh && gh.repo) { p.github = gh; msg += " Code enregistré dans ton dépôt GitHub : " + gh.repo; }
     else if (gh && gh.error) { p.github = { error: gh.error }; msg += " GitHub : " + gh.error; }
   } catch (e) { p.github = { error: (e && e.message) ? e.message : String(e) }; }
   await env.YIRI_KV.put("project:" + id, JSON.stringify(p));
@@ -835,28 +1016,28 @@ async function handlePublish(request, env, url) {
 async function validateProvider(provider, key, email, authType) {
   if (provider === "openrouter") {
     const r = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: "Bearer " + key } });
-    if (!r.ok) return { error: "Cl\u00e9 OpenRouter refus\u00e9e (" + r.status + ")." };
+    if (!r.ok) return { error: "Clé OpenRouter refusée (" + r.status + ")." };
     return { ok: true, label: "OpenRouter", extra: {} };
   }
   if (provider === "openai") {
     const r = await fetch("https://api.openai.com/v1/models", { headers: { authorization: "Bearer " + key } });
-    if (!r.ok) return { error: "Cl\u00e9 OpenAI refus\u00e9e (" + r.status + "). V\u00e9rifie la cl\u00e9 et la facturation du projet." };
+    if (!r.ok) return { error: "Clé OpenAI refusée (" + r.status + "). Vérifie la clé et la facturation du projet." };
     return { ok: true, label: "OpenAI", extra: {} };
   }
   if (provider === "github") {
-    if (!/^(gh[pousr]_|github_pat_)/.test(key)) return { error: "GitHub n'accepte plus les mots de passe dans les applications. Colle un jeton personnel (il commence par ghp_ ou github_pat_) \u00e0 la place du mot de passe." };
+    if (!/^(gh[pousr]_|github_pat_)/.test(key)) return { error: "GitHub n'accepte plus les mots de passe dans les applications. Colle un jeton personnel (il commence par ghp_ ou github_pat_) à la place du mot de passe." };
     const r = await fetch("https://api.github.com/user", { headers: { authorization: "Bearer " + key, accept: "application/vnd.github+json", "user-agent": "YiriStudio" } });
-    if (!r.ok) return { error: "Jeton GitHub refus\u00e9 (" + r.status + ")." };
+    if (!r.ok) return { error: "Jeton GitHub refusé (" + r.status + ")." };
     const u = await r.json().catch(function () { return {}; });
-    return { ok: true, label: u.login ? ("GitHub \u00b7 " + u.login) : "GitHub", extra: { login: u.login || null, email: email || null } };
+    return { ok: true, label: u.login ? ("GitHub · " + u.login) : "GitHub", extra: { login: u.login || null, email: email || null } };
   }
   if (provider === "cloudflare") {
     const useGlobal = authType === "global" || (email && typeof key === "string" && key.length === 37 && /^[0-9a-f]+$/i.test(key));
-    if (useGlobal && !email) return { error: "Renseigne l'e-mail du compte Cloudflare avec la cl\u00e9 globale." };
+    if (useGlobal && !email) return { error: "Renseigne l'e-mail du compte Cloudflare avec la clé globale." };
     const headers = useGlobal ? { "X-Auth-Email": email, "X-Auth-Key": key } : { authorization: "Bearer " + key };
     const r = await fetch("https://api.cloudflare.com/client/v4/user", { headers: headers });
-    if (!r.ok) return { error: "Identifiants Cloudflare refus\u00e9s (" + r.status + "). V\u00e9rifie l'e-mail et la cl\u00e9, ou utilise un jeton API." };
-    return { ok: true, label: useGlobal ? ("Cloudflare \u00b7 " + email) : "Cloudflare (jeton API)", extra: { email: email || null, authType: useGlobal ? "global" : "token" } };
+    if (!r.ok) return { error: "Identifiants Cloudflare refusés (" + r.status + "). Vérifie l'e-mail et la clé, ou utilise un jeton API." };
+    return { ok: true, label: useGlobal ? ("Cloudflare · " + email) : "Cloudflare (jeton API)", extra: { email: email || null, authType: useGlobal ? "global" : "token" } };
   }
   return { error: "Application inconnue." };
 }
@@ -883,8 +1064,8 @@ async function handleFetch(request, env, ctx) {
     if (path === "/api/keys" && request.method === "POST") {
       const b = await request.json().catch(function () { return {}; });
       const client = b.client || ""; const provider = b.provider || ""; const key = b.key || ""; const email = String(b.email || "").trim(); const authType = b.authType || "";
-      if (!client || !provider || !PROVIDERS.includes(provider)) return err("param\u00e8tres invalides");
-      if (!key || String(key).length < 16) return err("cl\u00e9 trop courte");
+      if (!client || !provider || !PROVIDERS.includes(provider)) return err("paramètres invalides");
+      if (!key || String(key).length < 16) return err("clé trop courte");
       const check = await validateProvider(provider, String(key), email, authType);
       if (check.error) return err(check.error, 400);
       const enc = await encryptSecret(String(key), env);
@@ -895,7 +1076,7 @@ async function handleFetch(request, env, ctx) {
     if (path === "/api/keys" && request.method === "DELETE") {
       const b = await request.json().catch(function () { return {}; });
       const client = b.client || url.searchParams.get("client"); const provider = b.provider || url.searchParams.get("provider");
-      if (!client || !provider) return err("param\u00e8tres manquants");
+      if (!client || !provider) return err("paramètres manquants");
       await env.YIRI_KV.delete("cred:" + client + ":" + provider);
       return json({ ok: true });
     }
@@ -969,11 +1150,11 @@ function researchQueries(prompt) {
   const add = (s) => { s = String(s || "").replace(/[.:;!?].*$/, "").replace(/\s+/g, " ").trim().slice(0, 90); if (s.length >= 3 && !out.some(x => x.toLowerCase() === s.toLowerCase())) out.push(s); };
   add(inferName(prompt));
   const m = String(prompt).match(/\b(?:pour|d'un|d'une)\s+(?:un|une|le|la|les|mon|ma|mes)?\s*([^,.:;!?]{3,55})/i);
-  if (m) add(m[1].replace(/\b(?:\u00e0|au|aux|en|sur)\s+.*$/i, ""));
-  const city = String(prompt).match(/\b(?:\u00e0|au|aux|en|sur)\s+([A-Z\u00c0-\u00dd][\p{L}'\u2019-]+(?:\s+[A-Z\u00c0-\u00dd][\p{L}'\u2019-]+)*)/u);
+  if (m) add(m[1].replace(/\b(?:à|au|aux|en|sur)\s+.*$/i, ""));
+  const city = String(prompt).match(/\b(?:à|au|aux|en|sur)\s+([A-ZÀ-Ý][\p{L}'’-]+(?:\s+[A-ZÀ-Ý][\p{L}'’-]+)*)/u);
   if (city) add(city[1]);
-  const stop = new Set(["depuis","avec","pour","dans","site","vitrine","\u00e9l\u00e9gant","\u00e9l\u00e9gante","moderne","professionnel","professionnelle","cr\u00e9ation","cr\u00e9ations","contact","style","besoin","aussi","toutes","tous","leurs","votre","notre"]);
-  const words = String(prompt).toLowerCase().match(/[a-z\u00e0-\u00ff]{5,}/g) || [];
+  const stop = new Set(["depuis","avec","pour","dans","site","vitrine","élégant","élégante","moderne","professionnel","professionnelle","création","créations","contact","style","besoin","aussi","toutes","tous","leurs","votre","notre"]);
+  const words = String(prompt).toLowerCase().match(/[a-zà-ÿ]{5,}/g) || [];
   for (const x of words) { if (!stop.has(x)) { add(x); if (out.length >= 6) break; } }
   return out.slice(0, 6);
 }
@@ -1055,7 +1236,7 @@ async function generateOpenAIVisual(apiKey, prompt) {
   return null;
 }
 async function generateUniqueVisual(env, kit, prompt, name, openaiKey) {
-  const p = "Photographie publicitaire haut de gamme pour " + name + ". " + String(prompt || "").slice(0, 220) + ". Univers : " + (kit && kit.eyebrow ? kit.eyebrow : "cr\u00e9ation contemporaine") + ". Composition \u00e9ditoriale professionnelle, lumi\u00e8re naturelle soign\u00e9e, d\u00e9tails nets, richesse des mati\u00e8res, cadrage \u00e9l\u00e9gant, aucune erreur de main, sans texte, sans logo, sans filigrane.";
+  const p = "Photographie publicitaire haut de gamme pour " + name + ". " + String(prompt || "").slice(0, 220) + ". Univers : " + (kit && kit.eyebrow ? kit.eyebrow : "création contemporaine") + ". Composition éditoriale professionnelle, lumière naturelle soignée, détails nets, richesse des matières, cadrage élégant, aucune erreur de main, sans texte, sans logo, sans filigrane.";
   if (openaiKey) { try { const img = await generateOpenAIVisual(openaiKey, p); if (img) return { image: img, provider: "openai" }; } catch (e) {} }
   if (env.AI) { try { const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt: p, steps: 4 }); const img = normalizeAiImage(out); if (img) return { image: img, provider: "flux" }; } catch (e) {} }
   return { image: null, provider: null };
