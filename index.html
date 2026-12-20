@@ -74,6 +74,47 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.035em;margin:0}h1{font-size
 @media(max-width:560px){.team-grid{grid-template-columns:1fr}.team-head small,.ready{display:none}.project-head{align-items:flex-start}.project-actions{width:100%}.project-actions .btn{flex:1}.team-strip{padding:16px}.team-mini{gap:8px}.mini-agent{padding:9px;gap:8px}.mini-agent .mascot{width:48px;height:58px}.mini-agent strong{font-size:13px}.mini-agent small{font-size:11px}.chips{gap:7px}.chip{font-size:12px;padding:9px 11px}h1{font-size:34px}.page-head{padding-top:22px}}
 
 .attach-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 20px 12px}.attach-btn{cursor:pointer;border:1px solid var(--line2);border-radius:12px;padding:8px 12px;font-size:12px;font-weight:600;color:#DDE6FF;background:rgba(255,255,255,.04)}.attach-btn:hover{background:rgba(255,255,255,.08)}.attach-note{font-size:11px;color:#8D9AB9}.photo-strip{display:flex;gap:8px;flex-wrap:wrap;padding:0 20px 14px}.photo-strip:empty{display:none}.photo-thumb{position:relative;width:58px;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line2)}.photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}.photo-thumb button{position:absolute;right:3px;top:3px;width:17px;height:17px;border-radius:50%;border:0;background:rgba(7,10,24,.8);color:#fff;font-size:12px;line-height:1;cursor:pointer}
+/* ---- Yiri 0.2 : compositeur, activité des agents, modification ---- */
+.composer{width:min(880px,100%);text-align:left;position:relative;border-radius:30px;corner-shape:squircle;background:linear-gradient(165deg,rgba(28,36,72,.94),rgba(11,16,36,.96));border:1px solid rgba(140,160,255,.24);box-shadow:0 30px 80px -40px rgba(60,90,255,.6),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden;transition:border-color .2s ease,box-shadow .2s ease}
+.composer:focus-within{border-color:rgba(150,170,255,.6);box-shadow:0 30px 90px -35px rgba(110,90,255,.8),0 0 0 4px rgba(124,92,255,.12)}
+.composer textarea{display:block;width:100%;min-height:118px;max-height:320px;resize:none;border:0;outline:0;background:transparent;color:var(--text);font-size:17.5px;line-height:1.6;padding:20px 22px 6px}
+.composer textarea::placeholder{color:#7C89AD}
+.composer-bar{display:flex;align-items:center;gap:10px;padding:8px 12px 12px 14px}
+.composer-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;min-width:0}
+.tool-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:rgba(255,255,255,.045);color:#CBD6F5;border-radius:14px;corner-shape:squircle;padding:9px 13px;font-size:12.5px;font-weight:600;cursor:pointer}
+.tool-btn:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.25)}
+.composer-hint{font-size:11.5px;color:#7785A8;margin-right:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.composer .photo-strip{padding:0 20px 8px}
+.composer .send-btn{margin-left:auto;flex:none}
+.composer.small{border-radius:24px}
+.composer.small textarea{min-height:82px;font-size:16px;padding:16px 18px 4px}
+.work-panel{margin-top:16px;width:min(880px,100%);padding:16px 18px;border-radius:24px;corner-shape:squircle;background:linear-gradient(160deg,rgba(22,29,60,.88),rgba(9,13,30,.92));border:1px solid rgba(124,150,255,.22);text-align:left}
+.work-head{display:flex;align-items:center;gap:11px;margin-bottom:10px}
+.spinner{width:17px;height:17px;border-radius:50%;border:2px solid rgba(140,160,255,.22);border-top-color:#8FB0FF;animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.work-title{font-family:var(--display);font-weight:700;font-size:16.5px}
+.work-elapsed{color:#8FA0C4;font-size:12.5px;margin-left:auto}
+.work-steps{display:flex;flex-direction:column;gap:6px}
+.wstep{display:flex;align-items:flex-start;gap:11px;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid transparent;transition:background .2s ease,border-color .2s ease}
+.wstep img.mascot{width:30px;height:34px;border-radius:10px;flex:none}
+.wstep .wname{font-weight:700;font-size:13.5px}
+.wstep .wrole{color:#8A98BC;font-size:11.5px;font-weight:500;margin-left:6px}
+.wstep .wline{font-size:13px;color:#AFBEDF;margin-top:2px;line-height:1.45}
+.wstep.done{background:rgba(72,224,160,.06);border-color:rgba(72,224,160,.16)}
+.wstep.done .wline{color:#D6E1FB}
+.wstep .wcheck{margin-left:auto;color:#58F0C4;font-size:13px;flex:none;padding-top:2px}
+.shimmer{background:linear-gradient(90deg,#8FA4D4 0%,#FFFFFF 45%,#8FA4D4 90%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 1.5s linear infinite}
+@keyframes shim{to{background-position:-200% 0}}
+.edit-zone{margin-top:18px;padding:20px 22px}
+.edit-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:12px}
+.edit-head h2{font-size:22px}
+.edit-head p{color:#93A3C6;font-size:13px;margin-top:5px;max-width:640px}
+.cap-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.cap-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid var(--line);font-size:13.5px;color:#C9D4EF}
+.cap-row b{color:#FFFFFF;font-weight:600}
+.cap-row .cap-status{margin-left:auto;font-size:12px;color:#8FA0C4;white-space:nowrap}
+.cap-row .cap-status.on{color:#7DE8BE}
+
 </style>
 </head>
 <body>
@@ -97,7 +138,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.035em;margin:0}h1{font-size
       <div class="spacer"></div>
       <div class="banner"><span id="ic-spark"></span> Yiri est gratuit pendant une période limitée. <span style="opacity:.55">›</span></div>
       <div class="spacer"></div>
-      <div class="top-right"><div class="quota-chip" id="quotaChip">⚡ <span id="quotaText">20 crédits gratuits</span></div><button class="icon-btn" id="bellBtn" aria-label="Notifications"><span id="ic-bell"></span></button></div>
+      <div class="top-right"><div class="quota-chip" id="quotaChip">⚡ <span id="quotaText">20 générations gratuites</span></div><button class="icon-btn" id="bellBtn" aria-label="Notifications"><span id="ic-bell"></span></button></div>
     </div>
     <div id="viewRoot"></div>
   </main>
@@ -148,7 +189,7 @@ function icon(name,size=20){return `<svg class="icon" width="${size}" height="${
 const AGENTS = [
  {id:'naya',name:'Naya',role:'Stratège',c1:'#FFB347',c2:'#FF6B5E',badge:'compass',desc:'Conseille en mots simples, montre les risques et les conséquences.',live:true},
  {id:'archi',name:'Architecte',role:'Plan',c1:'#2E7DFF',c2:'#63C7FF',badge:'plan',desc:'Cadre la demande et trace le plan du site.',live:true},
- {id:'search',name:'Chercheur',role:'Veille',c1:'#11C7C7',c2:'#67EDED',badge:'search',desc:'Cherche les faits et les sources utiles.',live:false},
+ {id:'search',name:'Chercheur',role:'Veille',c1:'#11C7C7',c2:'#67EDED',badge:'search',desc:'Cherche les faits et les sources utiles.',live:true},
  {id:'redac',name:'Rédacteur',role:'Textes',c1:'#FF5FA2',c2:'#FF8FC7',badge:'pen',desc:'Rédige les textes avec un ton juste.',live:true},
  {id:'front',name:'Dév front',role:'Interface',c1:'#7C4DFF',c2:'#B18CFF',badge:'layout',desc:'Écrit l’interface et les styles du site.',live:true},
  {id:'back',name:'Dév back',role:'Logique',c1:'#4659F5',c2:'#7488FF',badge:'braces',desc:'Prépare les APIs, les données et les comptes.',live:false},
@@ -179,7 +220,7 @@ async function api(path, opts={}){
 }
 function toast(msg, type='', ms=4800){ const t=$('#toast'); t.textContent=msg; t.className='toast show '+type; clearTimeout(toast._t); toast._t=setTimeout(()=>t.className='toast',ms); }
 async function refreshQuota(){ try{ const d=await api('/api/quota?client='+encodeURIComponent(state.client)); state.quota=d.quota; updateQuotaUI(); }catch(e){} }
-function updateQuotaUI(){ if(!state.quota) return; $('#quotaText').textContent = state.quota.remaining+' crédits gratuits'; }
+function updateQuotaUI(){ if(!state.quota) return; $('#quotaText').textContent = state.quota.remaining+' générations gratuites'; }
 async function loadProjects(){ try{ const d=await api('/api/projects?client='+encodeURIComponent(state.client)); state.projects=d.projects||[]; renderRecent(); }catch(e){ state.projects=[]; renderRecent(); } }
 function renderRecent(){
   const el=$('#recentList'); if(!el) return;
@@ -214,13 +255,19 @@ function renderAtelier(){
       <div class="hero-main">
         <h1>Que construisons-nous <em>aujourd'hui</em> ?</h1>
         <p class="sub">Décris ton idée. L'équipe s'occupe du reste.</p>
-        <form class="prompt-card glass" id="promptForm">
-          <textarea id="promptInput" maxlength="2500" placeholder="Décris le site que tu veux : son nom, son activité, son style, ses couleurs…" required></textarea>
-          <div class="attach-row"><label class="attach-btn" for="photoInput">＋ Ajouter mes photos</label><input type="file" id="photoInput" accept="image/*" multiple hidden><span class="attach-note" id="photoHint">Optionnel — jusqu’à 8 photos, compressées automatiquement</span></div><div class="photo-strip" id="photoStrip"></div>
-          <div class="prompt-foot"><span class="prompt-hint">Sois précis : plus ton idée est claire, plus le résultat est juste.</span><button class="send-btn" id="sendBtn" type="submit" aria-label="Construire mon site">${icon('send',23)}</button></div>
+        <form class="composer" id="promptForm">
+          <textarea id="promptInput" maxlength="2500" rows="4" placeholder="Décris ton site ou ton idée…&#10;Ex. un site pour mon restaurant : nom, menu, histoire, contact." required></textarea>
+          <div class="photo-strip" id="photoStrip"></div>
+          <div class="composer-bar">
+            <div class="composer-tools">
+              <label class="tool-btn" for="photoInput">${icon('cloud',15)} Ajouter des photos</label><input type="file" id="photoInput" accept="image/*" multiple hidden>
+              <span class="composer-hint" id="photoHint">Tu pourras modifier le site après l'avoir vu.</span>
+            </div>
+            <button class="send-btn" id="sendBtn" type="submit" aria-label="Construire mon site">${icon('send',22)}</button>
+          </div>
         </form>
         <div class="chips" id="suggestions">${prompts.map((p,i)=>`<button type="button" class="chip" data-prompt="${esc(p)}"><span style="color:#8BC7FF">${icon(['restaurant','palette','school','heart'][i],16)}</span>${['Site de restaurant','Portfolio créatif','Site d’école','Association'][i]}</button>`).join('')}</div>
-        <div class="status-line" id="genStatus"></div>
+        <div id="workPanel" class="work-panel" hidden></div>
       </div>
       <aside class="naya-card glass">
         ${mascot(AG('naya'),118)}
@@ -231,7 +278,7 @@ function renderAtelier(){
       </aside>
     </div>
     <section class="team-strip glass">
-      <div class="team-head"><h2>L'équipe Yiri <small>Douze spécialistes. Un seul projet.</small></h2><span class="ready"><i></i> Tous les spécialistes sont prêts</span></div>
+      <div class="team-head"><h2>L'équipe Yiri <small>Dix agents actifs, deux en préparation.</small></h2><span class="ready"><i></i> 10 agents actifs sur 12</span></div>
       <div class="team-mini">${recent4.map(a=>`<div class="mini-agent">${mascot(a,62)}<div><strong>${a.name}</strong><small>${a.role}</small><div class="state"><i class="dot-ready"></i>prêt</div></div></div>`).join('')}</div>
     </section>
   </section>`;
@@ -241,7 +288,10 @@ function renderAtelier(){
   drawPhotos();
   if(pInput) pInput.addEventListener('change',async()=>{ const ph=await shrinkFiles(pInput.files); state.pendingPhotos=(state.pendingPhotos||[]).concat(ph).slice(-8); pInput.value=''; drawPhotos(); });
   if(pStrip) pStrip.addEventListener('click',e=>{ const b=e.target.closest('[data-rm]'); if(!b) return; state.pendingPhotos.splice(Number(b.dataset.rm),1); drawPhotos(); });
-  input.addEventListener('input',()=>{ const v=input.value.trim(); if(v.length>4){ $('#nayaText').textContent = analyzeIdea(v); } });
+  const autoGrow=()=>{ input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,320)+'px'; };
+  input.addEventListener('input',()=>{ autoGrow(); const v=input.value.trim(); if(v.length>4){ $('#nayaText').textContent = analyzeIdea(v); } });
+  input.addEventListener('keydown',e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); if(input.value.trim().length>7) generate(input.value.trim()); } });
+  autoGrow();
   form.addEventListener('submit',e=>{e.preventDefault(); generate(input.value.trim());});
   $('#suggestions').addEventListener('click',e=>{ const b=e.target.closest('[data-prompt]'); if(!b) return; input.value=b.dataset.prompt; input.focus(); $('#nayaText').textContent=analyzeIdea(input.value); });
   $('#nayaBtn').addEventListener('click',()=>{ const tips=[
@@ -263,21 +313,78 @@ function analyzeIdea(v){
   if(low.includes('association')) return 'Pour une association : raconte votre mission en premier, puis montrez comment aider. Un bouton de contact visible rassure.';
   return 'Bonne idée. Je vais en faire un site clair, adapté à ton public, avec une identité visuelle unique. Tu pourras prévisualiser puis le mettre en ligne.';
 }
+function ensureWorkPanel(host){
+  if(!host) return;
+  if(host._timer){ clearInterval(host._timer); host._timer=null; }
+  host.hidden=false;
+  host.innerHTML='<div class="work-head"><span class="spinner"></span><span class="work-title">Yiri travaille…</span><span class="work-elapsed">0 s</span></div><div class="work-steps"></div>';
+  const t0=Date.now();
+  host._timer=setInterval(()=>{ const el=host.querySelector('.work-elapsed'); if(el) el.textContent=Math.round((Date.now()-t0)/1000)+' s'; },1000);
+}
+function workEvent(host, ev){
+  if(!host) return;
+  const steps=host.querySelector('.work-steps'); if(!steps) return;
+  if(ev.type==='agent'){
+    const a=AG(ev.agent)||{name:ev.agent,role:''};
+    let row=steps.querySelector('[data-agent="'+ev.agent+'"]');
+    if(!row){
+      row=document.createElement('div'); row.dataset.agent=ev.agent;
+      const src=MASCOT_IMG[ev.agent]||'';
+      row.innerHTML='<img class="mascot" src="'+src+'" alt=""><div style="min-width:0"><div><span class="wname">'+esc(a.name)+'</span><span class="wrole">'+esc(a.role||'')+'</span></div><div class="wline"></div></div><span class="wcheck"></span>';
+      steps.appendChild(row);
+    }
+    row.className='wstep '+(ev.state||'');
+    const line=row.querySelector('.wline'); const check=row.querySelector('.wcheck');
+    if(ev.state==='thinking'){ line.innerHTML='<span class="shimmer">Réfléchit…</span>'+(ev.text?' <span style="opacity:.75">'+esc(ev.text)+'</span>':''); check.textContent=''; }
+    else if(ev.state==='working'){ line.innerHTML='<span class="shimmer">Travaille…</span>'+(ev.text?' <span style="opacity:.75">'+esc(ev.text)+'</span>':''); check.textContent=''; }
+    else { line.textContent=ev.text||''; check.textContent=(ev.state==='error')?'✕':'✓'; }
+    try{ row.scrollIntoView({block:'nearest',behavior:'smooth'}); }catch(e){}
+  } else if(ev.type==='progress'){
+    const row=steps.querySelector('[data-agent="'+ev.agent+'"]');
+    if(row){ row.className='wstep working'; const line=row.querySelector('.wline'); if(line) line.innerHTML='<span class="shimmer">Travaille…</span> <span style="opacity:.75">'+esc(ev.text||'')+'</span>'; }
+  }
+}
+function stopWork(host, title){
+  if(!host) return;
+  if(host._timer){ clearInterval(host._timer); host._timer=null; }
+  const sp=host.querySelector('.spinner'); if(sp){ sp.style.animation='none'; sp.style.borderColor='#58F0C4'; sp.style.background='rgba(88,240,196,.16)'; }
+  if(title){ const t=host.querySelector('.work-title'); if(t) t.textContent=title; }
+}
+async function streamCall(path, body, onEvent){
+  const res=await fetch(API_BASE+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  const ct=res.headers.get('content-type')||'';
+  if(!res.ok || ct.indexOf('text/event-stream')<0){
+    const d=await res.json().catch(()=>({ok:false,error:'Erreur '+res.status}));
+    throw new Error(d.error||('Erreur '+res.status));
+  }
+  const reader=res.body.getReader(); const dec=new TextDecoder(); let buf=''; let result=null; let streamErr=null;
+  const consume=(block)=>{ const m=block.match(/^data:\s*(.*)$/m); if(!m) return; let ev; try{ ev=JSON.parse(m[1]); }catch(e){ return; } if(ev.type==='result') result=ev; else if(ev.type==='error') streamErr=new Error(ev.message||'Erreur'); else onEvent(ev); };
+  while(true){ const r=await reader.read(); if(r.done) break; buf+=dec.decode(r.value,{stream:true}); let i; while((i=buf.indexOf('\n\n'))>=0){ consume(buf.slice(0,i)); buf=buf.slice(i+2); } }
+  if(buf.trim()) consume(buf);
+  if(streamErr) throw streamErr;
+  if(!result) throw new Error("La génération n'a pas abouti. Réessaie.");
+  return result;
+}
 async function generate(prompt){
-  if(state.busy) return; if(prompt.length<8){ toast('Décris ton projet en quelques mots de plus.'); return; }
-  state.busy=true; const btn=$('#sendBtn'), status=$('#genStatus');
-  if(btn) btn.disabled=true;
-  const steps=['Naya clarifie le cadre…','Architecte trace le plan…','Rédacteur prépare les textes…','Dév front construit l’interface…','Testeur vérifie le rendu…','Assembleur harmonise le tout…'];
-  let i=0; if(status) status.innerHTML='<span class="dots"><i></i><i></i><i></i></span><span id="genStep">'+steps[0]+'</span>';
-  const timer=setInterval(()=>{ i=(i+1)%steps.length; const s=$('#genStep'); if(s) s.textContent=steps[i]; },2200);
+  if(state.busy) return;
+  if(prompt.length<8){ toast('Décris ton projet en quelques mots de plus.'); return; }
+  state.busy=true; const btn=$('#sendBtn'); if(btn) btn.disabled=true;
+  const host=$('#workPanel'); ensureWorkPanel(host);
+  document.querySelectorAll('#suggestions .chip').forEach(c=>c.disabled=true);
   try{
-    const d=await api('/api/generate',{method:'POST',body:JSON.stringify({client:state.client,prompt,photos:state.pendingPhotos||[]})});
-    state.current=d.project; state.pendingPhotos=[]; if(d.quota) state.quota=d.quota;
-    state.projects = state.projects.filter(p=>p.id!==d.project.id);
-    state.projects.unshift({id:d.project.id,name:d.project.name,slug:d.project.slug,themeName:d.project.theme.paletteName,accent:d.project.theme.accent,bg:d.project.theme.bg,ink:d.project.theme.ink,display:d.project.theme.display,createdAt:d.project.createdAt,updatedAt:d.project.updatedAt,published:false,url:null,engine:d.project.engine,excerpt:d.project.excerpt});
-    renderRecent(); updateQuotaUI(); state.busy=false; clearInterval(timer); if(btn) btn.disabled=false;
-    location.hash='#/projet/'+d.project.id;
-  }catch(err){ clearInterval(timer); state.busy=false; if(btn) btn.disabled=false; if(status) status.innerHTML=''; toast(err.message||'La génération a échoué.', 'error',6500); }
+    const res=await streamCall('/api/generate/stream',{client:state.client,prompt:prompt,photos:state.pendingPhotos||[]},(ev)=>{ workEvent(host,ev); });
+    stopWork(host,'Site prêt');
+    state.current=res.project; state.pendingPhotos=[]; if(res.quota) state.quota=res.quota;
+    state.projects=state.projects.filter(p=>p.id!==res.project.id);
+    state.projects.unshift({id:res.project.id,name:res.project.name,slug:res.project.slug,themeName:res.project.theme.paletteName,accent:res.project.theme.accent,bg:res.project.theme.bg,createdAt:res.project.createdAt,updatedAt:res.project.updatedAt,published:false,url:null,engine:res.project.engine,excerpt:res.project.excerpt});
+    renderRecent(); updateQuotaUI(); state.busy=false; if(btn) btn.disabled=false;
+    setTimeout(()=>{ location.hash='#/projet/'+res.project.id; }, 800);
+  }catch(err){
+    stopWork(host,'La génération a échoué');
+    state.busy=false; if(btn) btn.disabled=false;
+    document.querySelectorAll('#suggestions .chip').forEach(c=>c.disabled=false);
+    toast(err.message||'La génération a échoué.','error',7000);
+  }
 }
 function renderProjects(){
   const list=state.projects;
@@ -309,11 +416,11 @@ async function openProject(id){
 }
 function renderProject(){
   const p=state.current; if(!p) return; const t=p.theme||{};
-  const fallback=p.engine==='fallback';
+  const fallback=p.engine!=='modele';
   $('#viewRoot').innerHTML=`<section class="view">
     <div class="project-head">
       <div><button class="crumb" id="backProjects">← Mes projets</button><div class="project-title-row"><h1>${esc(p.name)}</h1><span class="pill ${p.published?'on':'off'}" id="statusPill">${p.published?'En ligne':'Brouillon'}</span></div></div>
-      <div class="project-actions"><button class="btn btn-primary" id="publishBtn">${icon('cloud',19)} <span>${p.published?'Voir le site':'Mettre en ligne sur Cloudflare'}</span></button><button class="btn btn-ghost" id="previewBtn">${icon('eye',18)} Prévisualiser</button><button class="btn btn-ghost" id="downloadBtn">${icon('download',18)} Télécharger</button><label class="btn btn-ghost" for="projPhotoInput" style="cursor:pointer">＋ Ajouter mes photos</label><input type="file" id="projPhotoInput" accept="image/*" multiple hidden></div>
+      <div class="project-actions"><button class="btn btn-primary" id="publishBtn">${icon('cloud',19)} <span>${p.published?'Voir le site':'Publier'}</span></button><button class="btn btn-ghost" id="previewBtn">${icon('eye',18)} Prévisualiser</button><button class="btn btn-ghost" id="downloadBtn">${icon('download',18)} Télécharger</button><label class="btn btn-ghost" for="projPhotoInput" style="cursor:pointer">＋ Ajouter mes photos</label><input type="file" id="projPhotoInput" accept="image/*" multiple hidden></div>
     </div>
     <div class="project-grid">
       <div class="preview-shell glass" id="previewShell">
@@ -323,34 +430,48 @@ function renderProject(){
       <aside class="pub-panel glass">
         <div class="pub-title"><h2>Publication</h2><span class="dots" style="color:#6678A8">•••</span></div>
         <div class="pub-rows">
-          <div class="pub-row"><div class="ico-box">${icon('key',18)}</div><div><small>Adresse</small><strong>${esc(p.published&&p.url?p.url.replace(/^https?:\/\//,''):p.slug+'.yiri.site (après publication)')}</strong></div></div>
+          <div class="pub-row"><div class="ico-box">${icon('key',18)}</div><div><small>Adresse</small><strong>${esc(p.published&&p.url?p.url.replace(/^https?:\/\//,''):'après publication : /s/'+p.slug)}</strong></div></div>
           <div class="pub-row"><div class="ico-box">${icon('users',18)}</div><div><small>Public</small><strong>Tout le monde</strong></div></div>
-          <div class="pub-row"><div class="ico-box">${icon('spark',18)}</div><div><small>Dernière version</small><strong>il y a quelques instants</strong></div></div>
+          <div class="pub-row"><div class="ico-box">${icon('spark',18)}</div><div><small>Dernière version</small><strong>${fmtDate(p.updatedAt)} · v${p.version||1}</strong></div></div>
         </div>
         <div style="margin-top:16px;color:#8D9DBE;font-size:11.5px">Empreinte visuelle</div>
         <div style="font-weight:600;color:#E3E9FB;font-size:13px;margin-top:3px">${esc(t.paletteName||'Style Yiri')}</div>
         <div class="swatches">${[t.bg,t.surface,t.ink,t.accent,t.accent2].filter(Boolean).map(c=>`<span class="swatch" style="background:${esc(c)}" title="${esc(c)}"></span>`).join('')}</div>
-        ${fallback?`<div class="warn">Mode secours : le modèle IA n'a pas répondu. Ce site a été construit par le moteur de démonstration local, avec la palette et la structure choisies pour toi.</div>`:''}
+        ${fallback?`<div class="warn">Gabarit local : ce site n’a pas été écrit par un modèle IA (modèle indisponible ou réponse invalide). Demande une modification ou régénère pour un rendu IA.</div>`:''}
+                <div class="pub-row" style="margin-top:14px"><div class="ico-box">${icon('spark',18)}</div><div><small>Moteur</small><strong>${p.engine==='modele'?('Modèle IA · '+esc(p.model||'IA')):'Gabarit local (pas IA)'}</strong></div></div>
         <div class="logs"><h3>Journal des agents</h3>${(p.logs||[]).map(l=>`<div class="log-item"><span class="log-dot" style="background:${toneColor(l.tone)};color:${toneColor(l.tone)}"></span><div><strong>${esc(l.agent)}</strong><span>${esc(l.status)}</span></div></div>`).join('')}</div>
         <button class="btn btn-ghost btn-sm" id="deleteBtn" style="margin-top:14px;color:#FF9EAE">${icon('trash',16)} Supprimer le projet</button>
       </aside>
     </div>
-  </section>`;
+      <section class="glass squircle edit-zone">
+      <div class="edit-head"><div><h2>Modifier le site</h2><p>Demande une modification : texte, couleur, nouvelle section, fonctionnalité… L’IA applique et republie si le site est en ligne.</p></div><span class="pill">Version ${p.version||1}</span></div>
+      <form class="composer small" id="editForm">
+        <textarea id="editInput" maxlength="1200" placeholder="Ex. Ajoute une section horaires, change la couleur principale en vert, ajoute un bouton WhatsApp…"></textarea>
+        <div class="composer-bar"><div class="composer-tools"><span class="composer-hint">1 modification = 1 génération du quota.</span></div><button class="send-btn" type="submit" id="editSend" aria-label="Modifier le site">${icon('spark',20)}</button></div>
+      </form>
+      <div id="editWork" class="work-panel" hidden></div>
+    </section>
+</section>`;
   const frame=$('#siteFrame'); if(frame) frame.srcdoc=p.html;
   $('#backProjects').onclick=()=>location.hash='#/projets';
   $$('.view-toggle button').forEach(b=>b.onclick=()=>{ $$('.view-toggle button').forEach(x=>x.classList.remove('active')); b.classList.add('active'); $('#previewShell').classList.toggle('phone',b.dataset.view==='phone'); });
   $('#previewBtn').onclick=()=>{ const f=$('#previewShell'); f.scrollIntoView({behavior:'smooth',block:'nearest'}); toast(p.published?'Site publié — aperçu affiché dans le cadre.':'Ceci est un aperçu privé. Publie quand tu es prêt.'); };
   $('#downloadBtn').onclick=()=>{ const blob=new Blob([p.html],{type:'text/html;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(p.slug||'site')+'.html'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
-  $('#publishBtn').onclick=async()=>{ if(p.published&&p.url){ window.open(p.url,'_blank'); return; } const b=$('#publishBtn'); b.disabled=true; b.innerHTML='Mise en ligne…'; try{ const d=await api('/api/publish',{method:'POST',body:JSON.stringify({client:state.client,id:p.id})}); p.published=true; p.url=d.project.url; p.publishedAt=d.project.publishedAt; const idx=state.projects.find(x=>x.id===p.id); if(idx){idx.published=true;idx.url=p.url;} renderRecent(); renderProject(); toast('En ligne : '+p.url, '', 7000); }catch(e){ toast(e.message||'Publication impossible','error'); b.disabled=false; b.innerHTML=icon('cloud',19)+' <span>Mettre en ligne sur Cloudflare</span>'; } };
+  $('#publishBtn').onclick=async()=>{ if(p.published&&p.url){ window.open(p.url,'_blank'); return; } const b=$('#publishBtn'); b.disabled=true; b.innerHTML='Mise en ligne…'; try{ const d=await api('/api/publish',{method:'POST',body:JSON.stringify({client:state.client,id:p.id})}); p.published=true; p.url=d.project.url; p.publishedAt=d.project.publishedAt; const idx=state.projects.find(x=>x.id===p.id); if(idx){idx.published=true;idx.url=p.url;} renderRecent(); renderProject(); toast(d.message||('En ligne : '+p.url), '', 7000); }catch(e){ toast(e.message||'Publication impossible','error'); b.disabled=false; b.innerHTML=icon('cloud',19)+' <span>Publier</span>'; } };
   const projInput=$('#projPhotoInput'); if(projInput) projInput.onchange=async()=>{ const ph=await shrinkFiles(projInput.files); if(!ph.length){ toast('Choisis des images valides.','error'); return; } toast('Ajout des photos au site…'); try{ const d=await api('/api/projects/'+p.id+'/photos',{method:'POST',body:JSON.stringify({client:state.client,photos:ph})}); state.current=d.project; renderProject(); toast('Photos ajoutées au site.'); }catch(e){ toast(e.message||'Ajout impossible','error'); } };
   $('#deleteBtn').onclick=async()=>{ if(!confirm('Supprimer définitivement ce projet ?')) return; try{ await api('/api/projects/'+p.id+'?client='+encodeURIComponent(state.client),{method:'DELETE'}); state.projects=state.projects.filter(x=>x.id!==p.id); renderRecent(); toast('Projet supprimé.'); location.hash='#/projets'; }catch(e){ toast(e.message||'Suppression impossible','error'); } };
+  const editInput=$('#editInput');
+  if(editInput){ editInput.addEventListener('input',()=>{ editInput.style.height='auto'; editInput.style.height=Math.min(editInput.scrollHeight,240)+'px'; }); }
+  const editForm=$('#editForm');
+  if(editForm) editForm.onsubmit=async e=>{ e.preventDefault(); const ins=(editInput.value||'').trim(); if(ins.length<4){ toast('Décris la modification en quelques mots.'); return; } const host=$('#editWork'); ensureWorkPanel(host); const wt=host.querySelector('.work-title'); if(wt) wt.textContent='Yiri modifie le site…'; const eb=$('#editSend'); if(eb) eb.disabled=true; try{ const res=await streamCall('/api/projects/'+p.id+'/edit',{client:state.client,instruction:ins,stream:true},(ev)=>{ workEvent(host,ev); }); stopWork(host,'Site modifié'); state.current=res.project; if(res.quota) state.quota=res.quota; updateQuotaUI(); const ix=state.projects.find(x=>x.id===p.id); if(ix){ ix.updatedAt=res.project.updatedAt; ix.engine=res.project.engine; ix.name=res.project.name; } toast(res.project.published?'Site modifié et republié à la même adresse.':'Site modifié.', '', 6000); setTimeout(()=>renderProject(),700); }catch(err){ stopWork(host,'Modification échouée'); if(eb) eb.disabled=false; toast(err.message||'Modification impossible','error',8000); } };
+
 }
 function toneColor(t){ return {blue:'#5CA8FF',pink:'#FF6FAE',violet:'#9B7BFF',lime:'#C8EC5A',amber:'#FFBF69',steel:'#8FB3D9',emerald:'#48E0A0'}[t]||'#8FB3D9'; }
 function renderEquipe(){
   $('#viewRoot').innerHTML=`<section class="view">
-    <div class="page-head"><div><h1>L'équipe Yiri</h1><p>Douze spécialistes. Un seul projet. Chacun a sa tête, son corps, sa couleur et son métier.</p></div></div>
-    <div class="team-grid">${AGENTS.map(a=>`<article class="agent-card squircle" style="--c1:${a.c1};--c2:${a.c2}">${mascot(a,78)}<div style="min-width:0"><h3>${a.name}</h3><div class="role">${a.role}</div><p>${a.desc}</p></div><span class="agent-tag ${a.live?'live':''}">${a.live?'Noyau MVP':'Phase 2'}</span></article>`).join('')}</div>
-    <div class="glass squircle" style="padding:20px;margin-top:18px;color:#9BAACB;font-size:13.5px"><strong style="color:#E8EEFF">Honnêteté du MVP :</strong> les agents marqués « Noyau MVP » interviennent réellement dans la chaîne actuelle (cadrage, rédaction, génération, contrôle, assemblage, sécurité, publication). Les autres rejoignent l’orchestration complète à la phase suivante. Aucun agent ne prétend avoir fait ce qu’il n’a pas fait.</div>
+    <div class="page-head"><div><h1>L'équipe Yiri</h1><p>Douze personnages. Dix spécialistes actifs dans la chaîne actuelle. Chacun sa tête, son corps, sa couleur et son métier.</p></div></div>
+    <div class="team-grid">${AGENTS.map(a=>`<article class="agent-card squircle" style="--c1:${a.c1};--c2:${a.c2}">${mascot(a,78)}<div style="min-width:0"><h3>${a.name}</h3><div class="role">${a.role}</div><p>${a.desc}</p></div><span class="agent-tag ${a.live?'live':''}">${a.live?'Actif':'Phase 2'}</span></article>`).join('')}</div>
+    <div class="glass squircle" style="padding:20px;margin-top:18px;color:#9BAACB;font-size:13.5px"><strong style="color:#E8EEFF">Ce qui est vrai aujourd’hui :</strong> dix agents sur douze travaillent réellement sur chaque projet — Naya, Architecte, Chercheur, Rédacteur et Dév front (le modèle IA écrit la page), Testeur, Assembleur, Sentinelle, Déployeur et Connexions. Dév back et Documentaliste arrivent à la phase suivante. Quand le modèle IA échoue, le site vient du gabarit local et l’écran l’indique.</div>
   </section>`;
 }
 async function renderConnexions(){
@@ -359,27 +480,42 @@ async function renderConnexions(){
   await refreshQuota();
   const q=state.quota||{used:0,dailyLimit:20,remaining:20};
   const meta={
-    openrouter:{name:'OpenRouter',sub:'Modèles IA — utilisé tout de suite pour générer tes sites',letter:'OR',bg:'linear-gradient(145deg,#FF7A59,#FF4D8D)',desc:'Ajoute ta clé OpenRouter. Elle est chiffrée côté serveur et sert immédiatement à générer tes sites avec le modèle gratuit.',note:'Sans clé : le quota Yiri et Workers AI prennent le relais.'},
-    openai:{name:'OpenAI',sub:'GPT Image — image principale des sites',letter:'AI',bg:'linear-gradient(145deg,#0B7A5C,#34D399)',desc:'Connecte ta clé OpenAI pour générer l’image principale avec GPT Image. Elle est testée, chiffrée côté serveur et jamais renvoyée à l’interface.',note:'Facturée par OpenAI selon ton compte. Sans clé ou en cas d’échec : FLUX gratuit prend le relais.'},
-    cloudflare:{name:'Cloudflare',sub:'Hébergement et publication',letter:'CF',bg:'linear-gradient(145deg,#F6821F,#FAAE40)',desc:'Enregistre un jeton API Cloudflare à portée limitée. Il est chiffré et gardé pour la publication automatique multi-sites.',note:'Stockage sécurisé prêt — usage complet à la phase suivante.'},
-    github:{name:'GitHub',sub:'Dépôts et versions',letter:'GH',bg:'linear-gradient(145deg,#30363D,#57606A)',desc:'Enregistre un jeton GitHub à portée limitée pour sauvegarder les projets dans ton dépôt.',note:'Stockage sécurisé prêt — usage complet à la phase suivante.'}
+    openrouter:{name:'OpenRouter', role:'Écrit et modifie le code des sites', letter:'OR', bg:'linear-gradient(145deg,#FF7A59,#FF4D8D)', desc:'Le modèle IA rédige la page et applique tes modifications. Ta clé reste chiffrée côté serveur.', note:'Sans clé : Workers AI (gratuit) prend le relais.', email:false, field:'Clé API OpenRouter', placeholder:'sk-or-v1-…', link:'https://openrouter.ai/keys', linkLabel:'Créer une clé OpenRouter'},
+    openai:{name:'OpenAI', role:'Génère l’image principale (GPT Image)', letter:'AI', bg:'linear-gradient(145deg,#0B7A5C,#34D399)', desc:'GPT Image produit l’image principale du site. Facturée par OpenAI selon ton compte.', note:'Sans clé ou en cas d’échec : FLUX gratuit prend le relais.', email:false, field:'Clé API OpenAI', placeholder:'sk-…', link:'https://platform.openai.com/api-keys', linkLabel:'Créer une clé OpenAI'},
+    github:{name:'GitHub', role:'Enregistre le site dans ton dépôt', letter:'GH', bg:'linear-gradient(145deg,#30363D,#57606A)', desc:'À la publication, Yiri crée le dépôt yiri-<nom> et y écrit le site.', note:'GitHub refuse les mots de passe dans les applications : colle un jeton personnel dans le champ mot de passe.', email:true, emailLabel:'E-mail ou nom d’utilisateur GitHub', field:'Mot de passe ou jeton personnel', placeholder:'ghp_… ou github_pat_…', link:'https://github.com/settings/tokens', linkLabel:'Créer un jeton GitHub'},
+    cloudflare:{name:'Cloudflare', role:'Compte Cloudflare (e-mail + clé ou jeton)', letter:'CF', bg:'linear-gradient(145deg,#F6821F,#FAAE40)', desc:'Connexion vérifiée et chiffrée : e-mail + clé API globale, ou jeton API seul.', note:'La publication directe sur ton compte Cloudflare n’est pas encore branchée (phase suivante).', email:true, emailLabel:'E-mail du compte Cloudflare', field:'Mot de passe (clé API globale) ou jeton API', placeholder:'Clé globale ou jeton', link:'https://dash.cloudflare.com/profile/api-tokens', linkLabel:'Ouvrir les jetons Cloudflare'}
   };
   const kOf=p=>state.keys.find(k=>k.provider===p)||{connected:false};
+  const or=kOf('openrouter'), oa=kOf('openai'), gh=kOf('github');
   $('#viewRoot').innerHTML=`<section class="view">
-    <div class="page-head"><div><h1>Applications connectées</h1><p>Chaque application apporte son quota et ses outils. Les secrets restent chiffrés côté serveur.</p></div></div>
+    <div class="page-head"><div><h1>Applications connectées</h1><p>Chaque application apporte une capacité précise. Les secrets sont testés puis chiffrés côté serveur.</p></div></div>
     <div class="quota-box glass squircle"><div><div style="color:#8CA1C6;font-size:12px">Quota gratuit aujourd’hui</div><div class="qnum">${q.remaining} <span style="font-size:14px;color:#95A5C5;font-weight:500">/ ${q.dailyLimit} générations</span></div></div><div class="qbar"><i style="width:${Math.min(100,Math.round(q.used/q.dailyLimit*100))}%"></i></div><div style="font-size:12px;color:#8FA1C4;white-space:nowrap">${q.used} utilisée${q.used>1?'s':''}</div></div>
-    <div class="conn-grid">${Object.entries(meta).map(([id,m])=>{const k=kOf(id);return `<article class="conn-card glass squircle"><div class="conn-top"><div class="conn-icon" style="background:${m.bg}">${m.letter}</div><div><h3>${m.name}</h3><div class="status" style="color:${k.connected?'#7DE8BE':'#8393B4'}"><i class="dot-ready" style="background:${k.connected?'#4ADE80':'#62708C'};box-shadow:${k.connected?'0 0 10px #4ADE80':'none'}"></i>${k.connected?'Connectée':'Non connectée'}</div></div></div><p>${m.desc}</p>${k.connected?`<div class="key-meta">Clé enregistrée •••• ${esc(k.last4||'')} · ${fmtDate(k.createdAt)}</div>`:''}<div class="conn-foot">${k.connected?`<button class="btn btn-sm" data-remove-key="${id}">Déconnecter</button><button class="btn btn-sm btn-ghost" data-replace-key="${id}">Remplacer</button>`:`<button class="btn btn-primary btn-sm" data-add-key="${id}">${icon('key',16)} Connecter</button>`}</div><div class="conn-note">${m.note}</div></article>`}).join('')}</div>
-    <div class="glass squircle" style="padding:18px;margin-top:18px;color:#8FA0C0;font-size:12.5px">Les clés sont chiffrées avec AES-GCM avant d’être stockées. Le serveur ne les renvoie jamais à l’interface : seul un suffixe de 4 caractères est affiché. Une clé n’est jamais écrite dans le code d’un site généré.</div>
+    <div class="glass squircle" style="padding:20px 22px"><h2 style="font-size:20px">Qui fait quoi ?</h2><div class="cap-list">
+      <div class="cap-row">${icon('pen',16)}<div><b>Écrire et modifier le site</b> — ${or.connected?'OpenRouter (ta clé)':'Workers AI gratuit'}</div><span class="cap-status on">Actif</span></div>
+      <div class="cap-row">${icon('palette',16)}<div><b>Image principale</b> — ${oa.connected?'OpenAI GPT Image':'FLUX gratuit (Cloudflare)'}</div><span class="cap-status on">Actif</span></div>
+      <div class="cap-row">${icon('search',16)}<div><b>Recherche web</b> — DuckDuckGo + Wikipédia</div><span class="cap-status on">Actif, sans connexion</span></div>
+      <div class="cap-row">${icon('cloud',16)}<div><b>Publier le site</b> — hébergement Yiri (/s/adresse)</div><span class="cap-status on">Actif</span></div>
+      <div class="cap-row">${icon('folder',16)}<div><b>Sauvegarde dans ton dépôt</b> — GitHub</div><span class="cap-status ${gh.connected?'on':''}">${gh.connected?'Actif à la publication':'Connecte GitHub'}</span></div>
+      <div class="cap-row">${icon('key',16)}<div><b>Héberger sur ton compte Cloudflare</b> — Cloudflare</div><span class="cap-status">Pas encore branché</span></div>
+    </div></div>
+    <div class="conn-grid" style="margin-top:18px">${Object.entries(meta).map(([id,m])=>{const k=kOf(id);return `<article class="conn-card glass squircle"><div class="conn-top"><div class="conn-icon" style="background:${m.bg}">${m.letter}</div><div><h3>${m.name}</h3><div class="status" style="color:${k.connected?'#7DE8BE':'#8393B4'}"><i class="dot-ready" style="background:${k.connected?'#4ADE80':'#62708C'};box-shadow:${k.connected?'0 0 10px #4ADE80':'none'}"></i>${k.connected?'Connectée':'Non connectée'}</div></div></div><p><strong style="color:#E7EDFF">${m.role}.</strong> ${m.desc}</p>${k.connected?`<div class="key-meta">${esc(k.label||'')} · •••• ${esc(k.last4||'')} · ${fmtDate(k.createdAt)}</div>`:''}<div class="conn-foot">${k.connected?`<button class="btn btn-sm" data-remove-key="${id}">Déconnecter</button><button class="btn btn-sm btn-ghost" data-replace-key="${id}">Remplacer</button>`:`<button class="btn btn-primary btn-sm" data-add-key="${id}">Connecter</button>`}</div><div class="conn-note">${m.note}</div></article>`}).join('')}</div>
+    <div class="glass squircle" style="padding:18px;margin-top:18px;color:#8FA0C0;font-size:12.5px">Les secrets sont testés auprès du service puis chiffrés en AES-GCM. Le serveur ne les renvoie jamais à l’interface : seul un suffixe de 4 caractères est affiché. Une clé n’est jamais écrite dans le code d’un site généré.</div>
   </section>`;
   $$('[data-add-key],[data-replace-key]').forEach(b=>b.onclick=()=>openKeyModal(b.dataset.addKey||b.dataset.replaceKey));
   $$('[data-remove-key]').forEach(b=>b.onclick=async()=>{ try{ await api('/api/keys?client='+encodeURIComponent(state.client)+'&provider='+b.dataset.removeKey,{method:'DELETE'}); toast('Application déconnectée.'); renderConnexions(); }catch(e){ toast(e.message||'Suppression impossible','error'); } });
 }
 function openKeyModal(provider){
-  const names={openrouter:'OpenRouter',openai:'OpenAI',cloudflare:'Cloudflare',github:'GitHub'};
-  $('#modalRoot').innerHTML=`<div class="modal-back" id="modalBack"><div class="modal glass squircle"><h2>Connecter ${names[provider]||provider}</h2><p>Colle ta clé ou ton jeton. Il part directement au serveur, est chiffré, et n’apparaît jamais dans le chat ni dans un site généré.</p><form id="keyForm"><label for="keyInput">Clé ${names[provider]||''}</label><input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Colle la clé ici" required><div class="actions"><button class="btn btn-primary" type="submit" style="flex:1">Enregistrer</button><button class="btn" type="button" id="cancelKey">Annuler</button></div><div class="hint">${provider==='openrouter'?'La clé est testée auprès d’OpenRouter avant d’être enregistrée.':provider==='openai'?'La clé est testée auprès d’OpenAI avant d’être enregistrée. Utilise une clé API de ton projet OpenAI.':provider==='cloudflare'?'Utilise un jeton à portée limitée (Workers/Pages).':'Utilise un jeton à portée limitée (repo).'}</div></form></div></div>`;
+  const cfg={
+    openrouter:{title:'OpenRouter', field:'Clé API OpenRouter', placeholder:'sk-or-v1-…', email:false, help:'La clé est testée auprès d’OpenRouter avant d’être enregistrée.', link:'https://openrouter.ai/keys', linkLabel:'Créer une clé OpenRouter'},
+    openai:{title:'OpenAI', field:'Clé API OpenAI', placeholder:'sk-…', email:false, help:'La clé est testée auprès d’OpenAI. Utilise une clé API de projet.', link:'https://platform.openai.com/api-keys', linkLabel:'Créer une clé OpenAI'},
+    github:{title:'GitHub', field:'Mot de passe ou jeton personnel', placeholder:'ghp_… ou github_pat_…', email:true, emailLabel:'E-mail ou nom d’utilisateur GitHub', help:'Ton e-mail identifie le compte. GitHub refuse désormais les mots de passe dans les applications : colle à la place un jeton personnel (fine-grained, permission Contents : Read and write).', link:'https://github.com/settings/tokens', linkLabel:'Créer un jeton GitHub'},
+    cloudflare:{title:'Cloudflare', field:'Mot de passe (clé API globale) ou jeton API', placeholder:'Clé globale ou jeton', email:true, emailLabel:'E-mail du compte Cloudflare', help:'Deux façons : e-mail + clé API globale (Profil → Jetons d’API → Clés d’API), ou un jeton API seul (le champ e-mail reste vide).', link:'https://dash.cloudflare.com/profile/api-tokens', linkLabel:'Ouvrir les jetons Cloudflare'}
+  };
+  const c=cfg[provider]||{title:provider,field:'Clé',placeholder:'Colle ici',email:false,help:''};
+  $('#modalRoot').innerHTML=`<div class="modal-back" id="modalBack"><div class="modal glass squircle"><h2>Connecter ${c.title}</h2><p>Formulaire sécurisé : le secret part directement au serveur, est testé, chiffré, puis seule la fin est réaffichée.</p><form id="keyForm">${c.email?`<label for="keyEmail">${c.emailLabel||'E-mail'}</label><input id="keyEmail" type="email" autocomplete="username" spellcheck="false" placeholder="toi@exemple.com" ${provider==='github'?'':'required'}>`:''}<label for="keyInput">${c.field}</label><input id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="${c.placeholder}" required><div class="actions"><button class="btn btn-primary" type="submit" style="flex:1">Enregistrer</button><button class="btn" type="button" id="cancelKey">Annuler</button></div><div class="hint">${c.help} <a href="${c.link}" target="_blank" rel="noopener" style="color:#8FC7FF;text-decoration:underline">${c.linkLabel||'Ouvrir'}</a></div></form></div></div>`;
   const close=()=>$('#modalRoot').innerHTML='';
   $('#cancelKey').onclick=close; $('#modalBack').onclick=e=>{ if(e.target.id==='modalBack') close(); };
-  $('#keyForm').onsubmit=async e=>{ e.preventDefault(); const key=$('#keyInput').value.trim(); if(!key) return; const b=e.submitter; if(b) b.disabled=true; try{ await api('/api/keys',{method:'POST',body:JSON.stringify({client:state.client,provider,key})}); close(); toast(names[provider]+' connectée.'); renderConnexions(); }catch(err){ toast(err.message||'Clé refusée','error',6500); if(b) b.disabled=false; } };
+  $('#keyForm').onsubmit=async e=>{ e.preventDefault(); const key=$('#keyInput').value.trim(); const emailEl=$('#keyEmail'); const email=emailEl?emailEl.value.trim():''; if(!key) return; const b=e.submitter; if(b) b.disabled=true; try{ const authType=(provider==='cloudflare'&&email)?'global':'token'; await api('/api/keys',{method:'POST',body:JSON.stringify({client:state.client,provider,key,email,authType})}); close(); toast(c.title+' connectée.'); renderConnexions(); }catch(err){ toast(err.message||'Clé refusée','error',7000); if(b) b.disabled=false; } };
 }
 function renderReglages(){
   $('#viewRoot').innerHTML=`<section class="view"><div class="page-head"><div><h1>Réglages</h1><p>Le plan gratuit et les préférences du MVP.</p></div></div>
