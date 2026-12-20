@@ -611,7 +611,7 @@ function sigExtract(sourceHtml, prompt, kit, nameHint){
   let hours = ""; const hm = ptxt.match(/(?:heures|horaires)[^:\n]*:\s*([^\n.<]{4,140})/i); if (hm) hours = hm[1].trim();
   return { title: title, features: cleanFeatures, tagline: tagline, about: about, phone: phone, address: address, hours: hours };
 }
-function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel){
+function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, override){
   const m = (theme && theme.paletteName) ? theme : themeMeta(theme);
   let kit = Object.assign({}, pickSiteKit(prompt));
   const lowP = String(prompt || "").toLowerCase();
@@ -621,10 +621,26 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel){
     kit = Object.assign(kit, { eyebrow: "Santé & sourire", cta: "Prendre rendez-vous" });
   }
   const C = sigExtract(sourceHtml, prompt, kit, nameHint);
-  let name = String(nameHint || C.title || inferName(prompt) || "Nouveau projet").replace(/[<>]/g, "").trim();
+  if (!C.footer && sourceHtml) { const mf = String(sourceHtml).match(/<footer class="wrap">[\s\S]*<span>([^<]*)<\/span><\/footer>/); if (mf) C.footer = mf[1].trim(); }
+  const O = (override && typeof override === "object") ? override : null;
+  if (O) {
+    if (Array.isArray(O.features) && O.features.length) C.features = O.features.filter(function(f){ return Array.isArray(f) && f[0] && f[1]; }).slice(0, 4);
+    if (typeof O.tagline === "string" && O.tagline.trim()) C.tagline = O.tagline.trim();
+    if (typeof O.about === "string" && O.about.trim()) C.about = O.about.trim();
+    if (typeof O.phone === "string") C.phone = O.phone.trim();
+    if (typeof O.address === "string") C.address = O.address.trim();
+    if (typeof O.hours === "string") C.hours = O.hours.trim();
+    if (typeof O.footer === "string" && O.footer.trim()) C.footer = O.footer.trim();
+    if (Array.isArray(O.values) && O.values.length) kit = Object.assign({}, kit, { values: O.values.map(String).map(function(x){return x.trim();}).filter(Boolean).slice(0, 4) });
+    if (typeof O.cta === "string" && O.cta.trim()) kit = Object.assign({}, kit, { cta: O.cta.trim() });
+    if (typeof O.eyebrow === "string" && O.eyebrow.trim()) kit = Object.assign({}, kit, { eyebrow: O.eyebrow.trim() });
+  }
+  let name = String((O && O.name) || nameHint || C.title || inferName(prompt) || "Nouveau projet").replace(/[<>]/g, "").trim();
   if (!name || name.toLowerCase() === "document") name = "Nouveau projet";
   const seed = hashStr(prompt + "|" + name);
-  const variant = seed % 3;
+  const LAYOUT_VARIANTS = { "split éditorial": 0, "manifeste centré": 4, "immersion plein écran": 2, "grille suisse": 5, "carte postale": 3, "magazine": 1, "produit": 0, "portrait typographique": 4, "vitrine chaleureuse": 3, "galerie cinétique": 2 };
+  let variant = Object.prototype.hasOwnProperty.call(LAYOUT_VARIANTS, m.layout) ? LAYOUT_VARIANTS[m.layout] : (seed % 6);
+  variant = (variant + (seed % 2)) % 6;
   const dark = isDark(m.bg);
   const onAccent = isDark(m.accent) ? "#FFFFFF" : "#17101C";
   const slug = slugify(name);
@@ -709,7 +725,7 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel){
   const fontHref = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Space+Grotesk:wght@500;600;700&family=Sora:wght@500;600;700&family=Fraunces:wght@600;700&family=Bricolage+Grotesque:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Libre+Baskerville:wght@400;700&family=Syne:wght@600;700&family=Lora:wght@600;700&family=Outfit:wght@500;600;700&family=Instrument+Serif&family=Urbanist:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Montserrat:wght@500;600;700&family=Work+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap";
   const H = [];
   H.push('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">');
-  H.push('<title>' + esc(name) + '</title><meta name="description" content="' + esc(tagline) + '">');
+  H.push('<title>' + esc(name) + '</title><meta name="yiri-engine" content="signature"><meta name="description" content="' + esc(tagline) + '">');
   H.push('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="' + fontHref + '" rel="stylesheet">');
   H.push('<style>');
   H.push(':root{--bg:' + m.bg + ';--surface:' + m.surface + ';--ink:' + m.ink + ';--muted:' + m.muted + ';--accent:' + m.accent + ';--accent2:' + m.accent2 + ';--display:' + m.display + ';--body:' + m.body + ';--on:' + onAccent + ';--soft:' + soft + '}');
@@ -757,7 +773,7 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel){
   if (allowPhotos) H.push('<section class="wrap sec" id="galerie"><div class="sec-head"><div><span class="kicker">En images</span><h2 class="h2">L’atmosphère,<br><span class="grad">en un regard.</span></h2></div><p>' + (manyGallery ? esc(own.length + " photos sélectionnées, à découvrir en plein écran.") : 'Quelques aperçus de l’univers et du soin apporté au cadre.') + '</p></div><div class="gallery-grid' + (manyGallery ? ' many' : '') + '">' + galleryImgs + '</div></section>');
   H.push('<section class="wrap sec story" id="histoire">' + storyVisual + '<div class="story-copy"><span class="kicker">Notre approche</span><h2 class="h2">Simple, juste,<br><span class="grad">humain.</span></h2><p>' + esc(about) + '</p><ul class="values">' + values + '</ul></div></section>');
   H.push('<section class="wrap sec" id="contact"><div class="cta-box"><div><span class="kicker">Contact</span><h2 class="h2">Parlons de votre projet.</h2><p>Laissez-nous un message. Nous vous répondrons avec attention.</p><div class="contact-list">' + contactRows.join("") + '</div></div><form id="contactForm" class="form-card"><div class="form-grid"><input aria-label="Votre nom" placeholder="Votre nom" required><input aria-label="Votre e-mail" type="email" placeholder="Votre e-mail" required><textarea aria-label="Votre message" placeholder="Dites-nous ce que vous souhaitez…" required></textarea><button class="btn" type="submit">Envoyer le message ' + svg(6) + '</button></div><div class="ok" id="ok">Merci ! Votre message a bien été enregistré. Nous revenons vers vous rapidement.</div></form></div></section>');
-  H.push('</main><footer class="wrap"><span class="foot-brand"><span class="brand-mark">' + esc(name.charAt(0).toUpperCase()) + '</span><b>' + esc(name) + '</b></span><span>© ' + new Date().getFullYear() + ' ' + esc(name) + ' — Tous droits réservés</span><span>Design signature par Yiri' + (aiLabel ? ' · textes assistés par IA' : '') + '</span></footer>');
+  H.push('</main><footer class="wrap"><span class="foot-brand"><span class="brand-mark">' + esc(name.charAt(0).toUpperCase()) + '</span><b>' + esc(name) + '</b></span><span>© ' + new Date().getFullYear() + ' ' + esc(name) + ' — Tous droits réservés</span><span>' + esc(C.footer || ('Design signature par Yiri' + (aiLabel ? ' · textes assistés par IA' : ''))) + '</span></footer>');
   H.push('<div class="lightbox" id="lightbox" hidden><button class="lb-close" id="lbClose" aria-label="Fermer">×</button><img id="lbImg" alt=""><div class="lb-cap" id="lbCap"></div></div>');
   H.push('<script>(function(){var f=document.getElementById("contactForm");if(f){f.addEventListener("submit",function(e){e.preventDefault();if(!f.reportValidity())return;var ok=document.getElementById("ok");if(ok)ok.classList.add("show");f.reset();});}var lb=document.getElementById("lightbox"),li=document.getElementById("lbImg"),lc=document.getElementById("lbCap");if(lb&&li){document.querySelectorAll("[data-lb]").forEach(function(fig){fig.addEventListener("click",function(){var im=fig.querySelector("img"),cp=fig.querySelector("figcaption");if(!im)return;li.src=im.src;li.alt=im.alt;if(lc)lc.textContent=cp?cp.textContent:"";lb.hidden=false;});});var cl=document.getElementById("lbClose");if(cl)cl.addEventListener("click",function(){lb.hidden=true;});lb.addEventListener("click",function(e){if(e.target===lb)lb.hidden=true;});document.addEventListener("keydown",function(e){if(e.key==="Escape")lb.hidden=true;});}})();</script>');
   H.push('</body></html>');
@@ -922,7 +938,7 @@ async function handleGenerate(request, env, stream) {
   });
 }
 
-async function editProjectCore(env, client, p, instruction, emit) {
+async function editLegacyCore(env, client, p, instruction, emit) {
   emit({ type: "agent", agent: "naya", state: "thinking", text: "Je lis la modification demandée." });
   const instructionShort = instruction.length > 160 ? instruction.slice(0, 157) + "…" : instruction;
   emit({ type: "agent", agent: "naya", state: "done", text: "Modification comprise : « " + instructionShort + " »." });
@@ -963,6 +979,101 @@ async function editProjectCore(env, client, p, instruction, emit) {
   const idx = await getIndex(env, client); const i = idx.findIndex(function (x) { return x.id === p.id; }); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
   await bumpQuota(env, client);
   return p;
+}
+
+function parseJsonObjectLoose(raw) {
+  let t = String(raw || "").trim();
+  t = t.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/i, "").trim();
+  const a = t.indexOf("{"); const b = t.lastIndexOf("}");
+  if (a >= 0 && b > a) t = t.slice(a, b + 1);
+  return JSON.parse(t);
+}
+function editSheetText(c) {
+  const feats = Array.isArray(c.features) ? c.features : [];
+  let out = "NAME: " + (c.name || "") + "\nTAGLINE: " + (c.tagline || "") + "\nABOUT: " + (c.about || "") + "\nPHONE: " + (c.phone || "") + "\nADDRESS: " + (c.address || "") + "\nHOURS: " + (c.hours || "") + "\nEYEBROW: " + (c.eyebrow || "") + "\nCTA: " + (c.cta || "") + "\nFOOTER: " + (c.footer || "") + "\nVALUES: " + (c.values || []).join(" | ") + "\n";
+  for (let i = 0; i < 4; i++) { const f = feats[i] || { title: "", description: "" }; out += "FEATURE" + (i + 1) + "_TITLE: " + f.title + "\nFEATURE" + (i + 1) + "_DESC: " + f.description + "\n"; }
+  out += "ACCENT: " + (c.accent || "NONE") + "\nACCENT2: " + (c.accent2 || "NONE") + "\n";
+  return out;
+}
+function parseEditSheet(raw) {
+  const lines = String(raw || "").split(/\r?\n/); const o = {}; const feats = [];
+  lines.forEach(function(line){
+    let t = line.replace(/\*\*/g, "").replace(/^[\s>*\-\u2022]+/, "").replace(/^\d+[.)]\s*/, "").trim();
+    const m = t.match(/^([A-Z][A-Z0-9_]*)\s*[:=]\s*(.*)$/); if (!m) return;
+    const k = m[1]; let v = m[2].trim().replace(/^[\"'`\u201c\u201d]+|[\"'`\u201c\u201d]+$/g, "").trim();
+    if (k === "VALUES") { o.values = v.split(/\s*[|;]\s*/).map(function(x){return x.trim();}).filter(Boolean); return; }
+    const fm = k.match(/^FEATURE(\d)_(TITLE|DESC)$/); if (fm) { const idx = Number(fm[1]) - 1; if (idx >= 0 && idx < 4) { feats[idx] = feats[idx] || {}; if (fm[2] === "TITLE") feats[idx].title = v; else feats[idx].description = v; } return; }
+    if (k === "ACCENT" || k === "ACCENT2") { if (/^#[0-9a-fA-F]{6}$/.test(v)) o[k.toLowerCase()] = v; return; }
+    const allowed = { NAME:"name", TAGLINE:"tagline", ABOUT:"about", PHONE:"phone", ADDRESS:"address", HOURS:"hours", EYEBROW:"eyebrow", CTA:"cta", FOOTER:"footer" };
+    if (allowed[k]) o[allowed[k]] = v;
+  });
+  if (feats.length) o.features = feats.filter(function(f){ return f && f.title && f.description; });
+  return o;
+}
+async function editSignatureCore(env, client, p, instruction, emit) {
+  emit({ type: "agent", agent: "naya", state: "thinking", text: "Je lis la modification demandée." });
+  const instructionShort = instruction.length > 160 ? instruction.slice(0, 157) + "…" : instruction;
+  emit({ type: "agent", agent: "naya", state: "done", text: "Modification comprise : « " + instructionShort + " »." });
+  const model = await getModelFor(env, client);
+  if (!model) throw new Error("Aucun modèle IA disponible. Ouvre Applications connectées → OpenRouter, ou réessaie plus tard.");
+  const kit = Object.assign({}, pickSiteKit(p.prompt));
+  const C = sigExtract(p.html, p.prompt, kit, p.name);
+  const current = {
+    name: p.name || "", tagline: C.tagline || "", about: C.about || "",
+    phone: C.phone || "", address: C.address || "", hours: C.hours || "",
+    footer: ((p.html || "").match(/<footer class="wrap">[\s\S]*<span>([^<]*)<\/span><\/footer>/) || [])[1] || "Design signature par Yiri",
+    eyebrow: kit.eyebrow || "", cta: kit.cta || "", values: (kit.values || []).slice(0, 4),
+    features: (C.features && C.features.length ? C.features : (kit.services || [])).slice(0, 4).map(function(f){ return { title: f[0], description: f[1] }; }),
+    accent: (p.theme && p.theme.accent) || "", accent2: (p.theme && p.theme.accent2) || ""
+  };
+  const sys = "Tu es Yiri, directeur de création de sites web. Tu reçois la fiche de contenu d'un site existant et une demande de modification. Applique la demande avec soin, sans inventer d'informations non demandées. Réponds UNIQUEMENT par une fiche texte, une ligne par champ, sans markdown ni explication. Utilise exactement ces libellés, chacun sur sa ligne : NAME, TAGLINE, ABOUT, PHONE, ADDRESS, HOURS, EYEBROW, CTA, FOOTER, VALUES, FEATURE1_TITLE, FEATURE1_DESC, FEATURE2_TITLE, FEATURE2_DESC, FEATURE3_TITLE, FEATURE3_DESC, FEATURE4_TITLE, FEATURE4_DESC, ACCENT, ACCENT2. Format : LIBELLE: valeur. Pour VALUES sépare les valeurs par |. Pour ACCENT et ACCENT2 mets une couleur hexadécimale #RRGGBB si la demande change une couleur, sinon NONE. Recopie fidèlement tous les champs non concernés.";
+  const user = "DEMANDE DE MODIFICATION :\n" + instruction + "\n\nFICHE ACTUELLE :\n" + editSheetText(current) + "\n\nRenvoie la fiche complète mise à jour, ligne par ligne.";
+  emit({ type: "agent", agent: "front", state: "working", text: "Je prépare la modification avec " + model.label + "…" });
+  let raw = "";
+  try { raw = await streamModelText(model, env, [{ role: "system", content: sys }, { role: "user", content: user }], { max_tokens: 1500, temperature: 0.2, minLength: 1 }, null); }
+  catch (e) { throw new Error("La modification n'a pas pu être préparée. Réessaie dans un instant."); }
+  const u = parseEditSheet(raw);
+  if (!u || typeof u !== "object") throw new Error("La modification n'a pas abouti. Reformule ta demande plus simplement.");
+  const out = {};
+  if (typeof u.name === "string" && u.name.trim()) out.name = u.name.trim().slice(0, 90);
+  ["tagline","about","phone","address","hours","cta","eyebrow","footer"].forEach(function(k){ if (typeof u[k] === "string") out[k] = u[k].trim().slice(0, k === "about" ? 700 : 240); });
+  if (Array.isArray(u.values)) { const vals = u.values.map(String).map(function(x){ return x.trim(); }).filter(Boolean).slice(0,4); if (vals.length) out.values = vals; }
+  if (Array.isArray(u.features)) { const fs2=[]; u.features.forEach(function(f){ if (!f) return; let t="", d=""; if (Array.isArray(f)) { t=f[0]; d=f[1]; } else { t=f.title||f.titre||f.name; d=f.description||f.desc||f.text||f.details; } t=String(t||"").trim(); d=String(d||"").trim(); if (t && d) fs2.push([t.slice(0,90), d.slice(0,300)]); }); if (fs2.length) out.features = fs2.slice(0,4); }
+  const newTheme = Object.assign({}, p.theme || {});
+  if (typeof u.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(u.accent)) newTheme.accent = u.accent;
+  if (typeof u.accent2 === "string" && /^#[0-9a-fA-F]{6}$/.test(u.accent2)) newTheme.accent2 = u.accent2;
+  const newName = out.name || p.name;
+  p.content = Object.assign({}, p.content || {}, out);
+  let newHtml = signatureHtml(newTheme, p.prompt, newName, p.photos || [], p.html || "", p.model || "", out);
+  const issues = validateHtml(newHtml); const safety = scanSafety(newHtml);
+  if (issues.length || safety.length) throw new Error("La modification n'a pas produit un site valide (balise body absente, fichier incomplet).");
+  emit({ type: "agent", agent: "front", state: "done", text: "Site mis à jour (" + newHtml.length + " caractères, design et photos conservés)." });
+  emit({ type: "agent", agent: "test", state: "done", text: "HTML complet, viewport mobile, galerie et scripts vérifiés." });
+  emit({ type: "agent", agent: "sent", state: "done", text: "Aucun script hostile détecté." });
+  const logs = [
+    { agent: "Naya", status: "Modification comprise : « " + instructionShort + " »", tone: "amber", agentId: "naya" },
+    { agent: "Dév front", status: "Modification appliquée avec " + model.label + " (design et photos conservés)", tone: "violet", agentId: "front" },
+    { agent: "Testeur", status: "HTML complet, viewport mobile vérifiés", tone: "lime", agentId: "test" },
+    { agent: "Sentinelle", status: "Aucun script hostile détecté", tone: "steel", agentId: "sent" }
+  ];
+  p.html = newHtml; p.name = newName; p.theme = newTheme; p.updatedAt = now(); p.version = (p.version || 1) + 1; p.engine = "modele"; p.model = model.label;
+  p.history = (Array.isArray(p.history) ? p.history : []).concat([{ at: now(), instruction: instructionShort, model: model.label }]).slice(-10);
+  p.logs = logs;
+  await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p));
+  if (p.published || p.preview || p.previewUrl) {
+    await env.YIRI_KV.put("site:" + p.slug, p.html);
+    p.preview = true; if (!p.previewUrl) p.previewUrl = API_ORIGIN + "/s/" + p.slug;
+    const editDeployMsg = p.published ? "Site publié mis à jour à la même adresse." : "Aperçu partagé mis à jour à la même adresse.";
+    emit({ type: "agent", agent: "deploy", state: "done", text: editDeployMsg });
+    logs.push({ agent: "Déployeur", status: editDeployMsg, tone: "emerald", agentId: "deploy" });
+  }
+  const idx = await getIndex(env, client); const i = idx.findIndex(function (x) { return x.id === p.id; }); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
+  await bumpQuota(env, client);
+  return p;
+}
+async function editProjectCore(env, client, p, instruction, emit) {
+  if (p && p.html && (/class="feat/.test(p.html) || /name="yiri-engine" content="signature"/.test(p.html))) return await editSignatureCore(env, client, p, instruction, emit);
+  return await editLegacyCore(env, client, p, instruction, emit);
 }
 
 async function handleEdit(request, env, url, id) {
@@ -1070,7 +1181,7 @@ async function handleFetch(request, env, ctx) {
   if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
     if (path === "/api/health" && request.method === "GET") {
-      return json({ ok: true, service: "yiri-mvp", version: "0.5.0", build: "photos30-edit", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
+      return json({ ok: true, service: "yiri-mvp", version: "0.5.5", build: "footer-keep", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
     }
     if (path === "/api/quota" && request.method === "GET") {
       const client = url.searchParams.get("client") || "";
@@ -1127,7 +1238,7 @@ async function handleFetch(request, env, ctx) {
       p.photos = existingPhotos.concat(incoming);
       const upPhotos = await persistImages(env, "", p.photos); p.photos = upPhotos.photos;
       const sourceHtml = p.html || "";
-      p.html = signatureHtml(p.theme, p.prompt, p.name, p.photos, sourceHtml, p.model || "");
+      p.html = signatureHtml(p.theme, p.prompt, p.name, p.photos, sourceHtml, p.model || "", p.content || null);
       p.updatedAt = now(); p.version = (p.version || 1) + 1;
       await env.YIRI_KV.put("project:" + id, JSON.stringify(p));
       if ((p.published || p.preview) && p.slug) await env.YIRI_KV.put("site:" + p.slug, p.html);
