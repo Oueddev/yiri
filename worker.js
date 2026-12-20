@@ -28,29 +28,29 @@ function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h
 // 24 palettes — l'empreinte visuelle du site généré
 const PALETTES = [
   ["Terracotta éditorial", "#F7EFE5", "#FFF9F1", "#2A1B14", "#7B5A48", "#C25A36", "#65764A"],
-  ["Encre et or", "#0B0D12", "#151923", "#F7F1E3", "#A79C8C", "#E3B341", "#6C7BFF"],
-  ["Forêt profonde", "#071C16", "#0E2A22", "#ECFDF5", "#8BB8A8", "#34D399", "#FBBF24"],
+  ["Encre et or", "#F6EFDF", "#FFF9EA", "#1E2436", "#6E7184", "#B7791F", "#4F5BD5"],
+  ["Forêt profonde", "#E9F6EF", "#F5FCF8", "#0F2E24", "#58796D", "#047857", "#B45309"],
   ["Sable et indigo", "#F5F1E8", "#FFFDF7", "#1A1C3A", "#6B6A88", "#4338CA", "#D97706"],
   ["Rose poudré", "#FFF1F2", "#FFFAFA", "#3B1326", "#8B5A70", "#DB2777", "#7C3AED"],
-  ["Bleu nuit et menthe", "#07111F", "#0D1B2E", "#F0F7FF", "#8AA4C0", "#2DD4BF", "#60A5FA"],
-  ["Citron et charbon", "#111111", "#1B1B1B", "#FAF7E8", "#B3AC8F", "#D9F99D", "#FDE047"],
+  ["Bleu nuit et menthe", "#EAF4FB", "#F7FCFF", "#0B2A45", "#5C7B94", "#0F766E", "#2563EB"],
+  ["Citron et charbon", "#FBF9E8", "#FFFFF4", "#22241A", "#6E725F", "#4D7C0F", "#CA8A04"],
   ["Lavande douce", "#F5F1FF", "#FCFAFF", "#241B3A", "#74658F", "#7C3AED", "#EC4899"],
   ["Cuivre et craie", "#FAF4EC", "#FFFBF4", "#26201B", "#8A7766", "#B45309", "#0F766E"],
-  ["Océan profond", "#061826", "#0B2538", "#E6F6FF", "#7BA6BC", "#0EA5E9", "#F97316"],
+  ["Océan profond", "#E6F5F9", "#F4FDFF", "#083344", "#4D7C8A", "#0E7490", "#C2410C"],
   ["Olive et crème", "#F3F0E2", "#FAF8EE", "#26301D", "#6E7A5A", "#4D7C0F", "#B45309"],
-  ["Aubergine et or rose", "#1A0F1E", "#261628", "#FCE7F3", "#B08CA5", "#F472B6", "#FBBF24"],
-  ["Ardoise et corail", "#10151B", "#18212A", "#F8FAFC", "#94A3B8", "#FB7185", "#38BDF8"],
+  ["Aubergine et or rose", "#F9ECF5", "#FFF7FC", "#351A3B", "#7C5B82", "#BE185D", "#B45309"],
+  ["Ardoise et corail", "#EEF2F6", "#F8FAFC", "#172033", "#64748B", "#E11D48", "#0369A1"],
   ["Matcha et riz", "#F4F7EC", "#FBFDF7", "#1E2A1B", "#6D7D63", "#65A30D", "#D97706"],
-  ["Minuit et néon", "#070312", "#120A24", "#F8F5FF", "#9D91B8", "#A855F7", "#22D3EE"],
+  ["Minuit et néon", "#F1ECFF", "#FAF7FF", "#261B4D", "#6B5B95", "#7C3AED", "#0891B2"],
   ["Papier et bordeaux", "#FBF7F0", "#FFFFFF", "#2A1518", "#8C6568", "#9F1239", "#B7791F"],
   ["Sauge et cuivre", "#EDF2EE", "#F8FBF8", "#20302A", "#6D8076", "#D97757", "#2F6F64"],
-  ["Nuit étoilée et ambre", "#0A0F1C", "#111A2E", "#FDF6E3", "#9BA8C2", "#F59E0B", "#38BDF8"],
+  ["Nuit étoilée et ambre", "#EEF3FB", "#F8FBFF", "#15213B", "#5F6F8C", "#B45309", "#0369A1"],
   ["Coquelicot et crème", "#FFF7ED", "#FFFCF6", "#3B1510", "#9A6F65", "#DC2626", "#0D9488"],
   ["Glacier", "#F0F9FF", "#FFFFFF", "#0C4A6E", "#5B8DA8", "#0284C7", "#06B6D4"],
-  ["Graphite et lime", "#0C0F0B", "#141A12", "#F4FBE9", "#9AAA8C", "#84CC16", "#FACC15"],
-  ["Chocolat et caramel", "#22140C", "#2E1B10", "#FFF5E9", "#C4A38A", "#D98E3E", "#FDE68A"],
+  ["Graphite et lime", "#EEF5E8", "#F8FCF4", "#1F2A18", "#617054", "#4D7C0F", "#A16207"],
+  ["Chocolat et caramel", "#F7EDE3", "#FFF8F1", "#332015", "#755B47", "#B45309", "#92400E"],
   ["Lilas et pétrole", "#F7F4FB", "#FFFFFF", "#231B33", "#7D7192", "#6D28D9", "#0F766E"],
-  ["Aurore boréale", "#07121A", "#0C1C28", "#EEF9FF", "#87A9B9", "#34D399", "#C084FC"]
+  ["Aurore boréale", "#E9FAF3", "#F6FFFB", "#12352F", "#517873", "#047857", "#7C3AED"]
 ];
 const FONTS = [
   ["'Playfair Display', Georgia, serif", "'DM Sans', system-ui, sans-serif", "élégant éditorial"],
@@ -530,7 +530,7 @@ async function researchWeb(prompt) {
     if (out.sources.length >= 3) break;
     try {
       const c = new AbortController(); const t = setTimeout(() => c.abort(), 3500);
-      const r = await fetch("https://fr.wikipedia.org/w/api.php?action=opensearch&search=" + encodeURIComponent(q) + "&limit=2&namespace=0&format=json&origin=*", { headers: { "user-agent": "YiriStudio/1.0" }, signal: c.signal });
+      const r = await fetch("https://fr.wikipedia.org/w/api.php?action=opensearch&search=" + encodeURIComponent(q) + "&limit=1&namespace=0&format=json&origin=*", { headers: { "user-agent": "YiriStudio/1.0" }, signal: c.signal });
       clearTimeout(t);
       if (!r.ok) continue;
       const d = await r.json(); const titles = Array.isArray(d[1]) ? d[1] : [];
