@@ -399,7 +399,7 @@ async function decryptSecret(rec, env) {
   const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(rec.iv) }, key, unb64(rec.ct));
   return new TextDecoder().decode(pt);
 }
-const PROVIDERS = ["openrouter", "cloudflare", "github"];
+const PROVIDERS = ["openrouter", "openai", "cloudflare", "github"];
 async function keyMeta(env, client, provider) {
   const rec = await env.YIRI_KV.get("cred:" + client + ":" + provider, "json");
   if (!rec) return { provider, connected: false };
@@ -433,8 +433,12 @@ async function handleFetch(request, env, ctx) {
           const r = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: "Bearer " + key } });
           if (!r.ok) return err("Cle OpenRouter refusee (" + r.status + ")", 400);
         }
+        if (provider === "openai") {
+          const r = await fetch("https://api.openai.com/v1/models", { headers: { authorization: "Bearer " + key } });
+          if (!r.ok) return err("Cle OpenAI refusee (" + r.status + "). Verifie la cle et la facturation du projet.", 400);
+        }
         const enc = await encryptSecret(String(key), env);
-        const rec = { ...enc, label: label || (provider === "openrouter" ? "OpenRouter" : provider), last4: String(key).slice(-4), createdAt: now() };
+        const rec = { ...enc, label: label || (provider === "openrouter" ? "OpenRouter" : (provider === "openai" ? "OpenAI" : provider)), last4: String(key).slice(-4), createdAt: now() };
         await env.YIRI_KV.put("cred:" + client + ":" + provider, JSON.stringify(rec));
         return json({ ok: true, key: { provider, connected: true, label: rec.label, last4: rec.last4, createdAt: rec.createdAt } });
       }
@@ -570,11 +574,29 @@ function normalizeAiImage(out) {
   let bin = ""; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.slice(i, i + 8192));
   return "data:image/jpeg;base64," + btoa(bin);
 }
-async function generateUniqueVisual(env, kit, prompt, name) {
-  if (!env.AI) return null;
+async function generateOpenAIVisual(apiKey, prompt) {
+  if (!apiKey) return null;
+  const r = await fetch("https://api.openai.com/v1/images/generations", {
+    method: "POST",
+    headers: { "authorization": "Bearer " + apiKey, "content-type": "application/json" },
+    body: JSON.stringify({ model: "gpt-image-1", prompt: prompt, n: 1, size: "1024x1024", quality: "medium", output_format: "jpeg", output_compression: 88 })
+  });
+  if (!r.ok) { const t = await r.text().catch(() => ""); throw new Error("openai_image_" + r.status + "_" + t.slice(0, 140)); }
+  const d = await r.json(); const item = d && Array.isArray(d.data) ? d.data[0] : null; if (!item) return null;
+  if (item.b64_json) { const clean = String(item.b64_json).replace(/\s+/g, ""); if (clean.length > 1000) return "data:image/jpeg;base64," + clean; }
+  if (item.url) {
+    const ir = await fetch(item.url); if (!ir.ok) return null;
+    const ab = await ir.arrayBuffer(); const bytes = new Uint8Array(ab); if (!bytes.length) return null;
+    let bin = ""; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.slice(i, i + 8192));
+    return "data:image/jpeg;base64," + btoa(bin);
+  }
+  return null;
+}
+async function generateUniqueVisual(env, kit, prompt, name, openaiKey) {
   const p = "Photographie publicitaire haut de gamme pour " + name + ". " + String(prompt || "").slice(0, 220) + ". Univers : " + (kit && kit.eyebrow ? kit.eyebrow : "création contemporaine") + ". Composition éditoriale professionnelle, lumière naturelle soignée, détails nets, richesse des matières, cadrage élégant, aucune erreur de main, sans texte, sans logo, sans filigrane.";
-  const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt: p, steps: 4 });
-  return normalizeAiImage(out);
+  if (openaiKey) { try { const img = await generateOpenAIVisual(openaiKey, p); if (img) return { image: img, provider: "openai" }; } catch (e) {} }
+  if (env.AI) { try { const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt: p, steps: 4 }); const img = normalizeAiImage(out); if (img) return { image: img, provider: "flux" }; } catch (e) {} }
+  return { image: null, provider: null };
 }
 
 async function handleGenerate(request, env) {
@@ -594,22 +616,25 @@ async function handleGenerate(request, env) {
   logs.push({ agent: "Rédacteur", status: "Contenu et structure rédigés", tone: "pink" });
   logs.push({ agent: "Dév front", status: "Interface en cours de génération", tone: "violet" });
 
-  // Clé utilisateur OpenRouter si elle existe
+  // Clés utilisateur si elles existent
   let userKey = null;
   const rec = await env.YIRI_KV.get("cred:" + client + ":openrouter", "json");
   if (rec) { try { userKey = await decryptSecret(rec, env); } catch (e) { userKey = null; } }
+  let openaiKey = null;
+  const openaiRec = await env.YIRI_KV.get("cred:" + client + ":openai", "json");
+  if (openaiRec) { try { openaiKey = await decryptSecret(openaiRec, env); } catch (e) { openaiKey = null; } }
 
   const ownPhotos = (Array.isArray(b.photos) ? b.photos : []).filter(x => typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000).slice(0, 8);
   const research = await researchWeb(prompt);
-  let aiPhoto = null;
-  if (!ownPhotos.length) { try { aiPhoto = await generateUniqueVisual(env, pickSiteKit(prompt), prompt, inferName(prompt)); } catch (e) { aiPhoto = null; } }
+  let aiPhoto = null; let imageProvider = null;
+  if (!ownPhotos.length) { try { const visual = await generateUniqueVisual(env, pickSiteKit(prompt), prompt, inferName(prompt), openaiKey); aiPhoto = visual && visual.image ? visual.image : null; imageProvider = visual ? visual.provider : null; } catch (e) { aiPhoto = null; imageProvider = null; } }
   const photosForSite = aiPhoto ? [aiPhoto].concat(ownPhotos) : ownPhotos;
   let engine = "studio-yiri";
-  let model = aiPhoto ? "direction créative + image unique FLUX" : (ownPhotos.length ? "direction créative + photos du client" : "direction créative + photos réelles");
+  let model = aiPhoto ? "direction créative + " + (imageProvider === "openai" ? "image GPT Image" : "image unique FLUX") : (ownPhotos.length ? "direction créative + photos du client" : "direction créative + photos réelles");
   let html = studioHtml(theme, prompt, inferName(prompt), photosForSite);
   let fallbackUsed = false;
   const researchStatus = research.sources.length ? ("Recherche web : " + research.sources.length + " source(s)") : "Recherche web effectuée";
-  const visualStatus = aiPhoto ? "image unique générée sur mesure" : (ownPhotos.length ? ownPhotos.length + " photo(s) du client intégrée(s)" : "photos réelles sélectionnées");
+  const visualStatus = aiPhoto ? (imageProvider === "openai" ? "image GPT Image générée sur mesure" : "image unique FLUX générée sur mesure") : (ownPhotos.length ? ownPhotos.length + " photo(s) du client intégrée(s)" : "photos réelles sélectionnées");
   logs.push({ agent: "Chercheur", status: researchStatus + " · " + visualStatus, tone: "blue" });
   logs.push({ agent: "Testeur", status: "HTML, responsive et sécurité vérifiés", tone: "lime" });
   let name = inferName(prompt);
@@ -622,7 +647,7 @@ async function handleGenerate(request, env) {
   logs.push({ agent: "Sentinelle", status: "Aucun script hostile détecté", tone: "steel" });
   logs.push({ agent: "Déployeur", status: "Prêt à publier", tone: "emerald" });
   const excerpt = prompt.length > 140 ? prompt.slice(0, 137).trimEnd() + "…" : prompt;
-  const project = { id, owner: client, name, slug, prompt, html, photos: photosForSite, research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, createdAt: now(), updatedAt: now(), published: false, url: null, engine: fallbackUsed ? "fallback" : engine, model: fallbackUsed ? "moteur de secours local" : model, logs, excerpt };
+  const project = { id, owner: client, name, slug, prompt, html, photos: photosForSite, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, createdAt: now(), updatedAt: now(), published: false, url: null, engine: fallbackUsed ? "fallback" : engine, model: fallbackUsed ? "moteur de secours local" : model, logs, excerpt };
   await env.YIRI_KV.put("project:" + id, JSON.stringify(project));
   const idx = await getIndex(env, client); idx.unshift(metaOf(project)); await putIndex(env, client, idx);
   await bumpQuota(env, client);
