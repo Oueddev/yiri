@@ -1218,18 +1218,228 @@ async function validateProvider(provider, key, email, authType) {
   return { error: "Application inconnue." };
 }
 
+// --- coffre administrateur unique (cles fournisseurs chiffrees AES-GCM) ---
+const VAULT_PROVIDERS = ["zai", "openrouter", "gemini", "openai", "deepseek", "qwen"];
+const VAULT_TOKEN_SHA256 = "f736ba3ac73fef7872a3abccb8772ff18c77f8d519d5a9f953a8a0b9e367993c";
+async function vaultSha256Hex(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s)));
+  return Array.from(new Uint8Array(d)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+}
+async function vaultTokenOk(t) {
+  if (!t || typeof t !== "string" || t.length < 20) return false;
+  return (await vaultSha256Hex(t)) === VAULT_TOKEN_SHA256;
+}
+async function validateVaultKey(provider, key) {
+  const k = String(key || "").trim();
+  try {
+    if (provider === "zai") {
+      const r = await fetch("https://api.z.ai/api/paas/v4/models", { headers: { authorization: "Bearer " + k } });
+      if (r.status === 200) return { ok: true, label: "Z.ai (GLM)" };
+      if (r.status === 401) return { error: "Cle Z.ai refusee (401). Copie la cle Standard complete." };
+      if (r.status === 403) return { error: "Z.ai a refuse cette cle (403). Verifie qu'il s'agit d'une cle Standard et non Coding Plan." };
+      return { error: "Z.ai : reponse " + r.status + "." };
+    }
+    if (provider === "openrouter") {
+      const r = await fetch("https://openrouter.ai/api/v1/key", { headers: { authorization: "Bearer " + k } });
+      if (r.status === 200) return { ok: true, label: "OpenRouter" };
+      if (r.status === 401) return { error: "Cle OpenRouter refusee (401)." };
+      return { error: "OpenRouter : reponse " + r.status + "." };
+    }
+    if (provider === "gemini") {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { headers: { "x-goog-api-key": k } });
+      if (r.status === 200) return { ok: true, label: "Google Gemini" };
+      if (r.status === 400 || r.status === 401 || r.status === 403) return { error: "Cle Gemini refusee (" + r.status + ")." };
+      return { error: "Gemini : reponse " + r.status + "." };
+    }
+    if (provider === "openai") {
+      const r = await fetch("https://api.openai.com/v1/models", { headers: { authorization: "Bearer " + k } });
+      if (r.status === 200) return { ok: true, label: "OpenAI" };
+      if (r.status === 401) return { error: "Cle OpenAI refusee (401). Verifie la cle et la facturation du projet." };
+      return { error: "OpenAI : reponse " + r.status + "." };
+    }
+    if (provider === "deepseek") {
+      const r = await fetch("https://api.deepseek.com/models", { headers: { authorization: "Bearer " + k } });
+      if (r.status === 200) return { ok: true, label: "DeepSeek" };
+      if (r.status === 401) return { error: "Cle DeepSeek refusee (401)." };
+      return { error: "DeepSeek : reponse " + r.status + "." };
+    }
+    if (provider === "qwen") {
+      const bases = ["https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "https://dashscope.aliyuncs.com/compatible-mode/v1"];
+      let last = 0;
+      for (const base of bases) {
+        const r = await fetch(base + "/models", { headers: { authorization: "Bearer " + k } });
+        last = r.status;
+        if (r.status === 200) return { ok: true, label: "Qwen (Alibaba Cloud)", endpoint: base };
+      }
+      if (last === 401 || last === 403) return { error: "Cle Qwen refusee (" + last + "). Verifie la region Singapour et la facturation." };
+      return { error: "Qwen : reponse " + last + "." };
+    }
+    return { error: "Fournisseur inconnu." };
+  } catch (e) {
+    return { error: "Impossible de joindre le service (" + ((e && e.message) || String(e)) + ")." };
+  }
+}
+function vaultPageHtml() {
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Yiri - Coffre des cles</title>
+<style>
+:root{--bg:#070b1f;--card:rgba(255,255,255,.055);--line:rgba(255,255,255,.12);--ink:#f3f5ff;--mut:#9aa3c7;--blue:#4f7cff;--vio:#8b5cf6;--fuc:#e94bd0;--ok:#34d399;--err:#fb7185}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:radial-gradient(900px 500px at 85% -10%,rgba(233,75,208,.22),transparent 60%),radial-gradient(800px 500px at 0% 0%,rgba(79,124,255,.28),transparent 60%),var(--bg);padding:22px 14px 46px}
+.wrap{max-width:720px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.logo{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:24px;background:linear-gradient(135deg,var(--blue),var(--vio) 55%,var(--fuc));box-shadow:0 8px 30px rgba(139,92,246,.45)}
+h1{font-size:22px;margin:0;letter-spacing:-.02em}
+.sub{color:var(--mut);font-size:13px;margin-top:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;backdrop-filter:blur(10px);margin-bottom:14px}
+.note{font-size:12.5px;line-height:1.55;color:var(--mut)}
+.note b{color:var(--ink);font-weight:600}
+.warn{display:none;background:rgba(251,113,133,.14);border:1px solid rgba(251,113,133,.4);color:#ffd7de;border-radius:14px;padding:12px 14px;font-size:13.5px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;margin-bottom:10px;transition:border-color .2s}
+.card.done{border-color:rgba(52,211,153,.55)}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:3px}
+.name{font-weight:700;font-size:15px}
+.role{font-size:11.5px;color:var(--mut);margin-bottom:9px}
+.badge{font-size:11px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--mut);white-space:nowrap}
+.badge.g{background:rgba(79,124,255,.18);color:#b9c9ff}
+.badge.p{background:rgba(233,75,208,.16);color:#ffc4f3}
+.row{display:flex;gap:8px}
+input{flex:1;min-width:0;background:rgba(5,8,22,.65);border:1px solid var(--line);border-radius:11px;color:var(--ink);padding:11px 12px;font-size:14px;outline:none}
+input:focus{border-color:var(--vio);box-shadow:0 0 0 3px rgba(139,92,246,.2)}
+.eye{background:rgba(255,255,255,.07);border:1px solid var(--line);color:var(--ink);border-radius:11px;padding:0 12px;font-size:12px;cursor:pointer}
+.state{margin-top:7px;font-size:12px;color:var(--mut);min-height:16px}
+.state.on{color:var(--ok)}
+.state.err{color:var(--err);line-height:1.4}
+button.save{width:100%;border:0;border-radius:14px;padding:15px;font-size:15px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--blue),var(--vio) 55%,var(--fuc));cursor:pointer;margin-top:6px;box-shadow:0 10px 34px rgba(139,92,246,.4)}
+button.save:disabled{opacity:.55;cursor:wait}
+.msg{margin-top:12px;font-size:13px;text-align:center;min-height:18px}
+.msg.bad{color:var(--err)}
+.msg.good{color:var(--ok)}
+.foot{text-align:center;color:var(--mut);font-size:11.5px;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><div class="logo">Y</div><div><h1>Coffre des cl&eacute;s Yiri</h1><div class="sub">Espace administrateur unique &middot; acc&egrave;s par lien priv&eacute;</div></div></div>
+  <div id="warn" class="warn">Lien incomplet : ouvre cette page depuis le lien exact qui t'a &eacute;t&eacute; envoy&eacute;.</div>
+  <div class="panel note"><b>Une seule fois.</b> Colle les cl&eacute;s que tu poss&egrave;des, laisse les autres vides, puis touche Enregistrer. Chaque cl&eacute; est test&eacute;e aupr&egrave;s du fournisseur avant d'&ecirc;tre accept&eacute;e, puis chiffr&eacute;e c&ocirc;t&eacute; serveur (AES-GCM). Elle n'est jamais renvoy&eacute;e au navigateur, ni &eacute;crite dans GitHub. Seuls les 4 derniers caract&egrave;res restent visibles.</div>
+  <div id="cards"></div>
+  <button class="save" id="btn" type="button">Tester et enregistrer les cl&eacute;s</button>
+  <div class="msg" id="msg"></div>
+  <div class="foot">Yiri &middot; coffre administrateur</div>
+</div>
+<script>
+(function(){
+var API="https://yiri-api.ous-ouedraogo2.workers.dev";
+var TOKEN="";
+try{var m=location.hash.match(/t=([^&]+)/);if(m)TOKEN=decodeURIComponent(m[1]);}catch(e){}
+var LIST=[
+{id:"zai",name:"Z.ai (GLM)",tier:"g",role:"Plan gratuit : GLM Flash texte et vision",ph:"Cle Standard Z.ai"},
+{id:"openrouter",name:"OpenRouter",tier:"g",role:"Plan gratuit : routeur openrouter/free",ph:"sk-or-v1-..."},
+{id:"gemini",name:"Google Gemini",tier:"g",role:"Plan gratuit : Gemini Flash texte. Abonnes : images Nano Banana",ph:"AIza..."},
+{id:"openai",name:"OpenAI",tier:"p",role:"Abonnes : GPT Image",ph:"sk-proj-..."},
+{id:"deepseek",name:"DeepSeek",tier:"p",role:"Abonnes : DeepSeek Flash",ph:"sk-..."},
+{id:"qwen",name:"Qwen (Alibaba Cloud)",tier:"p",role:"Abonnes : Qwen production",ph:"sk-..."}
+];
+var cards=document.getElementById("cards");
+LIST.forEach(function(it){
+  var d=document.createElement("div");d.className="card";d.id="card-"+it.id;
+  d.innerHTML='<div class="head"><span class="name">'+it.name+'</span><span class="badge '+(it.tier==="g"?"g":"p")+'">'+(it.tier==="g"?"Gratuit":"Abonnes")+'</span></div><div class="role">'+it.role+'</div><div class="row"><input id="k-'+it.id+'" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="'+it.ph+'"><button type="button" class="eye" data-p="'+it.id+'">Voir</button></div><div class="state" id="st-'+it.id+'">Non connectee</div>';
+  cards.appendChild(d);
+});
+Array.prototype.forEach.call(document.querySelectorAll(".eye"),function(b){b.addEventListener("click",function(){var inp=document.getElementById("k-"+b.dataset.p);if(inp.type==="password"){inp.type="text";b.textContent="Masquer";}else{inp.type="password";b.textContent="Voir";}});});
+function setState(p,cls,text){var el=document.getElementById("st-"+p);el.className="state "+(cls||"");el.textContent=text;}
+function msg(t,cls){var el=document.getElementById("msg");el.textContent=t;el.className="msg "+(cls||"");}
+function loadStatus(){
+  if(!TOKEN){document.getElementById("warn").style.display="block";document.getElementById("btn").disabled=true;return;}
+  fetch(API+"/api/vault/status",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:TOKEN})}).then(function(r){return r.json();}).then(function(d){
+    if(!d.ok){document.getElementById("warn").style.display="block";document.getElementById("warn").textContent=(d.error||"Lien invalide")+" - ouvre cette page depuis le lien exact recu.";document.getElementById("btn").disabled=true;return;}
+    (d.keys||[]).forEach(function(k){if(k.connected){setState(k.provider,"on","Connectee \u00b7 \u2022\u2022\u2022\u2022"+k.last4);document.getElementById("card-"+k.provider).classList.add("done");}});
+  }).catch(function(){msg("Verification de l'etat impossible pour le moment.","bad");});
+}
+document.getElementById("btn").addEventListener("click",function(){
+  var btn=document.getElementById("btn");var keys=[];
+  LIST.forEach(function(it){var v=document.getElementById("k-"+it.id).value.trim();if(v)keys.push({provider:it.id,key:v});});
+  if(!keys.length){msg("Colle au moins une cle.","bad");return;}
+  btn.disabled=true;msg("Test en cours aupres des fournisseurs...","");
+  fetch(API+"/api/vault/save",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:TOKEN,keys:keys})}).then(function(r){return r.json();}).then(function(d){
+    btn.disabled=false;
+    if(!d.ok){msg(d.error||"Enregistrement refuse.","bad");return;}
+    var okc=0,ko=0;
+    (d.results||[]).forEach(function(x){
+      if(x.ok){okc++;setState(x.provider,"on","Enregistree \u00b7 \u2022\u2022\u2022\u2022"+x.last4);document.getElementById("k-"+x.provider).value="";document.getElementById("card-"+x.provider).classList.add("done");}
+      else{ko++;setState(x.provider,"err",x.error||"Refusee.");}
+    });
+    if(ko===0){msg(okc+" cle"+(okc>1?"s":"")+" enregistree"+(okc>1?"s":"")+" et chiffree"+(okc>1?"s":"")+".","good");}
+    else{msg(okc+" enregistree(s), "+ko+" refusee(s). Corrige les champs en rouge puis reessaie.","bad");}
+  }).catch(function(e){btn.disabled=false;msg("Connexion impossible. Verifie le reseau puis reessaie.","bad");});
+});
+loadStatus();
+})();
+</script>
+</body>
+</html>`;
+}
+
 async function handleFetch(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
     if (path === "/api/health" && request.method === "GET") {
-      return json({ ok: true, service: "yiri-mvp", version: "0.6.1", build: "beauty-first", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
+      return json({ ok: true, service: "yiri-mvp", version: "0.7.0", build: "beauty-first", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
     }
     if (path === "/api/quota" && request.method === "GET") {
       const client = url.searchParams.get("client") || "";
       if (!client) return err("client manquant");
       return json({ ok: true, quota: await quotaInfo(env, client) });
+    }
+    if (path === "/vault" && request.method === "GET") {
+      return new Response(vaultPageHtml(), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "referrer-policy": "no-referrer" } });
+    }
+    if (path === "/api/vault/status" && request.method === "POST") {
+      const b = await request.json().catch(function () { return {}; });
+      if (!(await vaultTokenOk(String(b.token || "")))) return err("Lien invalide ou expire.", 403);
+      const keys = [];
+      for (const p of VAULT_PROVIDERS) {
+        const rec = await env.YIRI_KV.get("vault:" + p, "json");
+        keys.push(rec ? { provider: p, connected: true, label: rec.label, last4: rec.last4, createdAt: rec.createdAt, updatedAt: rec.updatedAt || rec.createdAt } : { provider: p, connected: false });
+      }
+      return json({ ok: true, keys: keys });
+    }
+    if (path === "/api/vault/save" && request.method === "POST") {
+      const b = await request.json().catch(function () { return {}; });
+      if (!(await vaultTokenOk(String(b.token || "")))) return err("Lien invalide ou expire.", 403);
+      const items = Array.isArray(b.keys) ? b.keys.slice(0, 12) : [];
+      const results = [];
+      for (const it of items) {
+        const provider = String((it && it.provider) || "");
+        const key = String((it && it.key) || "").trim();
+        if (!VAULT_PROVIDERS.includes(provider)) { results.push({ provider: provider, ok: false, error: "Fournisseur inconnu." }); continue; }
+        if (!key) continue;
+        if (key.length < 16) { results.push({ provider: provider, ok: false, error: "Cle trop courte." }); continue; }
+        const check = await validateVaultKey(provider, key);
+        if (check.error) { results.push({ provider: provider, ok: false, error: check.error }); continue; }
+        const enc = await encryptSecret(key, env);
+        const rec = { iv: enc.iv, ct: enc.ct, provider: provider, label: check.label, last4: key.slice(-4), createdAt: now(), updatedAt: now(), endpoint: check.endpoint || null };
+        await env.YIRI_KV.put("vault:" + provider, JSON.stringify(rec));
+        results.push({ provider: provider, ok: true, label: rec.label, last4: rec.last4 });
+      }
+      if (!results.length) return err("Aucune cle fournie.");
+      return json({ ok: true, results: results });
+    }
+    if (path === "/api/vault/delete" && request.method === "POST") {
+      const b = await request.json().catch(function () { return {}; });
+      if (!(await vaultTokenOk(String(b.token || "")))) return err("Lien invalide ou expire.", 403);
+      const provider = String(b.provider || "");
+      if (!VAULT_PROVIDERS.includes(provider)) return err("Fournisseur inconnu.");
+      await env.YIRI_KV.delete("vault:" + provider);
+      return json({ ok: true });
     }
     if (path === "/api/keys" && request.method === "GET") {
       const client = url.searchParams.get("client") || "";
