@@ -72,6 +72,8 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.035em;margin:0}h1{font-size
 @media(max-width:1080px){.app{grid-template-columns:230px minmax(0,1fr)}.hero-grid{grid-template-columns:minmax(0,1fr) 280px}.project-grid{grid-template-columns:minmax(0,1fr) 270px}.team-grid{grid-template-columns:repeat(3,1fr)}.conn-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:860px){.app{display:block;padding:8px}.sidebar{position:sticky;top:8px;height:auto;z-index:20;flex-direction:row;align-items:center;padding:10px 12px;gap:8px;background:rgba(9,13,30,.92);border-radius:22px;overflow:visible}.brand{padding:0;font-size:23px}.brand img{width:36px;height:36px}.new-btn{width:auto;margin:0 0 0 auto;padding:10px 14px;font-size:13px}.nav{flex-direction:row;margin-left:4px}.nav a{font-size:0;padding:9px}.nav a svg{width:19px;height:19px}.side-label,.recent,.side-foot{display:none}.main{padding:0 2px 30px}.hero-grid{grid-template-columns:1fr;padding-top:16px}.naya-card{order:-1;display:grid;grid-template-columns:92px 1fr;text-align:left;align-items:center;gap:10px 14px;padding:14px}.naya-card .mascot{grid-row:1/4;width:88px;height:104px}.naya-card .naya-text{margin:0;min-height:0;font-size:12.5px;grid-column:2}.naya-btn{grid-column:2;margin-top:2px}.naya-name{font-size:21px;margin:0}.team-mini{grid-template-columns:repeat(2,1fr)}.team-grid{grid-template-columns:repeat(2,1fr)}.projects-grid{grid-template-columns:1fr}.project-grid{grid-template-columns:1fr}.preview-frame{height:56vh}.conn-grid{grid-template-columns:1fr}.topbar{min-height:42px}.quota-chip{display:none}}
 @media(max-width:560px){.team-grid{grid-template-columns:1fr}.team-head small,.ready{display:none}.project-head{align-items:flex-start}.project-actions{width:100%}.project-actions .btn{flex:1}.team-strip{padding:16px}.team-mini{gap:8px}.mini-agent{padding:9px;gap:8px}.mini-agent .mascot{width:48px;height:58px}.mini-agent strong{font-size:13px}.mini-agent small{font-size:11px}.chips{gap:7px}.chip{font-size:12px;padding:9px 11px}h1{font-size:34px}.page-head{padding-top:22px}}
+
+.attach-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 20px 12px}.attach-btn{cursor:pointer;border:1px solid var(--line2);border-radius:12px;padding:8px 12px;font-size:12px;font-weight:600;color:#DDE6FF;background:rgba(255,255,255,.04)}.attach-btn:hover{background:rgba(255,255,255,.08)}.attach-note{font-size:11px;color:#8D9AB9}.photo-strip{display:flex;gap:8px;flex-wrap:wrap;padding:0 20px 14px}.photo-strip:empty{display:none}.photo-thumb{position:relative;width:58px;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line2)}.photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}.photo-thumb button{position:absolute;right:3px;top:3px;width:17px;height:17px;border-radius:50%;border:0;background:rgba(7,10,24,.8);color:#fff;font-size:12px;line-height:1;cursor:pointer}
 </style>
 </head>
 <body>
@@ -165,7 +167,7 @@ function mascot(a,size=84){
 }
 const AG = id => AGENTS.find(a=>a.id===id);
 
-let state = { client:null, projects:[], quota:null, keys:[], current:null, view:'atelier', filter:'all', busy:false, nayaIdx:0 };
+let state = { client:null, projects:[], quota:null, keys:[], current:null, view:'atelier', filter:'all', busy:false, nayaIdx:0, pendingPhotos:[] };
 function getClient(){ let c=localStorage.getItem('yiri_client'); if(!c){ c=(crypto.randomUUID?crypto.randomUUID():'c-'+Date.now()+'-'+Math.random().toString(36).slice(2)); localStorage.setItem('yiri_client',c);} return c; }
 state.client=getClient();
 
@@ -214,6 +216,7 @@ function renderAtelier(){
         <p class="sub">Décris ton idée. L'équipe s'occupe du reste.</p>
         <form class="prompt-card glass" id="promptForm">
           <textarea id="promptInput" maxlength="2500" placeholder="Décris le site que tu veux : son nom, son activité, son style, ses couleurs…" required></textarea>
+          <div class="attach-row"><label class="attach-btn" for="photoInput">＋ Ajouter mes photos</label><input type="file" id="photoInput" accept="image/*" multiple hidden><span class="attach-note" id="photoHint">Optionnel — jusqu’à 8 photos, compressées automatiquement</span></div><div class="photo-strip" id="photoStrip"></div>
           <div class="prompt-foot"><span class="prompt-hint">Sois précis : plus ton idée est claire, plus le résultat est juste.</span><button class="send-btn" id="sendBtn" type="submit" aria-label="Construire mon site">${icon('send',23)}</button></div>
         </form>
         <div class="chips" id="suggestions">${prompts.map((p,i)=>`<button type="button" class="chip" data-prompt="${esc(p)}"><span style="color:#8BC7FF">${icon(['restaurant','palette','school','heart'][i],16)}</span>${['Site de restaurant','Portfolio créatif','Site d’école','Association'][i]}</button>`).join('')}</div>
@@ -233,6 +236,11 @@ function renderAtelier(){
     </section>
   </section>`;
   const form=$('#promptForm'), input=$('#promptInput');
+  const pInput=$('#photoInput'), pStrip=$('#photoStrip');
+  const drawPhotos=()=>{ if(pStrip) pStrip.innerHTML=(state.pendingPhotos||[]).map((src,i)=>'<span class="photo-thumb"><img src="'+src+'" alt=""><button type="button" data-rm="'+i+'" aria-label="Retirer">×</button></span>').join(''); };
+  drawPhotos();
+  if(pInput) pInput.addEventListener('change',async()=>{ const ph=await shrinkFiles(pInput.files); state.pendingPhotos=(state.pendingPhotos||[]).concat(ph).slice(-8); pInput.value=''; drawPhotos(); });
+  if(pStrip) pStrip.addEventListener('click',e=>{ const b=e.target.closest('[data-rm]'); if(!b) return; state.pendingPhotos.splice(Number(b.dataset.rm),1); drawPhotos(); });
   input.addEventListener('input',()=>{ const v=input.value.trim(); if(v.length>4){ $('#nayaText').textContent = analyzeIdea(v); } });
   form.addEventListener('submit',e=>{e.preventDefault(); generate(input.value.trim());});
   $('#suggestions').addEventListener('click',e=>{ const b=e.target.closest('[data-prompt]'); if(!b) return; input.value=b.dataset.prompt; input.focus(); $('#nayaText').textContent=analyzeIdea(input.value); });
@@ -244,6 +252,9 @@ function renderAtelier(){
   ]; state.nayaIdx=(state.nayaIdx+1)%tips.length; $('#nayaText').textContent=tips[state.nayaIdx]; });
   refreshQuota();
 }
+
+function shrinkFile(file){ return new Promise((resolve,reject)=>{ const img=new Image(); const url=URL.createObjectURL(file); img.onload=()=>{ const max=1400; let w=img.naturalWidth||max, h=img.naturalHeight||max; const r=Math.min(1,max/w,max/h); w=Math.max(1,Math.round(w*r)); h=Math.max(1,Math.round(h*r)); const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.drawImage(img,0,0,w,h); URL.revokeObjectURL(url); try{ resolve(c.toDataURL('image/jpeg',.8)); }catch(e){ reject(e); } }; img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error('Image illisible')); }; img.src=url; }); }
+async function shrinkFiles(files){ const out=[]; for(const f of Array.from(files||[]).slice(0,8)){ if(!f || !String(f.type||'').startsWith('image/')) continue; try{ out.push(await shrinkFile(f)); }catch(e){} } return out; }
 function analyzeIdea(v){
   const low=v.toLowerCase();
   if(low.includes('restaurant')||low.includes('cuisine')||low.includes('menu')) return 'Pour un restaurant : présente le menu, l’histoire et un contact clair. Je conseille une ambiance chaleureuse, sans surcharger l’accueil.';
@@ -260,8 +271,8 @@ async function generate(prompt){
   let i=0; if(status) status.innerHTML='<span class="dots"><i></i><i></i><i></i></span><span id="genStep">'+steps[0]+'</span>';
   const timer=setInterval(()=>{ i=(i+1)%steps.length; const s=$('#genStep'); if(s) s.textContent=steps[i]; },2200);
   try{
-    const d=await api('/api/generate',{method:'POST',body:JSON.stringify({client:state.client,prompt})});
-    state.current=d.project; if(d.quota) state.quota=d.quota;
+    const d=await api('/api/generate',{method:'POST',body:JSON.stringify({client:state.client,prompt,photos:state.pendingPhotos||[]})});
+    state.current=d.project; state.pendingPhotos=[]; if(d.quota) state.quota=d.quota;
     state.projects = state.projects.filter(p=>p.id!==d.project.id);
     state.projects.unshift({id:d.project.id,name:d.project.name,slug:d.project.slug,themeName:d.project.theme.paletteName,accent:d.project.theme.accent,bg:d.project.theme.bg,ink:d.project.theme.ink,display:d.project.theme.display,createdAt:d.project.createdAt,updatedAt:d.project.updatedAt,published:false,url:null,engine:d.project.engine,excerpt:d.project.excerpt});
     renderRecent(); updateQuotaUI(); state.busy=false; clearInterval(timer); if(btn) btn.disabled=false;
@@ -302,7 +313,7 @@ function renderProject(){
   $('#viewRoot').innerHTML=`<section class="view">
     <div class="project-head">
       <div><button class="crumb" id="backProjects">← Mes projets</button><div class="project-title-row"><h1>${esc(p.name)}</h1><span class="pill ${p.published?'on':'off'}" id="statusPill">${p.published?'En ligne':'Brouillon'}</span></div></div>
-      <div class="project-actions"><button class="btn btn-primary" id="publishBtn">${icon('cloud',19)} <span>${p.published?'Voir le site':'Mettre en ligne sur Cloudflare'}</span></button><button class="btn btn-ghost" id="previewBtn">${icon('eye',18)} Prévisualiser</button><button class="btn btn-ghost" id="downloadBtn">${icon('download',18)} Télécharger</button></div>
+      <div class="project-actions"><button class="btn btn-primary" id="publishBtn">${icon('cloud',19)} <span>${p.published?'Voir le site':'Mettre en ligne sur Cloudflare'}</span></button><button class="btn btn-ghost" id="previewBtn">${icon('eye',18)} Prévisualiser</button><button class="btn btn-ghost" id="downloadBtn">${icon('download',18)} Télécharger</button><label class="btn btn-ghost" for="projPhotoInput" style="cursor:pointer">＋ Ajouter mes photos</label><input type="file" id="projPhotoInput" accept="image/*" multiple hidden></div>
     </div>
     <div class="project-grid">
       <div class="preview-shell glass" id="previewShell">
@@ -331,6 +342,7 @@ function renderProject(){
   $('#previewBtn').onclick=()=>{ const f=$('#previewShell'); f.scrollIntoView({behavior:'smooth',block:'nearest'}); toast(p.published?'Site publié — aperçu affiché dans le cadre.':'Ceci est un aperçu privé. Publie quand tu es prêt.'); };
   $('#downloadBtn').onclick=()=>{ const blob=new Blob([p.html],{type:'text/html;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(p.slug||'site')+'.html'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
   $('#publishBtn').onclick=async()=>{ if(p.published&&p.url){ window.open(p.url,'_blank'); return; } const b=$('#publishBtn'); b.disabled=true; b.innerHTML='Mise en ligne…'; try{ const d=await api('/api/publish',{method:'POST',body:JSON.stringify({client:state.client,id:p.id})}); p.published=true; p.url=d.project.url; p.publishedAt=d.project.publishedAt; const idx=state.projects.find(x=>x.id===p.id); if(idx){idx.published=true;idx.url=p.url;} renderRecent(); renderProject(); toast('En ligne : '+p.url, '', 7000); }catch(e){ toast(e.message||'Publication impossible','error'); b.disabled=false; b.innerHTML=icon('cloud',19)+' <span>Mettre en ligne sur Cloudflare</span>'; } };
+  const projInput=$('#projPhotoInput'); if(projInput) projInput.onchange=async()=>{ const ph=await shrinkFiles(projInput.files); if(!ph.length){ toast('Choisis des images valides.','error'); return; } toast('Ajout des photos au site…'); try{ const d=await api('/api/projects/'+p.id+'/photos',{method:'POST',body:JSON.stringify({client:state.client,photos:ph})}); state.current=d.project; renderProject(); toast('Photos ajoutées au site.'); }catch(e){ toast(e.message||'Ajout impossible','error'); } };
   $('#deleteBtn').onclick=async()=>{ if(!confirm('Supprimer définitivement ce projet ?')) return; try{ await api('/api/projects/'+p.id+'?client='+encodeURIComponent(state.client),{method:'DELETE'}); state.projects=state.projects.filter(x=>x.id!==p.id); renderRecent(); toast('Projet supprimé.'); location.hash='#/projets'; }catch(e){ toast(e.message||'Suppression impossible','error'); } };
 }
 function toneColor(t){ return {blue:'#5CA8FF',pink:'#FF6FAE',violet:'#9B7BFF',lime:'#C8EC5A',amber:'#FFBF69',steel:'#8FB3D9',emerald:'#48E0A0'}[t]||'#8FB3D9'; }
