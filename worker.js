@@ -160,6 +160,7 @@ async function getOpenAIKey(env, client) {
 async function streamModelText(model, env, messages, opts, onDelta) {
   const maxTokens = (opts && opts.max_tokens) || 4096;
   const temp = (opts && typeof opts.temperature === "number") ? opts.temperature : 0.7;
+  const minLength = (opts && typeof opts.minLength === "number") ? opts.minLength : 200;
   if (model.type === "openrouter") {
     const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -212,11 +213,11 @@ async function streamModelText(model, env, messages, opts, onDelta) {
             } catch (e) {}
           }
         }
-        if (text && text.length > 200) return text;
+        if (text && text.length >= minLength) return text;
         lastErr = "r\u00e9ponse vide";
       } else {
         const t = cleanModelText(out);
-        if (t && t.length > 200) return t;
+        if (t && t.length >= minLength) return t;
         lastErr = "r\u00e9ponse vide";
       }
     } catch (e) { lastErr = e && e.message ? e.message : String(e); }
@@ -537,18 +538,28 @@ function parseBrief(raw, prompt) {
   if (a >= 0 && b > a) { try { obj = JSON.parse(t.slice(a, b + 1)); } catch (e) {} }
   let qs = [];
   if (obj && Array.isArray(obj.questions)) qs = obj.questions.map(function (x) { return typeof x === "string" ? x : (x && x.q ? x.q : (x && x.question ? x.question : "")); }).filter(Boolean);
-  if (qs.length < 2) qs = t.split(/\n+/).map(function (l) { return l.replace(/^\s*(?:\d+[\)\.:-]|[-*\u2022])\s*/, "").trim(); }).filter(function (l) { return l.length > 10 && l.indexOf("?") >= 0; }).slice(0, 5);
-  qs = qs.map(function (q) { return String(q).replace(/^["'\u00ab\s]+|["'\u00bb\s]+$/g, "").replace(/\s+/g, " ").slice(0, 220); }).filter(function (q) { return q.length >= 5; }).slice(0, 5);
+  if (qs.length < 2) {
+    const hits = t.match(/[^?{}\[\]"]+\?/g) || [];
+    qs = hits.map(function (x) { return x.replace(/^[\s,;:"'\u00ab\u00bb\-\d\.\)]+/, "").replace(/^intro\s*:\s*/i, "").replace(/\s+/g, " ").trim(); }).filter(function (q) { return q.length >= 8 && !/^intro/i.test(q); });
+  }
+  if (qs.length < 2) {
+    const m = t.match(/"?questions"?\s*:\s*\[([\s\S]*?)\]/i);
+    if (m) qs = m[1].split(/,\s*(?=["A-Z\u00c0\u00c2\u00c4\u00c7\u00c9\u00c8\u00ca\u00cb\u00ce\u00cf\u00d4\u00d6\u00d9\u00db\u00dc])|",\s*"/).map(function (x) { return x.replace(/^[\s,"']+|[\s,"']+$/g, "").trim(); });
+  }
+  qs = qs.map(function (q) { return String(q).replace(/^["'\u00ab\s]+|["'\u00bb\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 220); }).filter(function (q) { return q.length >= 5; }).slice(0, 5);
   if (qs.length < 2) return fallbackBrief(prompt);
-  let intro = (obj && typeof obj.intro === "string" && obj.intro.trim()) ? obj.intro.trim().slice(0, 220) : "Pour que le site te ressemble vraiment, r\u00e9ponds \u00e0 ces quelques questions :";
-  return { intro: intro, questions: qs };
+  let intro = "";
+  if (obj && typeof obj.intro === "string") intro = obj.intro.trim();
+  if (!intro) { const mi = t.match(/intro["']?\s*:\s*["']?([^",\n{}\[\]]+)/i); if (mi) intro = mi[1].trim(); }
+  if (!intro) intro = "Pour que le site te ressemble vraiment, r\u00e9ponds \u00e0 ces quelques questions :";
+  return { intro: intro.slice(0, 220), questions: qs };
 }
 async function buildBrief(env, client, prompt) {
   const model = await getModelFor(env, client);
   if (!model) { const fb = fallbackBrief(prompt); fb.model = "Questions standard"; return fb; }
   const sys = "Tu es Naya, strat\u00e8ge de Yiri, un studio de cr\u00e9ation de sites web. On te donne l'id\u00e9e d'un site. Pose entre 3 et 5 questions COURTES, concr\u00e8tes et personnalis\u00e9es pour obtenir les informations qui manquent vraiment avant de g\u00e9n\u00e9rer le site : nom exact, activit\u00e9, informations cl\u00e9s \u00e0 afficher, style ou couleurs, contact, photos, ton. N'inclus aucune question \u00e0 laquelle la demande r\u00e9pond d\u00e9j\u00e0. Chaque question doit tenir en une seule phrase de moins de 140 caract\u00e8res, en fran\u00e7ais, tutoiement. R\u00e9ponds UNIQUEMENT par un objet JSON valide, sans texte autour : {\"intro\":\"une phrase courte\",\"questions\":[\"question 1\",\"question 2\",\"question 3\"]}";
   const messages = [ { role: "system", content: sys }, { role: "user", content: "Id\u00e9e du site :\n" + prompt } ];
-  try { const raw = await streamModelText(model, env, messages, { max_tokens: 520, temperature: 0.5 }, null); const br = parseBrief(raw, prompt); br.model = model.label; return br; }
+  try { const raw = await streamModelText(model, env, messages, { max_tokens: 520, temperature: 0.5, minLength: 1 }, null); const br = parseBrief(raw, prompt); br.model = model.label; return br; }
   catch (e) { const fb = fallbackBrief(prompt); fb.model = "Questions standard"; return fb; }
 }
 async function handleBrief(request, env) {
