@@ -6,6 +6,7 @@ const CORS = {
 };
 const DAILY_LIMIT = 20;
 const APP_ORIGIN = "https://yiri-web.pages.dev";
+const API_ORIGIN = "https://yiri-api.ous-ouedraogo2.workers.dev";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -440,7 +441,7 @@ function isDark(hex) {
 // --- KV helpers ---
 async function getIndex(env, client) { return (await env.YIRI_KV.get("projects:" + client, "json")) || []; }
 async function putIndex(env, client, arr) { await env.YIRI_KV.put("projects:" + client, JSON.stringify(arr.slice(0, 80))); }
-function metaOf(p) { return { id:p.id, name:p.name, slug:p.slug, themeName:p.theme?.paletteName, accent:p.theme?.accent, bg:p.theme?.bg, ink:p.theme?.ink, display:p.theme?.display, createdAt:p.createdAt, updatedAt:p.updatedAt, published:p.published, url:p.url, engine:p.engine, excerpt:p.excerpt }; }
+function metaOf(p) { return { id:p.id, name:p.name, slug:p.slug, themeName:p.theme?.paletteName, accent:p.theme?.accent, bg:p.theme?.bg, ink:p.theme?.ink, display:p.theme?.display, createdAt:p.createdAt, updatedAt:p.updatedAt, published:p.published, preview:!!p.preview, previewUrl:p.previewUrl||null, url:p.url, engine:p.engine, excerpt:p.excerpt }; }
 async function quotaInfo(env, client) {
   const key = "quota:" + client + ":" + new Date().toISOString().slice(0,10);
   const used = Number((await env.YIRI_KV.get(key)) || 0);
@@ -509,12 +510,55 @@ async function persistImages(env, html, photos) {
     if (ph.indexOf("data:image/") === 0) {
       const id = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
       await env.YIRI_KV.put("img:" + id, ph);
-      const url = "https://yiri-api.ous-ouedraogo2.workers.dev/i/" + id;
+      const url = API_ORIGIN + "/i/" + id;
       out = out.split(ph).join(url);
       urls.push(url);
     } else urls.push(ph);
   }
   return { html: out, photos: urls };
+}
+
+function fallbackBrief(prompt) {
+  const low = String(prompt || "").toLowerCase();
+  const qs = [];
+  qs.push("Quel est le nom exact du projet ou de l'entreprise ?");
+  if (/restaurant|maquis|bar|caf\u00e9|cafe|cuisine|p\u00e2tisserie|patisserie/.test(low)) qs.push("Quels plats ou sp\u00e9cialit\u00e9s veux-tu mettre en avant, et quels sont tes horaires ?");
+  else if (/\u00e9cole|ecole|\u00e9cole|formation|cours|universit\u00e9|universite/.test(low)) qs.push("Quelles classes, formations ou valeurs veux-tu pr\u00e9senter en priorit\u00e9 ?");
+  else if (/portfolio|photographe|artiste|cr\u00e9atif|creatif|designer/.test(low)) qs.push("Quels sont tes meilleurs projets ou r\u00e9alisations \u00e0 montrer, et comment te pr\u00e9sentes-tu en une phrase ?");
+  else if (/boutique|magasin|vente|commerce|salon|coiffure|mode|couture/.test(low)) qs.push("Quels produits ou services veux-tu pr\u00e9senter, avec quels tarifs indicatifs ?");
+  else qs.push("Quelles informations essentielles veux-tu pr\u00e9senter (services, histoire, horaires, tarifs, galerie) ?");
+  qs.push("Quel style pr\u00e9f\u00e8res-tu (sobre et \u00e9l\u00e9gant, chaleureux et color\u00e9, moderne) et as-tu des couleurs \u00e0 imposer ?");
+  qs.push("Quel moyen de contact afficher (t\u00e9l\u00e9phone, WhatsApp, e-mail, adresse) et dans quelle ville es-tu situ\u00e9 ?");
+  return { intro: "Pour que le site te ressemble vraiment, r\u00e9ponds \u00e0 ces quelques questions :", questions: qs.slice(0, 5) };
+}
+function parseBrief(raw, prompt) {
+  const t = String(raw || "").replace(/```json|```/gi, "").trim();
+  let obj = null; const a = t.indexOf("{"); const b = t.lastIndexOf("}");
+  if (a >= 0 && b > a) { try { obj = JSON.parse(t.slice(a, b + 1)); } catch (e) {} }
+  let qs = [];
+  if (obj && Array.isArray(obj.questions)) qs = obj.questions.map(function (x) { return typeof x === "string" ? x : (x && x.q ? x.q : (x && x.question ? x.question : "")); }).filter(Boolean);
+  if (qs.length < 2) qs = t.split(/\n+/).map(function (l) { return l.replace(/^\s*(?:\d+[\)\.:-]|[-*\u2022])\s*/, "").trim(); }).filter(function (l) { return l.length > 10 && l.indexOf("?") >= 0; }).slice(0, 5);
+  qs = qs.map(function (q) { return String(q).replace(/^["'\u00ab\s]+|["'\u00bb\s]+$/g, "").replace(/\s+/g, " ").slice(0, 220); }).filter(function (q) { return q.length >= 5; }).slice(0, 5);
+  if (qs.length < 2) return fallbackBrief(prompt);
+  let intro = (obj && typeof obj.intro === "string" && obj.intro.trim()) ? obj.intro.trim().slice(0, 220) : "Pour que le site te ressemble vraiment, r\u00e9ponds \u00e0 ces quelques questions :";
+  return { intro: intro, questions: qs };
+}
+async function buildBrief(env, client, prompt) {
+  const model = await getModelFor(env, client);
+  if (!model) { const fb = fallbackBrief(prompt); fb.model = "Questions standard"; return fb; }
+  const sys = "Tu es Naya, strat\u00e8ge de Yiri, un studio de cr\u00e9ation de sites web. On te donne l'id\u00e9e d'un site. Pose entre 3 et 5 questions COURTES, concr\u00e8tes et personnalis\u00e9es pour obtenir les informations qui manquent vraiment avant de g\u00e9n\u00e9rer le site : nom exact, activit\u00e9, informations cl\u00e9s \u00e0 afficher, style ou couleurs, contact, photos, ton. N'inclus aucune question \u00e0 laquelle la demande r\u00e9pond d\u00e9j\u00e0. Chaque question doit tenir en une seule phrase de moins de 140 caract\u00e8res, en fran\u00e7ais, tutoiement. R\u00e9ponds UNIQUEMENT par un objet JSON valide, sans texte autour : {\"intro\":\"une phrase courte\",\"questions\":[\"question 1\",\"question 2\",\"question 3\"]}";
+  const messages = [ { role: "system", content: sys }, { role: "user", content: "Id\u00e9e du site :\n" + prompt } ];
+  try { const raw = await streamModelText(model, env, messages, { max_tokens: 520, temperature: 0.5 }, null); const br = parseBrief(raw, prompt); br.model = model.label; return br; }
+  catch (e) { const fb = fallbackBrief(prompt); fb.model = "Questions standard"; return fb; }
+}
+async function handleBrief(request, env) {
+  const b = await request.json().catch(function () { return {}; });
+  const client = String(b.client || ""); const prompt = String(b.prompt || "").trim();
+  if (client.length < 8) return err("identifiant client invalide");
+  if (prompt.length < 8) return err("D\u00e9cris ton projet en quelques mots de plus.");
+  if (prompt.length > 2500) return err("La description est trop longue (2500 caract\u00e8res max).");
+  const brief = await buildBrief(env, client, prompt);
+  return json({ ok: true, intro: brief.intro, questions: brief.questions, model: brief.model || "" });
 }
 
 async function generateProject(env, client, prompt, ownPhotos, emit) {
@@ -622,11 +666,13 @@ async function generateProject(env, client, prompt, ownPhotos, emit) {
   pushLog("assem", "Assembleur", "amber", assemText);
   emit({ type: "agent", agent: "assem", state: "done", text: assemText });
 
-  emit({ type: "agent", agent: "deploy", state: "done", text: "Pr\u00eat \u00e0 publier. Le bouton Publier cr\u00e9e l'adresse /s/" + slug + "." });
-  pushLog("deploy", "D\u00e9ployeur", "emerald", "Pr\u00eat \u00e0 publier");
+  const previewUrl = API_ORIGIN + "/s/" + slug;
+  await env.YIRI_KV.put("site:" + slug, html);
+  emit({ type: "agent", agent: "deploy", state: "done", text: "Aper\u00e7u en ligne et partageable : " + previewUrl });
+  pushLog("deploy", "D\u00e9ployeur", "emerald", "Aper\u00e7u en ligne, lien partageable");
 
   const excerpt = prompt.length > 140 ? prompt.slice(0, 137).trimEnd() + "\u2026" : prompt;
-  const project = { id: id, owner: client, name: name, slug: slug, prompt: prompt, html: html, photos: photoUrls, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, createdAt: now(), updatedAt: now(), published: false, url: null, engine: engine, model: modelLabel, logs: logs, excerpt: excerpt, version: 1, history: [] };
+  const project = { id: id, owner: client, name: name, slug: slug, prompt: prompt, html: html, photos: photoUrls, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, createdAt: now(), updatedAt: now(), published: false, url: null, preview: true, previewUrl: previewUrl, engine: engine, model: modelLabel, logs: logs, excerpt: excerpt, version: 1, history: [] };
   await env.YIRI_KV.put("project:" + id, JSON.stringify(project));
   const idx = await getIndex(env, client); idx.unshift(metaOf(project)); await putIndex(env, client, idx);
   return project;
@@ -638,18 +684,24 @@ async function handleGenerate(request, env, stream) {
   if (client.length < 8) return err("identifiant client invalide");
   if (prompt.length < 8) return err("D\u00e9cris ton projet en quelques mots de plus.");
   if (prompt.length > 2500) return err("La description est trop longue (2500 caract\u00e8res max).");
+  const brief = b.brief && typeof b.brief === "object" ? b.brief : null;
+  const questions = brief && Array.isArray(brief.questions) ? brief.questions.map(function (x) { return String(x || "").trim().slice(0, 240); }).filter(Boolean).slice(0, 5) : [];
+  if (!questions.length) return err("R\u00e9ponds d'abord aux questions de Naya avant de g\u00e9n\u00e9rer le site.", 400);
+  const answers = brief && Array.isArray(brief.answers) ? brief.answers : [];
+  const qa = questions.map(function (q, i) { const ans = String(answers[i] || "").trim().slice(0, 600); return q + "\nR\u00e9ponse : " + (ans || "Pas de pr\u00e9cision, fais un choix professionnel."); }).join("\n");
+  const fullPrompt = prompt + "\n\nPR\u00c9CISIONS DONN\u00c9ES PAR LE CLIENT APR\u00c8S LES QUESTIONS DE NAYA :\n" + qa;
   const q = await quotaInfo(env, client);
   if (q.remaining <= 0) return err("Quota quotidien gratuit atteint (" + q.dailyLimit + "/" + q.dailyLimit + "). Ajoute ta cl\u00e9 OpenRouter dans Applications connect\u00e9es ou reviens demain.", 429);
   const ownPhotos = (Array.isArray(b.photos) ? b.photos : []).filter(function (x) { return typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000; }).slice(0, 8);
   if (!stream) {
     const events = [];
-    const project = await generateProject(env, client, prompt, ownPhotos, function (ev) { events.push(ev); });
+    const project = await generateProject(env, client, fullPrompt, ownPhotos, function (ev) { events.push(ev); });
     await bumpQuota(env, client);
     const quota = await quotaInfo(env, client);
     return json({ ok: true, project: project, quota: quota });
   }
   return sseResponse(async function (send) {
-    const project = await generateProject(env, client, prompt, ownPhotos, send);
+    const project = await generateProject(env, client, fullPrompt, ownPhotos, send);
     await bumpQuota(env, client);
     const quota = await quotaInfo(env, client);
     return { project: project, quota: quota };
@@ -687,10 +739,12 @@ async function editProjectCore(env, client, p, instruction, emit) {
   p.history = (Array.isArray(p.history) ? p.history : []).concat([{ at: now(), instruction: instructionShort, model: model.label }]).slice(-10);
   p.logs = logs;
   await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p));
-  if (p.published) {
+  if (p.published || p.preview || p.previewUrl) {
     await env.YIRI_KV.put("site:" + p.slug, p.html);
-    emit({ type: "agent", agent: "deploy", state: "done", text: "Site publi\u00e9 mis \u00e0 jour \u00e0 la m\u00eame adresse." });
-    logs.push({ agent: "D\u00e9ployeur", status: "Site publi\u00e9 mis \u00e0 jour", tone: "emerald", agentId: "deploy" });
+    p.preview = true; if (!p.previewUrl) p.previewUrl = API_ORIGIN + "/s/" + p.slug;
+    const editDeployMsg = p.published ? "Site publi\u00e9 mis \u00e0 jour \u00e0 la m\u00eame adresse." : "Aper\u00e7u partag\u00e9 mis \u00e0 jour \u00e0 la m\u00eame adresse.";
+    emit({ type: "agent", agent: "deploy", state: "done", text: editDeployMsg });
+    logs.push({ agent: "D\u00e9ployeur", status: editDeployMsg, tone: "emerald", agentId: "deploy" });
   }
   const idx = await getIndex(env, client); const i = idx.findIndex(function (x) { return x.id === p.id; }); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
   await bumpQuota(env, client);
@@ -859,7 +913,7 @@ async function handleFetch(request, env, ctx) {
       p.html = studioHtml(p.theme, p.prompt, p.name, p.photos);
       p.updatedAt = now(); p.version = (p.version || 1) + 1; p.engine = "gabarit-local";
       await env.YIRI_KV.put("project:" + id, JSON.stringify(p));
-      if (p.published && p.slug) await env.YIRI_KV.put("site:" + p.slug, p.html);
+      if ((p.published || p.preview) && p.slug) await env.YIRI_KV.put("site:" + p.slug, p.html);
       const idx = await getIndex(env, client); const i = idx.findIndex(function (x) { return x.id === id; }); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
       return json({ ok: true, project: p });
     }
@@ -872,6 +926,7 @@ async function handleFetch(request, env, ctx) {
       const idx = (await getIndex(env, client)).filter(function (x) { return x.id !== id; }); await putIndex(env, client, idx);
       return json({ ok: true });
     }
+    if (path === "/api/brief" && request.method === "POST") return await handleBrief(request, env);
     if (path === "/api/generate" && request.method === "POST") return await handleGenerate(request, env, false);
     if (path === "/api/generate/stream" && request.method === "POST") return await handleGenerate(request, env, true);
     if (path === "/api/publish" && request.method === "POST") return await handlePublish(request, env, url);
