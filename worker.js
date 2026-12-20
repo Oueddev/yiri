@@ -498,34 +498,56 @@ export default {
   async fetch(request, env, ctx) { return handleFetch(request, env, ctx); }
 };
 
+function researchQueries(prompt) {
+  const out = [];
+  const add = (s) => { s = String(s || "").replace(/[.:;!?].*$/, "").replace(/\s+/g, " ").trim().slice(0, 90); if (s.length >= 3 && !out.some(x => x.toLowerCase() === s.toLowerCase())) out.push(s); };
+  add(inferName(prompt));
+  const m = String(prompt).match(/\b(?:pour|d'un|d'une)\s+(?:un|une|le|la|les|mon|ma|mes)?\s*([^,.:;!?]{3,55})/i);
+  if (m) add(m[1].replace(/\b(?:à|au|aux|en|sur)\s+.*$/i, ""));
+  const city = String(prompt).match(/\b(?:à|au|aux|en|sur)\s+([A-ZÀ-Ý][\p{L}'’-]+(?:\s+[A-ZÀ-Ý][\p{L}'’-]+)*)/u);
+  if (city) add(city[1]);
+  const stop = new Set(["depuis","avec","pour","dans","site","vitrine","élégant","élégante","moderne","professionnel","professionnelle","création","créations","contact","style","besoin","aussi","toutes","tous","leurs","votre","notre"]);
+  const words = String(prompt).toLowerCase().match(/[a-zà-ÿ]{5,}/g) || [];
+  for (const x of words) { if (!stop.has(x)) { add(x); if (out.length >= 6) break; } }
+  return out.slice(0, 6);
+}
 async function researchWeb(prompt) {
-  const raw = String(prompt || "").replace(/^(crée|créer|fais|faire|je veux|je souhaite)\s+/i, "");
-  const q = raw.replace(/\b(site(?: web| vitrine)?|application|pour|mon|ma|mes|un|une|le|la|les|avec|et)\b/gi, " ").replace(/\s+/g, " ").trim().slice(0, 180);
-  const out = { query: q, summary: "", sources: [] };
-  if (!q) return out;
+  const queries = researchQueries(prompt);
+  const out = { query: queries.join(" | "), summary: "", sources: [] };
+  if (!queries.length) return out;
   try {
-    const c = new AbortController(); const t = setTimeout(() => c.abort(), 4500);
-    const r = await fetch("https://api.duckduckgo.com/?q=" + encodeURIComponent(q) + "&format=json&no_html=1&skip_disambig=1", { headers: { "user-agent": "YiriStudio/1.0" }, signal: c.signal });
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 3500);
+    const r = await fetch("https://api.duckduckgo.com/?q=" + encodeURIComponent(queries.slice(0, 2).join(" ")) + "&format=json&no_html=1&skip_disambig=1", { headers: { "user-agent": "YiriStudio/1.0" }, signal: c.signal });
     clearTimeout(t);
     if (r.ok) {
       const d = await r.json();
-      if (d.AbstractText) { out.summary = String(d.AbstractText).slice(0, 700); if (d.AbstractURL) out.sources.push({ title: String(d.Heading || q).slice(0, 120), url: d.AbstractURL }); }
+      if (d.AbstractText) { out.summary = String(d.AbstractText).slice(0, 700); if (d.AbstractURL) out.sources.push({ title: String(d.Heading || queries[0]).slice(0, 120), snippet: out.summary.slice(0, 260), url: d.AbstractURL }); }
       const rel = Array.isArray(d.RelatedTopics) ? d.RelatedTopics : [];
-      for (const it of rel) { if (out.sources.length >= 4) break; if (it && it.FirstURL && it.Text) out.sources.push({ title: String(it.Text).slice(0, 160), url: it.FirstURL }); }
+      for (const it of rel) { if (out.sources.length >= 3) break; if (it && it.FirstURL && it.Text) out.sources.push({ title: String(it.Text).slice(0, 120), snippet: String(it.Text).slice(0, 260), url: it.FirstURL }); }
     }
   } catch (e) {}
-  if (!out.sources.length) {
+  for (const q of queries) {
+    if (out.sources.length >= 3) break;
     try {
-      const c = new AbortController(); const t = setTimeout(() => c.abort(), 4500);
-      const r = await fetch("https://fr.wikipedia.org/w/api.php?action=opensearch&search=" + encodeURIComponent(q) + "&limit=3&namespace=0&format=json&origin=*", { headers: { "user-agent": "YiriStudio/1.0" }, signal: c.signal });
+      const c = new AbortController(); const t = setTimeout(() => c.abort(), 3500);
+      const r = await fetch("https://fr.wikipedia.org/w/api.php?action=opensearch&search=" + encodeURIComponent(q) + "&limit=2&namespace=0&format=json&origin=*", { headers: { "user-agent": "YiriStudio/1.0" }, signal: c.signal });
       clearTimeout(t);
-      if (r.ok) {
-        const d = await r.json(); const titles = Array.isArray(d[1]) ? d[1] : []; const descs = Array.isArray(d[2]) ? d[2] : []; const urls = Array.isArray(d[3]) ? d[3] : [];
-        for (let i = 0; i < titles.length; i++) out.sources.push({ title: titles[i], snippet: descs[i] || "", url: urls[i] });
-        if (descs[0] && !out.summary) out.summary = descs[0];
+      if (!r.ok) continue;
+      const d = await r.json(); const titles = Array.isArray(d[1]) ? d[1] : [];
+      for (const title of titles) {
+        if (out.sources.length >= 3 || out.sources.some(s => s.title === title)) break;
+        let snippet = ""; let url = "https://fr.wikipedia.org/wiki/" + encodeURIComponent(String(title).replace(/ /g, "_"));
+        try {
+          const c2 = new AbortController(); const t2 = setTimeout(() => c2.abort(), 3000);
+          const s = await fetch("https://fr.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(String(title).replace(/ /g, "_")), { headers: { "user-agent": "YiriStudio/1.0" }, signal: c2.signal });
+          clearTimeout(t2);
+          if (s.ok) { const sd = await s.json(); snippet = String(sd.extract || "").split("\n")[0].slice(0, 280); if (sd.content_urls && sd.content_urls.desktop) url = sd.content_urls.desktop.page; }
+        } catch (e2) {}
+        out.sources.push({ title: String(title), snippet, url });
       }
     } catch (e) {}
   }
+  if (!out.summary && out.sources.length) out.summary = out.sources.map(s => s.snippet).filter(Boolean).join(" ").slice(0, 900);
   return out;
 }
 function normalizeAiImage(out) {
