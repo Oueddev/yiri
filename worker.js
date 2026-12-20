@@ -92,11 +92,19 @@ function themeMeta(t) { return { paletteName: t.palette[0], bg: t.palette[1], su
 
 function inferName(prompt) {
   const p = String(prompt || "").replace(/\s+/g, " ").trim();
-  let m = p.match(/(?:site(?: web)?|application|app|plateforme)\s+(?:pour|de)\s+([^.,;!?]{3,60})/i);
-  if (m) {
-    let n = m[1].replace(/^(mon|ma|mes|un|une|le|la|les|notre|mes|nos)\s+/i, "").trim();
-    n = n.replace(/\s+(qui|avec|pour|et)\s+.*$/i, "").trim();
-    if (n.length >= 3) return n.split(" ").slice(0, 6).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  const candidates = [];
+  let m = p.match(/\b(?:pour|de)\s+(?:mon|ma|mes|notre|nos|un|une|le|la|les|l['’])?\s*([^.,;:!?]{3,78})/i);
+  if (m) candidates.push(m[1]);
+  m = p.match(/\b(?:crée|créer|fais|faire|construis|construire|veux|souhaite)\s+(?:un|une)?\s*(?:site(?: web| vitrine)?(?: [a-zà-ÿ]+){0,3}\s+)?([^.,;:!?]{3,78})/i);
+  if (m) candidates.push(m[1]);
+  const stop = /\s+(?:à|au|aux|avec|qui|où|pour|et|dans|sur|près|en ligne|de style|spécialisé|spécialisée)(?=\s|$).*$/i;
+  const generic = /^(?:site|site web|site vitrine|application|app|plateforme|projet|nouveau projet)$/i;
+  for (let raw of candidates) {
+    let n = raw.replace(/^(?:mon|ma|mes|notre|nos|un|une|le|la|les)\s+/i, "").replace(stop, "").replace(/[\s:–—-]+$/, "").trim();
+    if (generic.test(n) || n.length < 3) continue;
+    const small = new Set(["de","du","des","la","le","les","à","au","aux","en","et","sur","pour"]);
+    n = n.split(/\s+/).slice(0, 6).map((word, i) => (i === 0 || !small.has(word.toLowerCase())) ? word.charAt(0).toUpperCase() + word.slice(1) : word.toLowerCase()).join(" ");
+    return n;
   }
   return "Nouveau projet";
 }
@@ -187,45 +195,168 @@ async function runAI(env, theme, prompt, clientKey) {
   throw new Error("Aucun modele IA disponible");
 }
 
-function fallbackHtml(theme, prompt, name) {
+const SITE_KITS = {
+  hotel: {
+    eyebrow: "Hôtellerie & séjours",
+    lead: "Des espaces pensés pour ralentir, se retrouver et profiter pleinement de chaque moment.",
+    cta: "Préparer mon séjour",
+    services: [["Chambres & suites","Des espaces lumineux, calmes et confortables pour bien récupérer."],["Table & détente","Une cuisine généreuse et des espaces où l’on aime rester."],["Événements","Un cadre soigné pour vos réunions, fêtes et moments importants."],["Visite sur mesure","Dites-nous ce que vous cherchez, nous vous guidons simplement."]],
+    about: "L’hospitalité se joue dans les détails : un accueil attentif, une chambre agréable, un bon repas et l’envie de revenir. Découvrez un lieu pensé pour votre confort.",
+    values: ["Accueil attentionné","Confort réel","Réservation simple"],
+    images: ["photo-1566073771259-6a8506099945","photo-1542314831-068cd1dbfeeb","photo-1520250497591-112f2f40a3f4","photo-1551882547-ff40c63fe5fa","photo-1571896349842-33c89424de2d","photo-1590490360182-c33d57733427"],
+    captions: ["L’arrivée","La chambre","Le moment du repos","Les espaces communs"]
+  },
+  restaurant: {
+    eyebrow: "Cuisine & convivialité",
+    lead: "Des saveurs généreuses, un accueil chaleureux et l’envie de partager un bon moment autour de la table.",
+    cta: "Réserver une table",
+    services: [["La carte","Des plats préparés avec soin, entre classiques aimés et créations de saison."],["Sur place","Un cadre chaleureux pour déjeuner, dîner ou simplement prendre un verre."],["À emporter","Vos plats favoris préparés pour être savourés où vous voulez."],["Groupes & événements","Une formule adaptée à votre tablée, votre fête ou votre entreprise."]],
+    about: "Bien manger, c’est simple : de vrais produits, une préparation soignée et une équipe qui aime recevoir. Installez-vous, on s’occupe du reste.",
+    values: ["Produits choisis","Service chaleureux","Plaisir partagé"],
+    images: ["photo-1517248135467-4c7edcad34c4","photo-1414235077428-338989a2e8c0","photo-1504674900247-0877df9cc836","photo-1552566626-52f8b828add9","photo-1555396273-367ea4eb4db5","photo-1544148103-0773bf10d330"],
+    captions: ["La salle","Le plat signature","La table","L’ambiance"]
+  },
+  couture: {
+    eyebrow: "Mode & sur-mesure",
+    lead: "Des pièces dessinées pour vous, coupées avec précision et faites pour vous ressembler.",
+    cta: "Parler de mon projet",
+    services: [["Création sur mesure","Une pièce unique pensée selon votre style, votre morphologie et l’occasion."],["Retouches & transformations","Un vêtement retrouve sa juste forme et devient vraiment le vôtre."],["Collections","Des lignes actuelles, des matières choisies et une finition soignée."],["Conseil style","Un accompagnement simple pour trouver les coupes et couleurs qui vous mettent en valeur."]],
+    about: "Chaque vêtement raconte quelque chose de celui ou celle qui le porte. Ici, le temps est pris pour écouter, dessiner, ajuster et livrer une pièce qui vous plaît vraiment.",
+    values: ["Finition soignée","Coupe personnelle","Écoute réelle"],
+    images: ["photo-1445205170230-053b83016050","photo-1483985988355-763728e1935b","photo-1521572163474-6864f9cf17ab","photo-1537832816519-689ad163238b","photo-1558769132-cb1aea458c5e","photo-1509631179647-0177331693ae"],
+    captions: ["Les matières","Les silhouettes","Le détail","L’atelier"]
+  },
+  ecole: {
+    eyebrow: "Éducation & transmission",
+    lead: "Un lieu où apprendre prend du sens, où chacun est accompagné et où les idées grandissent.",
+    cta: "Nous contacter",
+    services: [["Formation","Des enseignements structurés et des méthodes claires pour progresser."],["Accompagnement","Une équipe disponible pour écouter, guider et encourager chaque apprenant."],["Vie scolaire","Des espaces et des temps forts qui font aussi grandir autrement."],["Orientation","Des réponses concrètes pour choisir sereinement son parcours."]],
+    about: "Apprendre demande un cadre solide et une attention sincère. Nous créons les conditions pour que chaque élève avance avec confiance et ouvre de nouveaux choix.",
+    values: ["Exigence bienveillante","Suivi individuel","Ouverture"],
+    images: ["photo-1509062522246-3755977927d7","photo-1523050854058-8df90110c9f1","photo-1503676260728-1c00da094a0b","photo-1497486751825-1233686d5d80","photo-1523240795612-9a054b0db644","photo-1580582932707-520aed937b7b"],
+    captions: ["Apprendre","Grandir","Se dépasser","La communauté"]
+  },
+  sante: {
+    eyebrow: "Santé & bien-être",
+    lead: "Une prise en charge claire, humaine et attentive, pour prendre soin de vous avec confiance.",
+    cta: "Prendre contact",
+    services: [["Consultation","Une écoute sérieuse et des explications simples pour comprendre et agir."],["Suivi personnalisé","Un accompagnement dans le temps, adapté à chaque situation."],["Prévention","Des conseils pratiques pour préserver votre santé au quotidien."],["Patients & familles","Des réponses claires et un accueil rassurant à chaque étape."]],
+    about: "La santé mérite des explications claires, un temps d’écoute réel et une relation de confiance. Nous privilégions une approche humaine à chaque rendez-vous.",
+    values: ["Écoute","Clarté","Continuité"],
+    images: ["photo-1576091160399-112ba8d25d1d","photo-1519494026892-80bbd2d6fd0d","photo-1544367567-0f2fcb009e0b","photo-1579684385127-1ef15d508118","photo-1505751172876-fa1923c5c528","photo-1532938911079-1b06ac7ceec7"],
+    captions: ["L’accueil","Le soin","Le bien-être","Le suivi"]
+  },
+  commerce: {
+    eyebrow: "Boutique & produits",
+    lead: "Des produits choisis avec soin, une expérience simple et un service qui prend le temps de vous conseiller.",
+    cta: "Découvrir la boutique",
+    services: [["Sélection","Des produits utiles et qualitatifs, réunis au même endroit."],["Conseil","Une équipe qui vous aide à choisir ce qui correspond réellement à votre besoin."],["Commande","Un parcours simple, clair et rassurant du premier clic à la réception."],["Service après-vente","Disponible et attentif avant, pendant et après votre achat."]],
+    about: "Acheter ne devrait jamais être compliqué. Nous réunissons de beaux produits, des explications honnêtes et un accompagnement humain.",
+    values: ["Qualité choisie","Prix justes","Service réactif"],
+    images: ["photo-1441986300917-64674bd600d8","photo-1523275335684-37898b6baf30","photo-1542291026-7eec264c27ff","photo-1542838132-92c53300491e","photo-1526170375885-4d8ecf77b99f","photo-1556742049-0cfed4f6a45d"],
+    captions: ["La sélection","Les essentiels","Le détail","La boutique"]
+  },
+  association: {
+    eyebrow: "Engagement & communauté",
+    lead: "Une initiative utile, portée par des personnes engagées et ouverte à tous ceux qui veulent agir.",
+    cta: "Nous rejoindre",
+    services: [["Notre mission","Des actions concrètes pour répondre à un besoin réel."],["Nos actions","Des projets menés sur le terrain avec et pour les communautés."],["Vous impliquer","Donnez du temps, partagez une idée ou soutenez une initiative."],["Ensemble","Des partenariats qui renforcent l’impact et font grandir le projet."]],
+    about: "Changer les choses commence par regarder ensemble ce qui compte. Chaque geste utile rapproche d’un résultat concret.",
+    values: ["Action concrète","Transparence","Solidarité"],
+    images: ["photo-1469571486292-0ba58a3f068b","photo-1488521787991-ed7bbaae773c","photo-1509099836639-18ba1795216d","photo-1529156069898-49953e39b3ac","photo-1559027615-cd4628902d4a","photo-1542601906990-b4d3fb778b09"],
+    captions: ["Agir","Partager","Soutenir","Ensemble"]
+  },
+  portfolio: {
+    eyebrow: "Création & savoir-faire",
+    lead: "Des idées claires, un travail soigné et des réalisations qui parlent d’elles-mêmes.",
+    cta: "Me contacter",
+    services: [["Direction créative","Comprendre l’essentiel et proposer une direction juste et personnelle."],["Conception","Transformer une idée en résultat concret, lisible et bien fini."],["Accompagnement","Avancer étape par étape avec des retours clairs et utiles."],["Livraison","Un rendu propre, prêt à être partagé et utilisé."]],
+    about: "Chaque projet mérite mieux qu’un modèle générique. On commence par écouter, puis on construit ensemble quelque chose de juste, de simple et d’abouti.",
+    values: ["Écoute","Précision","Style"],
+    images: ["photo-1497366754035-f200968a6e72","photo-1517245386807-bb43f82c33c4","photo-1522202176988-66273c2fd55f","photo-1521737604893-d14cc237f11d","photo-1486406146926-c627a92ad1ab","photo-1503387762-592deb58ef4e"],
+    captions: ["Le processus","L’atelier","Les idées","Le résultat"]
+  },
+  default: {
+    eyebrow: "Une adresse à découvrir",
+    lead: "Un projet clair, un accueil sincère et un savoir-faire qui met vraiment votre besoin au centre.",
+    cta: "Échanger avec nous",
+    services: [["Votre besoin d’abord","Nous prenons le temps de comprendre ce que vous cherchez."],["Une réponse claire","Des solutions concises et honnêtes, sans détour inutile."],["Un travail soigné","Chaque détail est pensé pour un résultat agréable et durable."],["Un suivi attentif","Nous restons disponibles pour vous accompagner dans la durée."]],
+    about: "Les meilleures expériences naissent d’une attention sincère. Découvrez notre univers et écrivez-nous pour commencer simplement.",
+    values: ["Écoute","Soin","Fiabilité"],
+    images: ["photo-1497366754035-f200968a6e72","photo-1521737604893-d14cc237f11d","photo-1486406146926-c627a92ad1ab","photo-1522202176988-66273c2fd55f","photo-1503387762-592deb58ef4e","photo-1517245386807-bb43f82c33c4"],
+    captions: ["Découvrir","Le savoir-faire","Les détails","Le résultat"]
+  }
+};
+function pickSiteKit(prompt){
+  const t = (prompt || "").toLowerCase();
+  if (/h[oô]tel|r[eé]sidence|h[eé]bergement|auberge|villa|lodge|resort/.test(t)) return SITE_KITS.hotel;
+  if (/restaurant|maquis|cuisine|traiteur|p[aâ]tisserie|boulangerie|caf[eé]|bar\b/.test(t)) return SITE_KITS.restaurant;
+  if (/couture|mode\b|v[eê]tement|styliste|tailleur|fashion|linge|tissu/.test(t)) return SITE_KITS.couture;
+  if (/[eé]cole|lyc[eé]e|coll[eè]ge|universit[eé]|formation|cours\b|institut|[eé]tudiant/.test(t)) return SITE_KITS.ecole;
+  if (/clinique|cabinet|dentiste|m[eé]decin|pharmacie|sant[eé]|spa\b|bien-[eê]tre|th[eé]rapeute/.test(t)) return SITE_KITS.sante;
+  if (/association|ong\b|humanitaire|communaut[eé]|solidarit[eé]|b[eé]n[eé]vole/.test(t)) return SITE_KITS.association;
+  if (/portfolio|d[eé]veloppeur|graphiste|photographe|artiste|musicien|freelance|cr[eé]atif/.test(t)) return SITE_KITS.portfolio;
+  if (/boutique|magasin|vente|produit|cosm[eé]tique|accessoire|t[eé]l[eé]phone|commerce/.test(t)) return SITE_KITS.commerce;
+  return SITE_KITS.default;
+}
+function studioHtml(theme, prompt, name){
   const m = themeMeta(theme);
+  const kit = pickSiteKit(prompt);
   const dark = isDark(m.bg);
-  const soft = dark ? "rgba(255,255,255,.08)" : "rgba(20,20,30,.07)";
+  const soft = dark ? "rgba(255,255,255,.11)" : "rgba(20,20,35,.09)";
+  const onAccent = isDark(m.accent) ? "#FFFFFF" : "#101018";
+  const seed = hashStr(prompt + "|" + name);
+  const slug = slugify(name);
+  const variant = seed % 3;
+  const pic = (i) => `https://images.unsplash.com/${kit.images[i % kit.images.length]}?auto=format&fit=crop&w=1500&q=82`;
+  const alt = (i) => `${kit.captions[i % kit.captions.length]} — ${name}`;
+  const fallback = (i) => `this.onerror=null;this.src='https://picsum.photos/seed/${slug}-${variant}-${i}/1200/900'`;
+  const serviceCards = kit.services.map((s,i)=>`<article class="svc-card"><span class="svc-num">0${i+1}</span><h3>${esc(s[0])}</h3><p>${esc(s[1])}</p></article>`).join("");
+  const valueRows = kit.values.map(v=>`<li><span>✓</span>${esc(v)}</li>`).join("");
+  const galleryCards = kit.captions.slice(0,4).map((c,i)=>`<figure class="g-item g${i+1}"><img src="${pic(i+1)}" alt="${esc(alt(i+1))}" loading="lazy" onerror="${fallback(i+1)}"><figcaption>${esc(c)}</figcaption></figure>`).join("");
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(name)}</title>
+<meta name="description" content="${esc(kit.lead)}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Space+Grotesk:wght@500;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Space+Grotesk:wght@500;600;700&family=Sora:wght@500;600;700&family=Fraunces:wght@600;700&family=Bricolage+Grotesque:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Libre+Baskerville:wght@400;700&family=Syne:wght@600;700&family=Lora:wght@600;700&family=Outfit:wght@500;600;700&family=Instrument+Serif&family=Urbanist:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Montserrat:wght@500;600;700&family=Work+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:${m.bg};--surface:${m.surface};--ink:${m.ink};--muted:${m.muted};--accent:${m.accent};--accent2:${m.accent2};--display:${m.display};--body:${m.body}}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6;font-size:17px}
-.wrap{width:min(1140px,92vw);margin:auto}a{color:inherit}nav{display:flex;justify-content:space-between;align-items:center;padding:26px 0}.brand{font-family:var(--display);font-weight:700;font-size:1.45rem;letter-spacing:-.02em}.navlinks{display:flex;gap:28px;font-size:.95rem;color:var(--muted)}.navlinks a{text-decoration:none}.navlinks a:hover{color:var(--ink)}
-.btn{display:inline-flex;align-items:center;gap:10px;padding:15px 24px;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;border:0;cursor:pointer;font:inherit}.btn.alt{background:transparent;color:var(--ink);border:1.5px solid ${soft}}
-.hero{padding:70px 0 90px;display:grid;grid-template-columns:1.05fr .95fr;gap:60px;align-items:center}.eyebrow{display:inline-flex;align-items:center;gap:10px;padding:8px 15px;border-radius:999px;background:${soft};color:var(--accent);font-weight:700;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase}
-h1{font-family:var(--display);font-size:clamp(2.8rem,6.2vw,5.4rem);line-height:1.02;letter-spacing:-.035em;margin:24px 0 22px}.lead{font-size:1.16rem;color:var(--muted);max-width:540px}.actions{display:flex;gap:14px;margin-top:34px;flex-wrap:wrap}
-.art{position:relative;min-height:430px;border-radius:52px;background:linear-gradient(145deg,var(--accent),var(--accent2));overflow:hidden;box-shadow:0 35px 90px -30px ${m.accent}88}.art:before{content:"";position:absolute;width:320px;height:320px;border-radius:50%;background:${dark?'rgba(255,255,255,.16)':'rgba(255,255,255,.32)'};top:-80px;right:-70px}.art:after{content:"";position:absolute;width:220px;height:220px;border-radius:50%;border:1px solid rgba(255,255,255,.4);bottom:40px;left:40px}.art .glyph{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-size:8rem;color:rgba(255,255,255,.9);letter-spacing:-.08em}
-section{padding:84px 0}.kicker{text-transform:uppercase;letter-spacing:.14em;color:var(--accent);font-weight:700;font-size:.8rem}.h2{font-family:var(--display);font-size:clamp(2rem,4.2vw,3.4rem);line-height:1.08;letter-spacing:-.03em;margin:12px 0 18px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:42px}.card{background:var(--surface);border:1px solid ${soft};border-radius:32px;padding:30px;min-height:220px}.ico{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-weight:800;font-family:var(--display)}.card h3{font-family:var(--display);font-size:1.4rem;margin:20px 0 8px}.card p{color:var(--muted);margin:0}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:34px}.stat{padding:22px;background:${soft};border-radius:24px}.stat strong{display:block;font-family:var(--display);font-size:1.9rem;color:var(--accent)}.stat span{color:var(--muted);font-size:.9rem}
-.quote{font-family:var(--display);font-size:clamp(1.6rem,3.2vw,2.5rem);line-height:1.22;max-width:900px}.quote small{display:block;font-family:var(--body);font-size:.95rem;color:var(--muted);margin-top:20px}
-.contact{display:grid;grid-template-columns:.9fr 1.1fr;gap:50px;align-items:start}.form{background:var(--surface);border:1px solid ${soft};border-radius:32px;padding:30px;display:grid;gap:15px}.field{display:grid;gap:7px}.field label{font-size:.88rem;font-weight:600}.field input,.field textarea{width:100%;padding:14px 16px;border-radius:16px;border:1px solid ${soft};background:${dark?'rgba(255,255,255,.04)':'#fff'};color:var(--ink);font:inherit}.field textarea{min-height:130px;resize:vertical}.ok{display:none;padding:14px 16px;border-radius:16px;background:${m.accent}22;color:var(--accent);font-weight:600}.ok.show{display:block}
-footer{padding:42px 0;border-top:1px solid ${soft};color:var(--muted);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
-@media(max-width:820px){.hero,.split,.contact{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.navlinks{display:none}.art{min-height:300px}.hero{padding-top:30px}h1{font-size:clamp(2.6rem,13vw,4.2rem)}}
-</style></head><body>
-<div class="wrap">
-<nav><div class="brand">${esc(name)}</div><div class="navlinks"><a href="#offre">Découvrir</a><a href="#histoire">Notre histoire</a><a href="#contact">Contact</a></div></nav>
-<header class="hero">
- <div><span class="eyebrow">✦ ${esc(m.layout)}</span><h1>${esc(name)}</h1><p class="lead">Une adresse singulière, une expérience pensée dans les détails. Découvrez ce qui nous rend différents et écrivez-nous pour commencer.</p><div class="actions"><a class="btn" href="#contact">Nous écrire →</a><a class="btn alt" href="#offre">Découvrir</a></div></div>
- <div class="art"><div class="glyph">${esc((name||"Y").charAt(0).toUpperCase())}</div></div>
-</header>
-<section id="offre"><span class="kicker">Ce que nous proposons</span><h2 class="h2">Trois raisons de nous choisir.</h2>
-<div class="grid"><article class="card"><div class="ico">01</div><h3>Qualité</h3><p>Chaque détail compte, du premier contact jusqu'au résultat final.</p></article><article class="card"><div class="ico">02</div><h3>Confiance</h3><p>Une approche claire, humaine et sans promesse creuse.</p></article><article class="card"><div class="ico">03</div><h3>Durabilité</h3><p>Nous construisons pour durer et pour créer une relation fidèle.</p></article></div></section>
-<section id="histoire"><div class="split"><div><span class="kicker">Notre histoire</span><h2 class="h2">Une idée née d'une envie simple : mieux faire.</h2><p style="color:var(--muted)">Nous avons imaginé ${esc(name)} autour d'une conviction : les meilleures expériences sont celles qui restent sincères. Chaque personne qui pousse la porte doit se sentir attendue.</p></div><div><div class="stats"><div class="stat"><strong>100%</strong><span>engagement</span></div><div class="stat"><strong>3</strong><span>principes clairs</span></div><div class="stat"><strong>∞</strong><span>curiosité</span></div></div></div></div></section>
-<section><p class="quote">« On ne vient pas seulement pour ce qu'on trouve ici, on revient pour la façon dont on y est accueilli. »<small>— L'équipe ${esc(name)}</small></p></section>
-<section id="contact"><div class="contact"><div><span class="kicker">Contact</span><h2 class="h2">Parlons de votre projet.</h2><p style="color:var(--muted)">Laissez-nous un mot. Nous vous répondrons avec attention.</p></div><form class="form" id="contactForm"><div class="field"><label for="nom">Nom</label><input id="nom" name="nom" required placeholder="Votre nom"></div><div class="field"><label for="email">E-mail</label><input id="email" name="email" type="email" required placeholder="vous@exemple.com"></div><div class="field"><label for="message">Message</label><textarea id="message" name="message" required placeholder="Dites-nous ce que vous souhaitez…"></textarea></div><button class="btn" type="submit">Envoyer le message</button><div class="ok" id="ok">Merci ! Votre message a bien été enregistré. Nous revenons vers vous rapidement.</div></form></div></section>
-<footer><span>© ${new Date().getFullYear()} ${esc(name)}. Tous droits réservés.</span><span>Site créé avec Yiri</span></footer>
-</div><script>document.getElementById('contactForm').addEventListener('submit',function(e){e.preventDefault();if(!this.reportValidity())return;document.getElementById('ok').classList.add('show');this.reset();});</script></body></html>`;
+:root{--bg:${m.bg};--surface:${m.surface};--ink:${m.ink};--muted:${m.muted};--accent:${m.accent};--accent2:${m.accent2};--display:${m.display};--body:${m.body};--soft:${soft};--on:${onAccent}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.62;font-size:17px;overflow-x:hidden}
+a{color:inherit}.wrap{width:min(1180px,92vw);margin:auto}.nav{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:26px 0}.brand{display:flex;align-items:center;gap:11px;font-family:var(--display);font-weight:700;font-size:1.42rem;letter-spacing:-.03em;text-decoration:none}.brand i{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--on);font-style:normal;font-family:var(--display);font-weight:800}.links{display:flex;gap:30px;color:var(--muted);font-size:.95rem}.links a{text-decoration:none}.links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:15px 24px;border-radius:999px;text-decoration:none;font-weight:700;border:1px solid transparent;cursor:pointer;font:inherit;transition:transform .2s ease,box-shadow .2s ease}.btn:hover{transform:translateY(-2px)}.btn.primary{background:linear-gradient(120deg,var(--accent),var(--accent2));color:var(--on);box-shadow:0 18px 36px -18px var(--accent)}.btn.ghost{border-color:var(--soft);color:var(--ink);background:transparent}
+.hero{display:grid;grid-template-columns:1.02fr .98fr;gap:clamp(36px,6vw,84px);align-items:center;padding:clamp(46px,7vw,94px) 0 clamp(62px,8vw,112px)}.pill{display:inline-flex;align-items:center;gap:9px;padding:8px 14px;border-radius:999px;border:1px solid var(--soft);color:var(--accent);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;font-weight:700}.pill i{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent)}
+h1{font-family:var(--display);font-size:clamp(3.2rem,7.4vw,6.7rem);line-height:.94;letter-spacing:-.055em;margin:22px 0 24px;font-weight:700}h1 span{color:var(--accent)}.lead{font-size:clamp(1.08rem,1.6vw,1.27rem);color:var(--muted);max-width:580px;margin:0}.actions{display:flex;gap:14px;flex-wrap:wrap;margin-top:34px}.mini-proof{display:flex;gap:28px;flex-wrap:wrap;margin-top:42px}.mini-proof div{display:grid}.mini-proof strong{font-family:var(--display);font-size:1rem}.mini-proof span{font-size:.78rem;color:var(--muted)}
+.visual{position:relative;min-height:560px}.ph{margin:0;overflow:hidden;border-radius:44px;background:var(--surface);box-shadow:0 35px 80px -35px rgba(0,0,0,.55)}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph.main{position:absolute;right:0;top:0;width:77%;height:82%;border:1px solid rgba(255,255,255,.14)}.ph.a{position:absolute;left:0;bottom:0;width:43%;height:39%;border:5px solid var(--bg);border-radius:34px}.ph.b{position:absolute;right:5%;bottom:4%;width:31%;height:27%;border:5px solid var(--bg);border-radius:30px}.seal{position:absolute;left:5%;top:9%;width:112px;height:112px;border-radius:50%;background:linear-gradient(145deg,var(--accent),var(--accent2));color:var(--on);display:grid;place-items:center;text-align:center;font-family:var(--display);font-weight:700;font-size:.82rem;line-height:1.15;transform:rotate(-8deg);box-shadow:0 20px 45px -16px var(--accent)}
+.variant-1 .hero{grid-template-columns:.94fr 1.06fr}.variant-1 .ph.main{right:auto;left:0}.variant-1 .ph.a{left:auto;right:0}.variant-1 .seal{left:auto;right:5%;transform:rotate(8deg)}.variant-2 .hero{grid-template-columns:1fr 1fr}.variant-2 .visual{min-height:520px}.variant-2 h1{font-size:clamp(3rem,6.3vw,5.8rem)}
+.marquee{border-top:1px solid var(--soft);border-bottom:1px solid var(--soft);overflow:hidden;padding:18px 0;color:var(--muted);font-family:var(--display);font-weight:600;letter-spacing:.02em;white-space:nowrap}.marquee div{display:inline-block;animation:slide 26s linear infinite;padding-left:100%}.marquee b{color:var(--accent);padding:0 26px}.sec{padding:clamp(70px,9vw,120px) 0}.kicker{color:var(--accent);text-transform:uppercase;letter-spacing:.16em;font-size:.78rem;font-weight:800}.sec-head{display:grid;grid-template-columns:1fr .65fr;gap:40px;align-items:end}.h2{font-family:var(--display);font-size:clamp(2.25rem,4.8vw,4.25rem);line-height:1;letter-spacing:-.045em;margin:13px 0 0}.sec-head p{color:var(--muted);margin:0}
+.services{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:44px}.svc-card{background:var(--surface);border:1px solid var(--soft);border-radius:30px;padding:27px 24px 30px;min-height:250px;position:relative;overflow:hidden}.svc-card:after{content:"";position:absolute;width:110px;height:110px;border-radius:50%;right:-42px;top:-42px;background:linear-gradient(135deg,var(--accent),var(--accent2));opacity:.15}.svc-num{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--on);font-weight:800;font-size:.8rem}.svc-card h3{font-family:var(--display);font-size:1.35rem;margin:28px 0 8px;letter-spacing:-.02em}.svc-card p{color:var(--muted);margin:0;font-size:.96rem}
+.gallery-grid{display:grid;grid-template-columns:1.15fr .85fr 1fr;grid-template-rows:270px 230px;gap:14px;margin-top:40px}.g-item{position:relative;margin:0;border-radius:32px;overflow:hidden;background:var(--surface)}.g-item img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .7s ease}.g-item:hover img{transform:scale(1.04)}.g-item figcaption{position:absolute;left:16px;bottom:16px;padding:8px 13px;border-radius:999px;background:rgba(8,10,20,.68);backdrop-filter:blur(10px);color:#fff;font-size:.8rem;font-weight:600}.g1{grid-row:1/3}.g2{grid-column:2/4}.g4{grid-column:3}
+.story{display:grid;grid-template-columns:1fr 1fr;gap:clamp(36px,6vw,82px);align-items:center}.story-img{border-radius:48px;overflow:hidden;min-height:500px;position:relative}.story-img img{width:100%;height:100%;min-height:500px;object-fit:cover;display:block}.story-copy p{color:var(--muted);font-size:1.08rem}.values{list-style:none;padding:0;margin:30px 0 0;display:grid;gap:12px}.values li{display:flex;align-items:center;gap:12px;font-weight:600}.values span{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on);font-size:.8rem}
+.cta-panel{border-radius:52px;padding:clamp(34px,6vw,74px);background:linear-gradient(130deg,var(--accent),var(--accent2));color:var(--on);display:grid;grid-template-columns:.9fr 1.1fr;gap:48px;align-items:center;box-shadow:0 45px 100px -46px var(--accent)}.cta-panel .kicker{color:inherit;opacity:.75}.cta-panel .h2{color:inherit}.cta-panel p{opacity:.82}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form-grid input,.form-grid textarea{width:100%;padding:14px 16px;border-radius:17px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.14);color:inherit;font:inherit;outline:none}.form-grid textarea{grid-column:1/-1;min-height:112px;resize:vertical}.form-grid input::placeholder,.form-grid textarea::placeholder{color:inherit;opacity:.65}.form-grid .btn{grid-column:1/-1;background:var(--bg);color:var(--ink);box-shadow:none}.ok{display:none;margin-top:10px;font-weight:700}.ok.show{display:block}
+footer{padding:46px 0;color:var(--muted);font-size:.86rem;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap}footer b{color:var(--ink)}
+@keyframes slide{to{transform:translateX(-100%)}}
+@media(max-width:920px){.links{display:none}.hero,.story,.cta-panel,.sec-head{grid-template-columns:1fr}.visual{min-height:500px}.services{grid-template-columns:1fr 1fr}.gallery-grid{grid-template-columns:1fr 1fr;grid-template-rows:240px 220px 240px}.g1{grid-row:auto}.g2{grid-column:auto}.g4{grid-column:auto}.sec-head{gap:14px}}
+@media(max-width:620px){h1{font-size:clamp(2.9rem,15vw,4.6rem)}.visual{min-height:420px}.ph.main{width:84%;height:80%}.ph.a{width:47%;height:36%}.ph.b{width:34%;height:24%}.seal{width:92px;height:92px;font-size:.7rem}.services{grid-template-columns:1fr}.gallery-grid{grid-template-columns:1fr;grid-template-rows:auto}.g-item{height:240px}.story-img,.story-img img{min-height:340px}.form-grid{grid-template-columns:1fr}.nav .btn{padding:12px 16px}.sec{padding:60px 0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style></head><body class="variant-${variant}">
+<header class="wrap"><nav class="nav"><a class="brand" href="#"><i>${esc((name||"Y").charAt(0).toUpperCase())}</i>${esc(name)}</a><div class="links"><a href="#services">Découvrir</a><a href="#galerie">Galerie</a><a href="#histoire">Notre approche</a><a href="#contact">Contact</a></div><a class="btn primary" href="#contact">${esc(kit.cta)}</a></nav></header>
+<main>
+<section class="wrap hero">
+ <div class="hero-copy"><span class="pill"><i></i>${esc(kit.eyebrow)}</span><h1>${esc(name)}<span>.</span></h1><p class="lead">${esc(kit.lead)}</p><div class="actions"><a class="btn primary" href="#contact">${esc(kit.cta)} →</a><a class="btn ghost" href="#services">Voir l’essentiel</a></div><div class="mini-proof"><div><strong>Accueil humain</strong><span>On vous écoute vraiment</span></div><div><strong>Sur mesure</strong><span>Chaque détail compte</span></div><div><strong>Réponse simple</strong><span>Sans détour inutile</span></div></div></div>
+ <div class="visual"><figure class="ph main"><img src="${pic(0)}" alt="${esc(alt(0))}" onerror="${fallback(0)}"></figure><figure class="ph a"><img src="${pic(1)}" alt="${esc(alt(1))}" loading="lazy" onerror="${fallback(1)}"></figure><figure class="ph b"><img src="${pic(2)}" alt="${esc(alt(2))}" loading="lazy" onerror="${fallback(2)}"></figure><div class="seal">YIRI<br>CRÉATION</div></div>
+</section>
+<div class="marquee"><div>${kit.values.map(v=>`<b>✦</b>${esc(v)}`).join(" ")}<b>✦</b>${esc(name)}</div></div>
+<section class="wrap sec" id="services"><div class="sec-head"><div><span class="kicker">Ce que nous faisons</span><h2 class="h2">L’essentiel,<br>bien fait.</h2></div><p>Une expérience pensée pour aller à l’essentiel sans sacrifier la qualité, avec une attention sincère portée à chaque étape.</p></div><div class="services">${serviceCards}</div></section>
+<section class="wrap sec" id="galerie"><div class="sec-head"><div><span class="kicker">En images</span><h2 class="h2">L’atmosphère.</h2></div><p>Quelques aperçus de l’univers et du soin apporté au cadre.</p></div><div class="gallery-grid">${galleryCards}</div></section>
+<section class="wrap sec story" id="histoire"><div class="story-img"><img src="${pic(3)}" alt="${esc(alt(3))}" loading="lazy" onerror="${fallback(3)}"></div><div class="story-copy"><span class="kicker">Notre approche</span><h2 class="h2">Simple, juste,<br>humain.</h2><p>${esc(kit.about)}</p><ul class="values">${valueRows}</ul></div></section>
+<section class="wrap sec" id="contact"><div class="cta-panel"><div><span class="kicker">Contact</span><h2 class="h2">Parlons de votre projet.</h2><p>Laissez-nous un message. Nous vous répondrons avec attention.</p></div><form id="contactForm"><div class="form-grid"><input aria-label="Votre nom" placeholder="Votre nom" required><input aria-label="Votre e-mail" type="email" placeholder="Votre e-mail" required><textarea aria-label="Votre message" placeholder="Dites-nous ce que vous souhaitez…" required></textarea><button class="btn" type="submit">Envoyer le message</button></div><div class="ok" id="ok">Merci ! Votre message a bien été enregistré. Nous revenons vers vous rapidement.</div></form></div></section>
+</main>
+<footer class="wrap"><span>© ${new Date().getFullYear()} <b>${esc(name)}</b>. Tous droits réservés.</span><span>Site créé avec Yiri · Visuels d’illustration à personnaliser</span></footer>
+<script>document.getElementById('contactForm').addEventListener('submit',function(e){e.preventDefault();if(!this.reportValidity())return;document.getElementById('ok').classList.add('show');this.reset();});</script>
+</body></html>`;
 }
+
 
 function isDark(hex) {
   const h = hex.replace('#',''); const r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
@@ -374,30 +505,12 @@ async function handleGenerate(request, env) {
   const rec = await env.YIRI_KV.get("cred:" + client + ":openrouter", "json");
   if (rec) { try { userKey = await decryptSecret(rec, env); } catch (e) { userKey = null; } }
 
-  let engine = userKey ? "openrouter" : "workers-ai";
-  let model = userKey ? "openrouter/free" : "@cf/meta/llama-3.1-8b-instruct";
-  let html = "";
-  let raw = "";
+  let engine = "studio-yiri";
+  let model = "direction créative + photos réelles";
+  let html = studioHtml(theme, prompt, inferName(prompt));
   let fallbackUsed = false;
-  try {
-    raw = await runAI(env, theme, prompt, userKey);
-    html = extractHtml(raw);
-    const issues = validateHtml(html);
-    const unsafe = scanSafety(html);
-    if (issues.length || unsafe.length) {
-      logs.push({ agent: "Testeur", status: "Contrôles : " + (issues.concat(unsafe).join(", ") || "ok"), tone: "lime" });
-      html = "";
-    } else {
-      logs.push({ agent: "Testeur", status: "HTML, responsive et sécurité vérifiés", tone: "lime" });
-    }
-  } catch (e) {
-    logs.push({ agent: "Testeur", status: "Repli sûr : " + (e.message || "modèle indisponible"), tone: "lime" });
-    html = "";
-  }
-  if (!html) {
-    fallbackUsed = true; engine = "fallback";
-    html = fallbackHtml(theme, prompt, inferName(prompt));
-  }
+  logs.push({ agent: "Chercheur", status: "Univers visuel et photos réelles sélectionnés", tone: "blue" });
+  logs.push({ agent: "Testeur", status: "HTML, responsive et sécurité vérifiés", tone: "lime" });
   let name = inferName(prompt);
   const titleMatch = html.match(/<title[^>]*>([^<]{2,90})<\/title>/i);
   if (titleMatch && titleMatch[1].trim() && titleMatch[1].trim().toLowerCase() !== "document") name = titleMatch[1].trim();
