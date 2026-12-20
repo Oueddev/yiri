@@ -115,6 +115,24 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.035em;margin:0}h1{font-size
 .cap-row .cap-status{margin-left:auto;font-size:12px;color:#8FA0C4;white-space:nowrap}
 .cap-row .cap-status.on{color:#7DE8BE}
 
+.brief-panel{margin-top:14px;padding:20px}
+.brief-head{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.brief-head .mascot{width:54px;height:62px;flex:none}
+.brief-head strong{display:block;font-family:var(--display);font-size:18px;color:#fff}
+.brief-head span{display:block;color:#A9B7D7;font-size:13px;margin-top:3px}
+.brief-q{margin-top:12px}
+.brief-q label{display:block;font-size:13.5px;font-weight:600;color:#DCE5FF;margin-bottom:6px}
+.brief-q input{width:100%;padding:13px 15px;border-radius:15px;corner-shape:squircle;background:rgba(5,9,23,.55);border:1px solid var(--line2);color:#F7F8FF;outline:none}
+.brief-q input:focus{border-color:#6E8BFF;box-shadow:0 0 0 3px rgba(110,139,255,.16)}
+.brief-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.external-preview{min-height:360px}
+.external-preview-body{padding:34px 28px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.external-badge{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:rgba(88,240,196,.12);color:#7DE8BE;font-weight:600;font-size:12.5px}
+.external-preview-body h2{font-family:var(--display);font-size:28px;line-height:1.15;color:#fff;max-width:560px}
+.external-preview-body p{color:#A9B7D7;font-size:14.5px;max-width:600px}
+.share-link{width:100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;padding:12px 14px;border-radius:18px;background:rgba(5,9,23,.55);border:1px solid var(--line2)}
+.share-link code{flex:1;min-width:220px;color:#BFD0FF;font-size:13px;overflow-wrap:anywhere}
+.share-actions{display:flex;gap:10px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -254,7 +272,7 @@ function renderAtelier(){
     <div class="hero-grid">
       <div class="hero-main">
         <h1>Que construisons-nous <em>aujourd'hui</em> ?</h1>
-        <p class="sub">Décris ton idée. L'équipe s'occupe du reste.</p>
+        <p class="sub">Décris ton idée. Naya te pose quelques questions, puis l'équipe construit.</p>
         <form class="composer" id="promptForm">
           <textarea id="promptInput" maxlength="2500" rows="4" placeholder="Décris ton site ou ton idée…&#10;Ex. un site pour mon restaurant : nom, menu, histoire, contact." required></textarea>
           <div class="photo-strip" id="photoStrip"></div>
@@ -266,6 +284,7 @@ function renderAtelier(){
             <button class="send-btn" id="sendBtn" type="submit" aria-label="Construire mon site">${icon('send',22)}</button>
           </div>
         </form>
+        <div id="briefPanel" class="brief-panel glass squircle" hidden></div>
         <div class="chips" id="suggestions">${prompts.map((p,i)=>`<button type="button" class="chip" data-prompt="${esc(p)}"><span style="color:#8BC7FF">${icon(['restaurant','palette','school','heart'][i],16)}</span>${['Site de restaurant','Portfolio créatif','Site d’école','Association'][i]}</button>`).join('')}</div>
         <div id="workPanel" class="work-panel" hidden></div>
       </div>
@@ -290,9 +309,9 @@ function renderAtelier(){
   if(pStrip) pStrip.addEventListener('click',e=>{ const b=e.target.closest('[data-rm]'); if(!b) return; state.pendingPhotos.splice(Number(b.dataset.rm),1); drawPhotos(); });
   const autoGrow=()=>{ input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,320)+'px'; };
   input.addEventListener('input',()=>{ autoGrow(); const v=input.value.trim(); if(v.length>4){ $('#nayaText').textContent = analyzeIdea(v); } });
-  input.addEventListener('keydown',e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); if(input.value.trim().length>7) generate(input.value.trim()); } });
+  input.addEventListener('keydown',e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); if(input.value.trim().length>7) startBrief(input.value.trim()); } });
   autoGrow();
-  form.addEventListener('submit',e=>{e.preventDefault(); generate(input.value.trim());});
+  form.addEventListener('submit',e=>{e.preventDefault(); startBrief(input.value.trim());});
   $('#suggestions').addEventListener('click',e=>{ const b=e.target.closest('[data-prompt]'); if(!b) return; input.value=b.dataset.prompt; input.focus(); $('#nayaText').textContent=analyzeIdea(input.value); });
   $('#nayaBtn').addEventListener('click',()=>{ const tips=[
     'Dis-moi ton métier et le nom du projet. Je regarde ce qui peut réussir, ce qui peut échouer, et comment éviter les pièges.',
@@ -365,24 +384,62 @@ async function streamCall(path, body, onEvent){
   if(!result) throw new Error("La génération n'a pas abouti. Réessaie.");
   return result;
 }
-async function generate(prompt){
+function renderBriefPanel(prompt, brief, loading){
+  const host=$('#briefPanel'); if(!host) return;
+  host.hidden=false;
+  if(loading){ host.innerHTML='<div class="brief-head">'+mascot(AG('naya'),56)+'<div><strong><span class="spinner" style="display:inline-block;vertical-align:-4px;margin-right:8px"></span>Naya prépare ses questions…</strong><span>Elle regarde ce qu\'il manque pour créer un site vraiment adapté à ton idée.</span></div></div>'; return; }
+  const qs=brief.questions||[];
+  host.innerHTML='<div class="brief-head">'+mascot(AG('naya'),56)+'<div><strong>Naya te pose '+qs.length+' question'+(qs.length>1?'s':'')+' avant de construire</strong><span>'+(brief.intro||'Quelques précisions pour que le site te ressemble vraiment :')+'</span></div></div><form id="briefForm">'+qs.map((q,i)=>'<div class="brief-q"><label for="briefA'+i+'">'+(i+1)+'. '+esc(q)+'</label><input id="briefA'+i+'" data-brief-answer="'+i+'" maxlength="500" placeholder="Ta réponse…" autocomplete="off"></div>').join('')+'<div class="brief-actions"><button class="btn btn-primary" type="submit" id="briefGo">'+icon('spark',18)+' Générer mon site</button><button class="btn btn-ghost" type="button" id="briefEdit">Modifier ma demande</button></div><div class="hint" style="margin-top:9px">Tu peux laisser une question vide : l\'IA fera un choix professionnel.</div></form>';
+  const form=$('#briefForm');
+  if(form) form.onsubmit=e=>{ e.preventDefault(); const answers=[...host.querySelectorAll('[data-brief-answer]')].map(i=>i.value.trim()); runGeneration(prompt,{intro:brief.intro||'',questions:qs,answers:answers}); };
+  const ed=$('#briefEdit');
+  if(ed) ed.onclick=()=>{ host.hidden=true; host.innerHTML=''; const i=$('#promptInput'); if(i) i.focus(); };
+}
+async function startBrief(prompt){
   if(state.busy) return;
   if(prompt.length<8){ toast('Décris ton projet en quelques mots de plus.'); return; }
   state.busy=true; const btn=$('#sendBtn'); if(btn) btn.disabled=true;
+  const host=$('#workPanel'); if(host) host.hidden=true;
+  renderBriefPanel(prompt,null,true);
+  try{
+    const d=await api('/api/brief',{method:'POST',body:JSON.stringify({client:state.client,prompt:prompt})});
+    renderBriefPanel(prompt,d,false);
+    const pi=$('#promptInput'); if(pi) pi.value=prompt;
+    const bp=$('#briefPanel'); if(bp) bp.scrollIntoView({behavior:'smooth',block:'nearest'});
+  }catch(err){
+    const bp=$('#briefPanel'); if(bp){ bp.hidden=true; bp.innerHTML=''; }
+    toast(err.message||'Impossible de préparer les questions.','error',7000);
+  }
+  state.busy=false; if(btn) btn.disabled=false;
+}
+async function runGeneration(prompt, brief){
+  if(state.busy) return;
+  state.busy=true; const btn=$('#sendBtn'); if(btn) btn.disabled=true;
+  let previewWin=null;
+  try{
+    previewWin=window.open('','yiri_preview');
+    if(previewWin){ try{ previewWin.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Yiri prépare votre site…</title></head><body style="margin:0;background:#070A18;color:#F7F8FF;font-family:system-ui;display:grid;place-items:center;height:100vh"><div style="text-align:center;padding:24px"><div style="font-size:22px;font-weight:700">Yiri prépare votre site…</div><div style="margin-top:8px;color:#A9B7D7">Il apparaîtra ici dès qu\'il sera prêt.</div></div></body></html>'); previewWin.document.close(); }catch(e){} }
+  }catch(e){ previewWin=null; }
   const host=$('#workPanel'); ensureWorkPanel(host);
+  const bp=$('#briefPanel');
+  if(bp){ bp.innerHTML='<div class="brief-head">'+mascot(AG('naya'),56)+'<div><strong>Brief validé — l\'équipe construit ton site</strong><span>'+(brief.questions||[]).length+' réponse'+(brief.questions&&brief.questions.length>1?'s':'')+' prise'+(brief.questions&&brief.questions.length>1?'s':'')+' en compte. L\'aperçu s\'ouvrira dans ton navigateur.</span></div></div>'; }
   document.querySelectorAll('#suggestions .chip').forEach(c=>c.disabled=true);
   try{
-    const res=await streamCall('/api/generate/stream',{client:state.client,prompt:prompt,photos:state.pendingPhotos||[]},(ev)=>{ workEvent(host,ev); });
-    stopWork(host,'Site prêt');
+    const res=await streamCall('/api/generate/stream',{client:state.client,prompt:prompt,photos:state.pendingPhotos||[],brief:brief},(ev)=>{ workEvent(host,ev); });
+    stopWork(host,'Site prêt — aperçu dans le navigateur');
     state.current=res.project; state.pendingPhotos=[]; if(res.quota) state.quota=res.quota;
     state.projects=state.projects.filter(p=>p.id!==res.project.id);
-    state.projects.unshift({id:res.project.id,name:res.project.name,slug:res.project.slug,themeName:res.project.theme.paletteName,accent:res.project.theme.accent,bg:res.project.theme.bg,createdAt:res.project.createdAt,updatedAt:res.project.updatedAt,published:false,url:null,engine:res.project.engine,excerpt:res.project.excerpt});
+    state.projects.unshift({id:res.project.id,name:res.project.name,slug:res.project.slug,themeName:res.project.theme.paletteName,accent:res.project.theme.accent,bg:res.project.theme.bg,createdAt:res.project.createdAt,updatedAt:res.project.updatedAt,published:false,preview:true,previewUrl:res.project.previewUrl,url:null,engine:res.project.engine,excerpt:res.project.excerpt});
     renderRecent(); updateQuotaUI(); state.busy=false; if(btn) btn.disabled=false;
-    setTimeout(()=>{ location.hash='#/projet/'+res.project.id; }, 800);
+    const siteUrl=res.project.previewUrl||res.project.url;
+    if(siteUrl && previewWin && !previewWin.closed){ try{ previewWin.location.href=siteUrl; }catch(e){} }
+    setTimeout(()=>{ location.hash='#/projet/'+res.project.id; }, 500);
   }catch(err){
+    try{ if(previewWin && !previewWin.closed) previewWin.close(); }catch(e){}
     stopWork(host,'La génération a échoué');
     state.busy=false; if(btn) btn.disabled=false;
     document.querySelectorAll('#suggestions .chip').forEach(c=>c.disabled=false);
+    if(bp){ bp.innerHTML='<div class="brief-head">'+mascot(AG('naya'),56)+'<div><strong>La génération a échoué</strong><span>Tu peux réessayer avec le même brief.</span></div></div><div class="brief-actions"><button class="btn btn-primary" type="button" id="briefRetry">'+icon('spark',18)+' Réessayer</button></div>'; const rt=$('#briefRetry'); if(rt) rt.onclick=()=>runGeneration(prompt,brief); }
     toast(err.message||'La génération a échoué.','error',7000);
   }
 }
@@ -404,7 +461,7 @@ function projectCard(p){
       <div class="mock-nav"><span>${esc(p.name)}</span><span>Accueil &nbsp; Services &nbsp; Contact</span></div>
       <div class="mock-lines"><b>${esc(p.name)}</b><span></span><span></span></div><div class="mock-art"></div>
     </div>
-    <div class="project-card-meta"><div class="theme-dot" style="background:linear-gradient(145deg,${esc(accent)},${esc(bg)})">${esc((p.name||'Y').charAt(0).toUpperCase())}</div><div style="min-width:0"><h3>${esc(p.name)}</h3><p>${esc(p.themeName||'Style Yiri')} · ${fmtDate(p.createdAt)}</p></div><span class="pill ${p.published?'on':'off'}">${p.published?'En ligne':'Brouillon'}</span></div>
+    <div class="project-card-meta"><div class="theme-dot" style="background:linear-gradient(145deg,${esc(accent)},${esc(bg)})">${esc((p.name||'Y').charAt(0).toUpperCase())}</div><div style="min-width:0"><h3>${esc(p.name)}</h3><p>${esc(p.themeName||'Style Yiri')} · ${fmtDate(p.createdAt)}</p></div><span class="pill ${(p.published||p.preview)?'on':'off'}">${p.published?'En ligne':(p.preview?'Aperçu en ligne':'Brouillon')}</span></div>
   </article>`;
 }
 async function openProject(id){
@@ -416,21 +473,28 @@ async function openProject(id){
 }
 function renderProject(){
   const p=state.current; if(!p) return; const t=p.theme||{};
+  const previewUrl = p.previewUrl || p.url || (API_BASE + "/s/" + p.slug);
   const fallback=p.engine!=='modele';
   $('#viewRoot').innerHTML=`<section class="view">
     <div class="project-head">
-      <div><button class="crumb" id="backProjects">← Mes projets</button><div class="project-title-row"><h1>${esc(p.name)}</h1><span class="pill ${p.published?'on':'off'}" id="statusPill">${p.published?'En ligne':'Brouillon'}</span></div></div>
-      <div class="project-actions"><button class="btn btn-primary" id="publishBtn">${icon('cloud',19)} <span>${p.published?'Voir le site':'Publier'}</span></button><button class="btn btn-ghost" id="previewBtn">${icon('eye',18)} Prévisualiser</button><button class="btn btn-ghost" id="downloadBtn">${icon('download',18)} Télécharger</button><label class="btn btn-ghost" for="projPhotoInput" style="cursor:pointer">＋ Ajouter mes photos</label><input type="file" id="projPhotoInput" accept="image/*" multiple hidden></div>
+      <div><button class="crumb" id="backProjects">← Mes projets</button><div class="project-title-row"><h1>${esc(p.name)}</h1><span class="pill ${(p.published||p.preview)?'on':'off'}" id="statusPill">${p.published?'En ligne':(p.preview?'Aperçu en ligne':'Brouillon')}</span></div></div>
+      <div class="project-actions"><button class="btn btn-primary" id="publishBtn">${icon('cloud',19)} <span>${p.published?'Voir le site':'Publier'}</span></button><button class="btn btn-ghost" id="previewBtn">${icon('eye',18)} Ouvrir l'aperçu</button><button class="btn btn-ghost" id="downloadBtn">${icon('download',18)} Télécharger</button><label class="btn btn-ghost" for="projPhotoInput" style="cursor:pointer">＋ Ajouter mes photos</label><input type="file" id="projPhotoInput" accept="image/*" multiple hidden></div>
     </div>
     <div class="project-grid">
-      <div class="preview-shell glass" id="previewShell">
-        <div class="browser-bar"><div class="traffic"><i></i><i></i><i></i></div><div class="url-pill">${icon('shield',14)} ${esc(p.published&&p.url?p.url.replace(/^https?:\/\//,''):'apercu.yiri.local/'+p.slug)}</div><div class="view-toggle"><button class="active" data-view="desktop">Bureau</button><button data-view="phone">Téléphone</button></div></div>
-        <div class="preview-frame"><iframe id="siteFrame" title="Aperçu du site généré" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe></div>
+      <div class="preview-shell glass external-preview" id="previewShell">
+        <div class="browser-bar"><div class="traffic"><i></i><i></i><i></i></div><div class="url-pill" id="previewUrlText">${icon('shield',14)} ${esc(previewUrl.replace(/^https?:\/\//,''))}</div></div>
+        <div class="external-preview-body">
+          <span class="external-badge">${icon('eye',16)} Aperçu en ligne</span>
+          <h2>Ton site s'ouvre dans le navigateur, hors de Yiri.</h2>
+          <p>L'adresse ci-dessous est publique et partageable. Ouvre-la dans un nouvel onglet pour voir le vrai site, ou copie-la pour l'envoyer.</p>
+          <div class="share-link"><code id="shareLinkText">${esc(previewUrl)}</code><button class="btn btn-primary" id="openPreviewBtn" type="button">${icon('arrow',18)} Ouvrir dans le navigateur</button></div>
+          <div class="share-actions"><button class="btn btn-ghost" id="copyLinkBtn" type="button">${icon('doc',18)} Copier le lien</button><button class="btn btn-ghost" id="shareLinkBtn" type="button">${icon('send',18)} Partager</button></div>
+        </div>
       </div>
       <aside class="pub-panel glass">
         <div class="pub-title"><h2>Publication</h2><span class="dots" style="color:#6678A8">•••</span></div>
         <div class="pub-rows">
-          <div class="pub-row"><div class="ico-box">${icon('key',18)}</div><div><small>Adresse</small><strong>${esc(p.published&&p.url?p.url.replace(/^https?:\/\//,''):'après publication : /s/'+p.slug)}</strong></div></div>
+          <div class="pub-row"><div class="ico-box">${icon('key',18)}</div><div><small>Adresse</small><strong>${esc(previewUrl.replace(/^https?:\/\//,''))}</strong></div></div>
           <div class="pub-row"><div class="ico-box">${icon('users',18)}</div><div><small>Public</small><strong>Tout le monde</strong></div></div>
           <div class="pub-row"><div class="ico-box">${icon('spark',18)}</div><div><small>Dernière version</small><strong>${fmtDate(p.updatedAt)} · v${p.version||1}</strong></div></div>
         </div>
@@ -452,10 +516,13 @@ function renderProject(){
       <div id="editWork" class="work-panel" hidden></div>
     </section>
 </section>`;
-  const frame=$('#siteFrame'); if(frame) frame.srcdoc=p.html;
+  const openPreview=()=>{ window.open(previewUrl,'_blank','noopener'); };
+  const openBtn=$('#openPreviewBtn'); if(openBtn) openBtn.onclick=openPreview;
+  const copyBtn=$('#copyLinkBtn'); if(copyBtn) copyBtn.onclick=async()=>{ try{ await navigator.clipboard.writeText(previewUrl); toast('Lien du site copié.'); }catch(e){ toast('Copie impossible : sélectionne le lien et copie-le.','error'); } };
+  const shareBtn=$('#shareLinkBtn'); if(shareBtn) shareBtn.onclick=async()=>{ try{ if(navigator.share){ await navigator.share({title:p.name,text:'Découvre ce site :',url:previewUrl}); } else { await navigator.clipboard.writeText(previewUrl); toast('Lien du site copié.'); } }catch(e){} };
   $('#backProjects').onclick=()=>location.hash='#/projets';
   $$('.view-toggle button').forEach(b=>b.onclick=()=>{ $$('.view-toggle button').forEach(x=>x.classList.remove('active')); b.classList.add('active'); $('#previewShell').classList.toggle('phone',b.dataset.view==='phone'); });
-  $('#previewBtn').onclick=()=>{ const f=$('#previewShell'); f.scrollIntoView({behavior:'smooth',block:'nearest'}); toast(p.published?'Site publié — aperçu affiché dans le cadre.':'Ceci est un aperçu privé. Publie quand tu es prêt.'); };
+  $('#previewBtn').onclick=openPreview;
   $('#downloadBtn').onclick=()=>{ const blob=new Blob([p.html],{type:'text/html;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=(p.slug||'site')+'.html'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
   $('#publishBtn').onclick=async()=>{ if(p.published&&p.url){ window.open(p.url,'_blank'); return; } const b=$('#publishBtn'); b.disabled=true; b.innerHTML='Mise en ligne…'; try{ const d=await api('/api/publish',{method:'POST',body:JSON.stringify({client:state.client,id:p.id})}); p.published=true; p.url=d.project.url; p.publishedAt=d.project.publishedAt; const idx=state.projects.find(x=>x.id===p.id); if(idx){idx.published=true;idx.url=p.url;} renderRecent(); renderProject(); toast(d.message||('En ligne : '+p.url), '', 7000); }catch(e){ toast(e.message||'Publication impossible','error'); b.disabled=false; b.innerHTML=icon('cloud',19)+' <span>Publier</span>'; } };
   const projInput=$('#projPhotoInput'); if(projInput) projInput.onchange=async()=>{ const ph=await shrinkFiles(projInput.files); if(!ph.length){ toast('Choisis des images valides.','error'); return; } toast('Ajout des photos au site…'); try{ const d=await api('/api/projects/'+p.id+'/photos',{method:'POST',body:JSON.stringify({client:state.client,photos:ph})}); state.current=d.project; renderProject(); toast('Photos ajoutées au site.'); }catch(e){ toast(e.message||'Ajout impossible','error'); } };
@@ -463,7 +530,7 @@ function renderProject(){
   const editInput=$('#editInput');
   if(editInput){ editInput.addEventListener('input',()=>{ editInput.style.height='auto'; editInput.style.height=Math.min(editInput.scrollHeight,240)+'px'; }); }
   const editForm=$('#editForm');
-  if(editForm) editForm.onsubmit=async e=>{ e.preventDefault(); const ins=(editInput.value||'').trim(); if(ins.length<4){ toast('Décris la modification en quelques mots.'); return; } const host=$('#editWork'); ensureWorkPanel(host); const wt=host.querySelector('.work-title'); if(wt) wt.textContent='Yiri modifie le site…'; const eb=$('#editSend'); if(eb) eb.disabled=true; try{ const res=await streamCall('/api/projects/'+p.id+'/edit',{client:state.client,instruction:ins,stream:true},(ev)=>{ workEvent(host,ev); }); stopWork(host,'Site modifié'); state.current=res.project; if(res.quota) state.quota=res.quota; updateQuotaUI(); const ix=state.projects.find(x=>x.id===p.id); if(ix){ ix.updatedAt=res.project.updatedAt; ix.engine=res.project.engine; ix.name=res.project.name; } toast(res.project.published?'Site modifié et republié à la même adresse.':'Site modifié.', '', 6000); setTimeout(()=>renderProject(),700); }catch(err){ stopWork(host,'Modification échouée'); if(eb) eb.disabled=false; toast(err.message||'Modification impossible','error',8000); } };
+  if(editForm) editForm.onsubmit=async e=>{ e.preventDefault(); const ins=(editInput.value||'').trim(); if(ins.length<4){ toast('Décris la modification en quelques mots.'); return; } const host=$('#editWork'); ensureWorkPanel(host); const wt=host.querySelector('.work-title'); if(wt) wt.textContent='Yiri modifie le site…'; const eb=$('#editSend'); if(eb) eb.disabled=true; try{ const res=await streamCall('/api/projects/'+p.id+'/edit',{client:state.client,instruction:ins,stream:true},(ev)=>{ workEvent(host,ev); }); stopWork(host,'Site modifié'); state.current=res.project; if(res.quota) state.quota=res.quota; updateQuotaUI(); const ix=state.projects.find(x=>x.id===p.id); if(ix){ ix.updatedAt=res.project.updatedAt; ix.engine=res.project.engine; ix.name=res.project.name; } toast(res.project.published?'Site modifié et republié à la même adresse.':'Aperçu mis à jour à la même adresse partageable.', '', 6000); setTimeout(()=>renderProject(),700); }catch(err){ stopWork(host,'Modification échouée'); if(eb) eb.disabled=false; toast(err.message||'Modification impossible','error',8000); } };
 
 }
 function toneColor(t){ return {blue:'#5CA8FF',pink:'#FF6FAE',violet:'#9B7BFF',lime:'#C8EC5A',amber:'#FFBF69',steel:'#8FB3D9',emerald:'#48E0A0'}[t]||'#8FB3D9'; }
