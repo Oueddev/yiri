@@ -525,6 +525,7 @@ function renderReglages(){
 $('#newProjectBtn').onclick=()=>{ location.hash='#/atelier'; setTimeout(()=>{ const i=$('#promptInput'); if(i) i.focus(); },80); };
 $('#bellBtn').onclick=()=>toast('Aucune nouvelle notification. Tout est à jour.');
 window.addEventListener('hashchange',applyHash);
+$('#mainNav a, .brand').forEach(a=>{ a.addEventListener('click',e=>{ const target=a.getAttribute('href'); if(!target) return; e.preventDefault(); if(location.hash===target) applyHash(); else location.hash=target; }); });
 (async function init(){ await Promise.all([loadProjects(),refreshQuota()]); renderRecent(); applyHash(); })();
 </script>
 </body>
