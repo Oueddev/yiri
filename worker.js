@@ -299,8 +299,9 @@ function pickSiteKit(prompt){
   if (/boutique|magasin|vente|produit|cosm[eé]tique|accessoire|t[eé]l[eé]phone|commerce/.test(t)) return SITE_KITS.commerce;
   return SITE_KITS.default;
 }
-function studioHtml(theme, prompt, name){
-  const m = themeMeta(theme);
+function studioHtml(theme, prompt, name, photos = []){
+  const m = theme && theme.paletteName ? theme : themeMeta(theme);
+  const own = Array.isArray(photos) ? photos.filter(x => typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x)) : [];
   const kit = pickSiteKit(prompt);
   const dark = isDark(m.bg);
   const soft = dark ? "rgba(255,255,255,.11)" : "rgba(20,20,35,.09)";
@@ -308,12 +309,12 @@ function studioHtml(theme, prompt, name){
   const seed = hashStr(prompt + "|" + name);
   const slug = slugify(name);
   const variant = seed % 3;
-  const pic = (i) => `https://images.unsplash.com/${kit.images[i % kit.images.length]}?auto=format&fit=crop&w=1500&q=82`;
+  const pic = (i) => own[i] || `https://images.unsplash.com/${kit.images[i % kit.images.length]}?auto=format&fit=crop&w=1500&q=82`;
   const alt = (i) => `${kit.captions[i % kit.captions.length]} — ${name}`;
   const fallback = (i) => `this.onerror=null;this.src='https://picsum.photos/seed/${slug}-${variant}-${i}/1200/900'`;
   const serviceCards = kit.services.map((s,i)=>`<article class="svc-card"><span class="svc-num">0${i+1}</span><h3>${esc(s[0])}</h3><p>${esc(s[1])}</p></article>`).join("");
   const valueRows = kit.values.map(v=>`<li><span>✓</span>${esc(v)}</li>`).join("");
-  const galleryCards = kit.captions.slice(0,4).map((c,i)=>`<figure class="g-item g${i+1}"><img src="${pic(i+1)}" alt="${esc(alt(i+1))}" loading="lazy" onerror="${fallback(i+1)}"><figcaption>${esc(c)}</figcaption></figure>`).join("");
+  const galleryCards = kit.captions.slice(0,4).map((c,i)=>`<figure class="g-item g${i+1}"><img src="${pic(i+3)}" alt="${esc(alt(i+1))}" loading="lazy" onerror="${fallback(i+3)}"><figcaption>${esc(c)}</figcaption></figure>`).join("");
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(name)}</title>
@@ -349,7 +350,7 @@ footer{padding:46px 0;color:var(--muted);font-size:.86rem;display:flex;justify-c
 <div class="marquee"><div>${kit.values.map(v=>`<b>✦</b>${esc(v)}`).join(" ")}<b>✦</b>${esc(name)}</div></div>
 <section class="wrap sec" id="services"><div class="sec-head"><div><span class="kicker">Ce que nous faisons</span><h2 class="h2">L’essentiel,<br>bien fait.</h2></div><p>Une expérience pensée pour aller à l’essentiel sans sacrifier la qualité, avec une attention sincère portée à chaque étape.</p></div><div class="services">${serviceCards}</div></section>
 <section class="wrap sec" id="galerie"><div class="sec-head"><div><span class="kicker">En images</span><h2 class="h2">L’atmosphère.</h2></div><p>Quelques aperçus de l’univers et du soin apporté au cadre.</p></div><div class="gallery-grid">${galleryCards}</div></section>
-<section class="wrap sec story" id="histoire"><div class="story-img"><img src="${pic(3)}" alt="${esc(alt(3))}" loading="lazy" onerror="${fallback(3)}"></div><div class="story-copy"><span class="kicker">Notre approche</span><h2 class="h2">Simple, juste,<br>humain.</h2><p>${esc(kit.about)}</p><ul class="values">${valueRows}</ul></div></section>
+<section class="wrap sec story" id="histoire"><div class="story-img"><img src="${pic(7)}" alt="${esc(alt(3))}" loading="lazy" onerror="${fallback(7)}"></div><div class="story-copy"><span class="kicker">Notre approche</span><h2 class="h2">Simple, juste,<br>humain.</h2><p>${esc(kit.about)}</p><ul class="values">${valueRows}</ul></div></section>
 <section class="wrap sec" id="contact"><div class="cta-panel"><div><span class="kicker">Contact</span><h2 class="h2">Parlons de votre projet.</h2><p>Laissez-nous un message. Nous vous répondrons avec attention.</p></div><form id="contactForm"><div class="form-grid"><input aria-label="Votre nom" placeholder="Votre nom" required><input aria-label="Votre e-mail" type="email" placeholder="Votre e-mail" required><textarea aria-label="Votre message" placeholder="Dites-nous ce que vous souhaitez…" required></textarea><button class="btn" type="submit">Envoyer le message</button></div><div class="ok" id="ok">Merci ! Votre message a bien été enregistré. Nous revenons vers vous rapidement.</div></form></div></section>
 </main>
 <footer class="wrap"><span>© ${new Date().getFullYear()} <b>${esc(name)}</b>. Tous droits réservés.</span><span>Site créé avec Yiri · Visuels d’illustration à personnaliser</span></footer>
@@ -453,6 +454,20 @@ async function handleFetch(request, env, ctx) {
         if (!p || p.owner !== client) return err("projet introuvable", 404);
         return json({ ok: true, project: p });
       }
+      if (path.startsWith("/api/projects/") && path.endsWith("/photos") && request.method === "POST") {
+        const id = path.split("/")[3]; const b = await request.json().catch(() => ({})); const client = String(b.client || "");
+        const p = await env.YIRI_KV.get("project:" + id, "json");
+        if (!p || p.owner !== client) return err("projet introuvable", 404);
+        const incoming = (Array.isArray(b.photos) ? b.photos : []).filter(x => typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000).slice(0, 8);
+        if (!incoming.length) return err("aucune photo valide");
+        p.photos = ((Array.isArray(p.photos) ? p.photos : []).concat(incoming)).slice(-8);
+        p.html = studioHtml(p.theme, p.prompt, p.name, p.photos);
+        p.updatedAt = now();
+        await env.YIRI_KV.put("project:" + id, JSON.stringify(p));
+        if (p.published && p.slug) await env.YIRI_KV.put("site:" + p.slug, p.html);
+        const idx = await getIndex(env, client); const i = idx.findIndex(x => x.id === id); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
+        return json({ ok: true, project: p });
+      }
       if (path.startsWith("/api/projects/") && request.method === "DELETE") {
         const id = path.split("/")[3]; const client = url.searchParams.get("client") || "";
         const p = await env.YIRI_KV.get("project:" + id, "json");
@@ -483,6 +498,63 @@ export default {
   async fetch(request, env, ctx) { return handleFetch(request, env, ctx); }
 };
 
+async function researchWeb(prompt) {
+  const raw = String(prompt || "").replace(/^(crée|créer|fais|faire|je veux|je souhaite)\s+/i, "");
+  const q = raw.replace(/\b(site(?: web| vitrine)?|application|pour|mon|ma|mes|un|une|le|la|les|avec|et)\b/gi, " ").replace(/\s+/g, " ").trim().slice(0, 180);
+  const out = { query: q, summary: "", sources: [] };
+  if (!q) return out;
+  try {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 4500);
+    const r = await fetch("https://api.duckduckgo.com/?q=" + encodeURIComponent(q) + "&format=json&no_html=1&skip_disambig=1", { headers: { "user-agent": "YiriStudio/1.0" }, signal: c.signal });
+    clearTimeout(t);
+    if (r.ok) {
+      const d = await r.json();
+      if (d.AbstractText) { out.summary = String(d.AbstractText).slice(0, 700); if (d.AbstractURL) out.sources.push({ title: String(d.Heading || q).slice(0, 120), url: d.AbstractURL }); }
+      const rel = Array.isArray(d.RelatedTopics) ? d.RelatedTopics : [];
+      for (const it of rel) { if (out.sources.length >= 4) break; if (it && it.FirstURL && it.Text) out.sources.push({ title: String(it.Text).slice(0, 160), url: it.FirstURL }); }
+    }
+  } catch (e) {}
+  if (!out.sources.length) {
+    try {
+      const c = new AbortController(); const t = setTimeout(() => c.abort(), 4500);
+      const r = await fetch("https://fr.wikipedia.org/w/api.php?action=opensearch&search=" + encodeURIComponent(q) + "&limit=3&namespace=0&format=json&origin=*", { headers: { "user-agent": "YiriStudio/1.0" }, signal: c.signal });
+      clearTimeout(t);
+      if (r.ok) {
+        const d = await r.json(); const titles = Array.isArray(d[1]) ? d[1] : []; const descs = Array.isArray(d[2]) ? d[2] : []; const urls = Array.isArray(d[3]) ? d[3] : [];
+        for (let i = 0; i < titles.length; i++) out.sources.push({ title: titles[i], snippet: descs[i] || "", url: urls[i] });
+        if (descs[0] && !out.summary) out.summary = descs[0];
+      }
+    } catch (e) {}
+  }
+  return out;
+}
+function normalizeAiImage(out) {
+  let img = out && out.image !== undefined ? out.image : (out && out.result ? out.result.image : null);
+  if (!img) return null;
+  if (typeof img === "string") {
+    if (img.startsWith("data:image/")) return img;
+    const clean = img.replace(/\s+/g, "");
+    if (/^[A-Za-z0-9+/=]+$/.test(clean) && clean.length > 1000) {
+      const mime = clean.startsWith("/9j/") ? "image/jpeg" : (clean.startsWith("iVBOR") ? "image/png" : "image/jpeg");
+      return "data:" + mime + ";base64," + clean;
+    }
+    return null;
+  }
+  let bytes = null;
+  if (img instanceof Uint8Array) bytes = img;
+  else if (img instanceof ArrayBuffer) bytes = new Uint8Array(img);
+  else if (Array.isArray(img)) bytes = new Uint8Array(img);
+  if (!bytes || !bytes.length) return null;
+  let bin = ""; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.slice(i, i + 8192));
+  return "data:image/jpeg;base64," + btoa(bin);
+}
+async function generateUniqueVisual(env, kit, prompt, name) {
+  if (!env.AI) return null;
+  const p = "Photographie publicitaire haut de gamme pour " + name + ". " + String(prompt || "").slice(0, 220) + ". Univers : " + (kit && kit.eyebrow ? kit.eyebrow : "création contemporaine") + ". Composition éditoriale professionnelle, lumière naturelle soignée, détails nets, richesse des matières, cadrage élégant, aucune erreur de main, sans texte, sans logo, sans filigrane.";
+  const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt: p, steps: 4 });
+  return normalizeAiImage(out);
+}
+
 async function handleGenerate(request, env) {
   const b = await request.json().catch(() => ({}));
   const client = String(b.client || ""); const prompt = String(b.prompt || "").trim();
@@ -505,11 +577,18 @@ async function handleGenerate(request, env) {
   const rec = await env.YIRI_KV.get("cred:" + client + ":openrouter", "json");
   if (rec) { try { userKey = await decryptSecret(rec, env); } catch (e) { userKey = null; } }
 
+  const ownPhotos = (Array.isArray(b.photos) ? b.photos : []).filter(x => typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000).slice(0, 8);
+  const research = await researchWeb(prompt);
+  let aiPhoto = null;
+  if (!ownPhotos.length) { try { aiPhoto = await generateUniqueVisual(env, pickSiteKit(prompt), prompt, inferName(prompt)); } catch (e) { aiPhoto = null; } }
+  const photosForSite = aiPhoto ? [aiPhoto].concat(ownPhotos) : ownPhotos;
   let engine = "studio-yiri";
-  let model = "direction créative + photos réelles";
-  let html = studioHtml(theme, prompt, inferName(prompt));
+  let model = aiPhoto ? "direction créative + image unique FLUX" : (ownPhotos.length ? "direction créative + photos du client" : "direction créative + photos réelles");
+  let html = studioHtml(theme, prompt, inferName(prompt), photosForSite);
   let fallbackUsed = false;
-  logs.push({ agent: "Chercheur", status: "Univers visuel et photos réelles sélectionnés", tone: "blue" });
+  const researchStatus = research.sources.length ? ("Recherche web : " + research.sources.length + " source(s)") : "Recherche web effectuée";
+  const visualStatus = aiPhoto ? "image unique générée sur mesure" : (ownPhotos.length ? ownPhotos.length + " photo(s) du client intégrée(s)" : "photos réelles sélectionnées");
+  logs.push({ agent: "Chercheur", status: researchStatus + " · " + visualStatus, tone: "blue" });
   logs.push({ agent: "Testeur", status: "HTML, responsive et sécurité vérifiés", tone: "lime" });
   let name = inferName(prompt);
   const titleMatch = html.match(/<title[^>]*>([^<]{2,90})<\/title>/i);
@@ -521,7 +600,7 @@ async function handleGenerate(request, env) {
   logs.push({ agent: "Sentinelle", status: "Aucun script hostile détecté", tone: "steel" });
   logs.push({ agent: "Déployeur", status: "Prêt à publier", tone: "emerald" });
   const excerpt = prompt.length > 140 ? prompt.slice(0, 137).trimEnd() + "…" : prompt;
-  const project = { id, owner: client, name, slug, prompt, html, theme: meta, createdAt: now(), updatedAt: now(), published: false, url: null, engine: fallbackUsed ? "fallback" : engine, model: fallbackUsed ? "moteur de secours local" : model, logs, excerpt };
+  const project = { id, owner: client, name, slug, prompt, html, photos: photosForSite, research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, createdAt: now(), updatedAt: now(), published: false, url: null, engine: fallbackUsed ? "fallback" : engine, model: fallbackUsed ? "moteur de secours local" : model, logs, excerpt };
   await env.YIRI_KV.put("project:" + id, JSON.stringify(project));
   const idx = await getIndex(env, client); idx.unshift(metaOf(project)); await putIndex(env, client, idx);
   await bumpQuota(env, client);
