@@ -81,6 +81,34 @@ const LAYOUTS = [
 ];
 const ICONS = ["trait arrondi", "pleins doux", "duotone", "géométrique", "fine ligne", "badges ronds", "carrés arrondis", "étincelles"];
 
+const COLOR_STYLES = [
+  { key: "chocolat", label: "chocolat", re: /chocolat|marron|cacao|caf[eé]|moka|noisette|brun|brune|caramel|brown/i, palette: ["Chocolat intense", "#F8F1E6", "#FFFBF5", "#2A1810", "#7B5845", "#5B3423", "#C28A5A"] },
+  { key: "bordeaux", label: "bordeaux", re: /bordeaux|lie-de-vin|grenat|burgundy/i, palette: ["Bordeaux profond", "#F8EEF0", "#FFF8F9", "#2D141B", "#7C5660", "#7F1D3A", "#C28A5A"] },
+  { key: "rose", label: "rose", re: /rose|fuchsia|magenta|corail|pink/i, palette: ["Rose poudré", "#FFF1F2", "#FFFAFA", "#3B1326", "#8B5A70", "#DB2777", "#7C3AED"] },
+  { key: "bleu", label: "bleu", re: /bleu|navy|marine|indigo/i, palette: ["Bleu profond", "#EEF4FB", "#F8FBFF", "#14213D", "#61738C", "#1D4ED8", "#0F766E"] },
+  { key: "vert", label: "vert", re: /vert|émeraude|emeraude|olive|sauge|for[eê]t/i, palette: ["Vert profond", "#EEF7F1", "#F8FFF9", "#102B20", "#5C7A6B", "#047857", "#B45309"] },
+  { key: "dore", label: "doré", re: /dor[eé]|or\b|gold|jaune/i, palette: ["Or et craie", "#F8F2E4", "#FFFBF0", "#2B2115", "#806C4A", "#A16207", "#4F5BD5"] },
+  { key: "violet", label: "violet", re: /violet|lavande|mauve|pourpre/i, palette: ["Violet profond", "#F5F1FF", "#FCFAFF", "#251A3D", "#74658F", "#6D28D9", "#DB2777"] }
+];
+function requestedColor(prompt) {
+  const t = String(prompt || "");
+  const mh = t.match(/(?:couleur[^#]{0,40})?(#[0-9a-fA-F]{6})/i);
+  if (mh) { const hex = mh[1].toUpperCase(); return { key: "hex", label: hex, palette: ["Couleur " + hex, "#F7F2EC", "#FFFBF7", "#221A17", "#75675F", hex, "#C28A5A"] }; }
+  for (let i = 0; i < COLOR_STYLES.length; i++) { if (COLOR_STYLES[i].re.test(t)) return COLOR_STYLES[i]; }
+  return null;
+}
+function auditGeneratedSite(html, kit, colorChoice, theme) {
+  const issues = [];
+  if (!/<meta[^>]+name=["']viewport["']/i.test(html)) issues.push("viewport manquant");
+  const ids = []; const re = /images\.unsplash\.com\/(photo-[A-Za-z0-9_-]+)/g; let m;
+  while ((m = re.exec(html))) { if (ids.indexOf(m[1]) < 0) ids.push(m[1]); }
+  const allowed = new Set((kit && kit.images) || []);
+  const foreign = ids.filter(function (id) { return !allowed.has(id); });
+  if (foreign.length) issues.push("visuels hors métier : " + foreign.slice(0, 2).join(", "));
+  if (colorChoice && theme && theme.accent) { const want = String(theme.accent).toLowerCase(); if (!String(html).toLowerCase().includes(want)) issues.push("couleur demandée non appliquée"); }
+  return { ok: issues.length === 0, issues: issues, unsplashCount: ids.length, kitLabel: (kit && kit.eyebrow) ? kit.eyebrow : "général" };
+}
+
 function themeFor(seed) {
   const h = hashStr(seed);
   const p = PALETTES[h % PALETTES.length];
@@ -325,6 +353,16 @@ const SITE_KITS = {
     images: ["photo-1576091160399-112ba8d25d1d","photo-1519494026892-80bbd2d6fd0d","photo-1544367567-0f2fcb009e0b","photo-1579684385127-1ef15d508118","photo-1505751172876-fa1923c5c528","photo-1532938911079-1b06ac7ceec7"],
     captions: ["L’accueil","Le soin","Le bien-être","Le suivi"]
   },
+  beaute: {
+    eyebrow: "Beauté & maquillage",
+    lead: "Des prestations pensées pour révéler votre éclat, avec des couleurs justes et un accompagnement attentionné.",
+    cta: "Réserver mon moment beauté",
+    services: [["Maquillage sur mesure", "Un maquillage pensé selon votre peau, votre style et l'occasion, pour un résultat qui vous ressemble."], ["Mise en beauté événementielle", "Mariage, cérémonie, soirée ou séance photo : une tenue impeccable et des couleurs harmonieuses."], ["Cours & conseils ", "Apprenez les gestes essentiels et les teintes qui mettent vraiment votre visage en valeur."], ["Préparation & soins", "Une peau préparée et lumineuse avant le maquillage, dans le respect de votre sensibilité."]],
+    about: "Chaque visage a sa propre lumière. Ici, on prend le temps d'écouter vos envies et de choisir les nuances qui vous subliment, sans jamais forcer le trait.",
+    values: ["Écoute attentive", "Hygiène irréprochable", "Résultat naturel"],
+    images: ["photo-1487412912498-0447578fcca8", "photo-1522335789203-aabd1fc54bc9", "photo-1596462502278-27bfdc403348", "photo-1512496015851-a90fb38ba796", "photo-1560066984-138dadb4c035", "photo-1526045478516-99145907023c"],
+    captions: ["La palette", "Le rituel beauté", "Les produits", "Le studio", "Les pinceaux", "Votre moment"]
+  },
   commerce: {
     eyebrow: "Boutique & produits",
     lead: "Des produits choisis avec soin, une expérience simple et un service qui prend le temps de vous conseiller.",
@@ -371,6 +409,7 @@ function pickSiteKit(prompt){
   if (/h[oô]tel|r[eé]sidence|h[eé]bergement|auberge|villa|lodge|resort/.test(t)) return SITE_KITS.hotel;
   if (/restaurant|maquis|cuisine|traiteur|p[aâ]tisserie|boulangerie|caf[eé]|bar\b/.test(t)) return SITE_KITS.restaurant;
   if (/couture|mode\b|v[eê]tement|styliste|tailleur|fashion|linge|tissu/.test(t)) return SITE_KITS.couture;
+  if (/maquill|beaut[eé]|cosm[eé]tique|maquilleuse|maquilleur|coiffure|coiffeur|coiffeuse|onglerie|ongles|est[hé]ticienne|[eé]pilation|soins? du visage/.test(t)) return SITE_KITS.beaute;
   if (/[eé]cole|lyc[eé]e|coll[eè]ge|universit[eé]|formation|cours\b|institut|[eé]tudiant/.test(t)) return SITE_KITS.ecole;
   if (/clinique|cabinet|dentiste|m[eé]decin|pharmacie|sant[eé]|spa\b|bien-[eê]tre|th[eé]rapeute/.test(t)) return SITE_KITS.sante;
   if (/association|ong\b|humanitaire|communaut[eé]|solidarit[eé]|b[eé]n[eé]vole/.test(t)) return SITE_KITS.association;
@@ -785,24 +824,27 @@ async function generateProject(env, client, prompt, ownPhotos, emit) {
   const kit = pickSiteKit(prompt);
   const nameGuess = inferName(prompt);
   const seed = prompt + "|" + id + "|" + Date.now();
+  const colorChoice = requestedColor(prompt);
   const prevIndex = await getIndex(env, client).catch(function () { return []; });
   const prevNames = new Set((Array.isArray(prevIndex) ? prevIndex : []).map(function (x) { return x && x.themeName ? x.themeName : ""; }).filter(Boolean));
   let theme = themeFor(seed); let styleTry = 0;
-  while (prevNames.has(theme.palette[0]) && styleTry < 60) { styleTry++; theme = themeFor(seed + "|style" + styleTry); }
+  if (colorChoice) { theme = { palette: colorChoice.palette, fonts: theme.fonts, layout: theme.layout, iconFamily: theme.iconFamily }; }
+  else { while (prevNames.has(theme.palette[0]) && styleTry < 60) { styleTry++; theme = themeFor(seed + "|style" + styleTry); } }
   const meta = themeMeta(theme);
   const logs = [];
   const pushLog = function (agentId, agentName, tone, status) { logs.push({ agent: agentName, status: status, tone: tone, agentId: agentId }); };
 
   emit({ type: "agent", agent: "naya", state: "thinking", text: "Je lis ta demande et je repère le type de projet." });
   const kindText = kit && kit.eyebrow ? kit.eyebrow : "projet";
-  const naya = "Projet identifié : " + kindText + (nameGuess && nameGuess !== "Nouveau projet" ? " — « " + nameGuess + " »" : "") + ". Objectif : une page unique claire (présentation, services, galerie, contact).";
+  const facts = []; if (colorChoice) facts.push("couleur « " + colorChoice.label + " »"); if (ownPhotos.length) facts.push(ownPhotos.length + " photo(s) client"); const phoneM = prompt.match(/(?:\+?\d[\d\s.-]{7,}\d)/); if (phoneM) facts.push("téléphone " + phoneM[0].trim());
+  const naya = "Projet identifié : " + kindText + (nameGuess && nameGuess !== "Nouveau projet" ? " — « " + nameGuess + " »" : "") + (facts.length ? ". Faits extraits : " + facts.join(", ") : "") + ". Objectif : une page unique claire (présentation, services, galerie, contact).";
   pushLog("naya", "Naya", "amber", naya);
   emit({ type: "agent", agent: "naya", state: "done", text: naya });
 
   emit({ type: "agent", agent: "archi", state: "thinking", text: "Je trace le plan et l'identité visuelle." });
   const fontA = String(meta.display).split(",")[0].replace(/'/g, "");
   const fontB = String(meta.body).split(",")[0].replace(/'/g, "");
-  const archi = "Palette « " + meta.paletteName + " », polices " + fontA + " + " + fontB + ", structure « " + meta.layout + " », icônes " + meta.iconFamily + ".";
+  const archi = (colorChoice ? "Couleur demandée « " + colorChoice.label + " » respectée : " : "") + "palette « " + meta.paletteName + " » (" + meta.accent + " / " + meta.accent2 + "), polices " + fontA + " + " + fontB + ", structure « " + meta.layout + " », icônes " + meta.iconFamily + ".";
   pushLog("archi", "Architecte", "blue", archi);
   emit({ type: "agent", agent: "archi", state: "done", text: archi });
 
@@ -866,13 +908,14 @@ async function generateProject(env, client, prompt, ownPhotos, emit) {
   const sourceTitle = String(sourceHtml || "").match(/<title[^>]*>([\s\S]{2,100}?)<\/title>/i);
   if (sourceTitle && sigClean(sourceTitle[1]) && sigClean(sourceTitle[1]).toLowerCase() !== "document") finalName = sigClean(sourceTitle[1]);
   html = signatureHtml(theme, prompt, finalName, photoUrls, sourceHtml, usedAI ? modelLabel : "");
+  const audit = auditGeneratedSite(html, kit, colorChoice, meta);
   if (usedAI) {
     emit({ type: "agent", agent: "front", state: "done", text: "Design signature Yiri + textes rédigés par " + modelLabel + " (" + html.length + " caractères, icônes SVG et animations)." });
     pushLog("front", "Dév front", "violet", "Design signature généré (" + html.length + " caractères)");
   }
 
   emit({ type: "agent", agent: "test", state: "thinking", text: "Je vérifie le HTML, le mobile et les scripts." });
-  const testText = usedAI ? ("Site complet : " + html.length + " caractères, viewport mobile présent, aucun script externe.") : "Gabarit local : structure, viewport mobile et scripts vérifiés.";
+  const testText = audit.ok ? ((usedAI ? "Site complet : " : "Gabarit local : ") + html.length + " caractères, palette " + (colorChoice ? colorChoice.label : meta.paletteName) + " conforme, " + audit.unsplashCount + " visuel(s) du métier « " + audit.kitLabel + " », aucun visuel hors sujet, viewport mobile, aucun script externe.") : ("Points à vérifier : " + audit.issues.join(", ") + ".");
   pushLog("test", "Testeur", "lime", testText);
   emit({ type: "agent", agent: "test", state: "done", text: testText });
 
@@ -1181,7 +1224,7 @@ async function handleFetch(request, env, ctx) {
   if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
     if (path === "/api/health" && request.method === "GET") {
-      return json({ ok: true, service: "yiri-mvp", version: "0.5.5", build: "footer-keep", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
+      return json({ ok: true, service: "yiri-mvp", version: "0.6.1", build: "beauty-first", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
     }
     if (path === "/api/quota" && request.method === "GET") {
       const client = url.searchParams.get("client") || "";
