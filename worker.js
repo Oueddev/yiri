@@ -1337,8 +1337,8 @@ button.save:disabled{opacity:.55;cursor:wait}
 (function(){
 var API="https://yiri-api.ous-ouedraogo2.workers.dev";
 var TOKEN="";
-try{var m=location.hash.match(/t=([^&]+)/);if(m)TOKEN=decodeURIComponent(m[1]);}catch(e){}
-var ONLY="";try{var pm=location.hash.match(/p=([a-z]+)/);if(pm)ONLY=pm[1];}catch(e){}
+try{var hs=location.hash||"";var ss=location.search||"";var m=hs.match(/t=([^&]+)/)||ss.match(/[?&]t=([^&]+)/);if(m)TOKEN=decodeURIComponent(m[1]);}catch(e){}
+var ONLY="";try{var pm=hs.match(/p=([a-z]+)/)||ss.match(/[?&]p=([a-z]+)/);if(pm)ONLY=pm[1];}catch(e){}
 var LIST=[
 {id:"zai",name:"Z.ai (GLM)",tier:"g",role:"Plan gratuit : GLM Flash texte et vision",ph:"Cle Standard Z.ai"},
 {id:"openrouter",name:"OpenRouter",tier:"g",role:"Plan gratuit : routeur openrouter/free",ph:"sk-or-v1-..."},
@@ -1394,7 +1394,7 @@ async function handleFetch(request, env, ctx) {
   if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
     if (path === "/api/health" && request.method === "GET") {
-      return json({ ok: true, service: "yiri-mvp", version: "0.7.1", build: "beauty-first", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
+      return json({ ok: true, service: "yiri-mvp", version: "0.7.2", build: "beauty-first", aiBinding: !!env.AI, kv: !!env.YIRI_KV, time: now() });
     }
     if (path === "/api/quota" && request.method === "GET") {
       const client = url.searchParams.get("client") || "";
