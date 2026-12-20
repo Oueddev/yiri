@@ -279,7 +279,7 @@ function renderAtelier(){
           <div class="composer-bar">
             <div class="composer-tools">
               <label class="tool-btn" for="photoInput">${icon('cloud',15)} Ajouter des photos</label><input type="file" id="photoInput" accept="image/*" multiple hidden>
-              <span class="composer-hint" id="photoHint">Tu pourras modifier le site après l'avoir vu.</span>
+              <span class="composer-hint" id="photoHint">15 à 30 photos (ou aucune photo) — tu pourras modifier le site après l'avoir vu.</span>
             </div>
             <button class="send-btn" id="sendBtn" type="submit" aria-label="Construire mon site">${icon('send',22)}</button>
           </div>
@@ -303,9 +303,10 @@ function renderAtelier(){
   </section>`;
   const form=$('#promptForm'), input=$('#promptInput');
   const pInput=$('#photoInput'), pStrip=$('#photoStrip');
-  const drawPhotos=()=>{ if(pStrip) pStrip.innerHTML=(state.pendingPhotos||[]).map((src,i)=>'<span class="photo-thumb"><img src="'+src+'" alt=""><button type="button" data-rm="'+i+'" aria-label="Retirer">×</button></span>').join(''); };
+  const photoHint=()=>{ const n=(state.pendingPhotos||[]).length; const el=$('#photoHint'); if(!el) return; el.textContent = n ? (n+(n>1?' photos sélectionnées':' photo sélectionnée')+(n<15 ? ' — ajoute encore '+(15-n)+' photo'+(15-n>1?'s':'')+' (minimum 15) ou retire-les toutes.' : ' — prêt : elles seront utilisées dans le site.')) : '15 à 30 photos (ou aucune photo) — tu pourras modifier le site après l’avoir vu.'; };
+  const drawPhotos=()=>{ if(pStrip) pStrip.innerHTML=(state.pendingPhotos||[]).map((src,i)=>'<span class="photo-thumb"><img src="'+src+'" alt=""><button type="button" data-rm="'+i+'" aria-label="Retirer">×</button></span>').join(''); photoHint(); };
   drawPhotos();
-  if(pInput) pInput.addEventListener('change',async()=>{ const ph=await shrinkFiles(pInput.files); state.pendingPhotos=(state.pendingPhotos||[]).concat(ph).slice(-8); pInput.value=''; drawPhotos(); });
+  if(pInput) pInput.addEventListener('change',async()=>{ const ph=await shrinkFiles(pInput.files); const merged=(state.pendingPhotos||[]).concat(ph); if(merged.length>30){ toast('30 photos maximum : les photos en trop sont ignorées.','error'); } state.pendingPhotos=merged.slice(0,30); pInput.value=''; drawPhotos(); });
   if(pStrip) pStrip.addEventListener('click',e=>{ const b=e.target.closest('[data-rm]'); if(!b) return; state.pendingPhotos.splice(Number(b.dataset.rm),1); drawPhotos(); });
   const autoGrow=()=>{ input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,320)+'px'; };
   input.addEventListener('input',()=>{ autoGrow(); const v=input.value.trim(); if(v.length>4){ $('#nayaText').textContent = analyzeIdea(v); } });
@@ -323,7 +324,7 @@ function renderAtelier(){
 }
 
 function shrinkFile(file){ return new Promise((resolve,reject)=>{ const img=new Image(); const url=URL.createObjectURL(file); img.onload=()=>{ const max=1400; let w=img.naturalWidth||max, h=img.naturalHeight||max; const r=Math.min(1,max/w,max/h); w=Math.max(1,Math.round(w*r)); h=Math.max(1,Math.round(h*r)); const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.drawImage(img,0,0,w,h); URL.revokeObjectURL(url); try{ resolve(c.toDataURL('image/jpeg',.8)); }catch(e){ reject(e); } }; img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error('Image illisible')); }; img.src=url; }); }
-async function shrinkFiles(files){ const out=[]; for(const f of Array.from(files||[]).slice(0,8)){ if(!f || !String(f.type||'').startsWith('image/')) continue; try{ out.push(await shrinkFile(f)); }catch(e){} } return out; }
+async function shrinkFiles(files){ const list=Array.from(files||[]).filter(f=>f && String(f.type||'').startsWith('image/')).slice(0,30); const out=[]; for(let i=0;i<list.length;i+=4){ const batch=await Promise.all(list.slice(i,i+4).map(f=>shrinkFile(f).catch(()=>null))); batch.forEach(x=>{ if(x) out.push(x); }); } return out; }
 function analyzeIdea(v){
   const low=v.toLowerCase();
   if(low.includes('restaurant')||low.includes('cuisine')||low.includes('menu')) return 'Pour un restaurant : présente le menu, l’histoire et un contact clair. Je conseille une ambiance chaleureuse, sans surcharger l’accueil.';
@@ -414,6 +415,8 @@ async function startBrief(prompt){
 }
 async function runGeneration(prompt, brief){
   if(state.busy) return;
+  const pc=(state.pendingPhotos||[]).length;
+  if(pc>0 && (pc<15 || pc>30)){ toast('Ajoute entre 15 et 30 photos, ou retire-les toutes pour générer sans photo.','error',7000); const pe=$('#photoInput'); if(pe) pe.scrollIntoView({behavior:'smooth',block:'center'}); return; }
   state.busy=true; const btn=$('#sendBtn'); if(btn) btn.disabled=true;
   let previewWin=null;
   try{
