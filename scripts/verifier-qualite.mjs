@@ -31,7 +31,7 @@ try {
     if (!r.ok) errors.push("Contrôle de santé en ligne HTTP " + r.status);
     const h = await r.json();
     if (h.quality !== "strict" || !h.selftest || h.selftest.ok !== true) errors.push("Le service en ligne n’expose pas le verrou qualité strict ou ses tests échouent.");
-    if (!h.version || !String(h.version).startsWith("0.8.")) errors.push("Version en ligne inattendue : " + h.version);
+    if (!h.version || !String(h.version).startsWith("0.9.")) errors.push("Version en ligne inattendue : " + h.version);
   }
 } catch (e) { errors.push("Tests de qualité impossibles : " + e.message); }
 if (errors.length) { console.error("ÉCHEC QUALITÉ YIRI\n- " + errors.join("\n- ")); process.exit(1); }
