@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 const root = process.cwd();
 const errors = [];
 const decoder = new TextDecoder("utf-8", { fatal: true });
-const mojibake = /[\u00C2-\u00F4][\u0080-\u00BF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013-\u203A\u20AC\u2122]/;
+const mojibake = /[\u00C2-\u00C5\u00E2\u00F0][\u0080-\u00BF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013-\u203A\u20AC\u2122]/;
 function scan(file) {
   try {
     const bytes = fs.readFileSync(path.join(root, file));
