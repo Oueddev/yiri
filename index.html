@@ -133,6 +133,53 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.035em;margin:0}h1{font-size
 .share-link{width:100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;padding:12px 14px;border-radius:18px;-webkit-corner-shape:squircle;corner-shape:squircle;background:rgba(5,9,23,.55);border:1px solid var(--line2)}
 .share-link code{flex:1;min-width:220px;color:#BFD0FF;font-size:13px;overflow-wrap:anywhere}
 .share-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+/* —— Travail en direct : progression intégrée à la page —— */
+#workPanel{position:relative;overflow:hidden;margin-top:14px;width:100%;padding:18px 18px 15px;border-radius:26px;-webkit-corner-shape:squircle;corner-shape:squircle;background:linear-gradient(145deg,rgba(22,29,60,.97),rgba(8,12,28,.985));border:1px solid rgba(124,150,255,.34);box-shadow:0 24px 70px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.06);text-align:left}
+#workPanel::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,#7C8CFF,#58F0C4,#FF8FC7,transparent);background-size:220% 100%;animation:workLine 2.4s linear infinite}
+#workPanel .work-head{display:flex;align-items:flex-start;gap:13px;margin-bottom:12px}
+.work-orb{position:relative;display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:16px;-webkit-corner-shape:squircle;corner-shape:squircle;background:linear-gradient(145deg,rgba(124,140,255,.23),rgba(88,240,196,.09));border:1px solid rgba(139,170,255,.34);box-shadow:inset 0 0 22px rgba(124,140,255,.18)}
+.work-orb .spinner{width:22px;height:22px;border-width:2.5px;border-color:rgba(140,160,255,.22);border-top-color:#9CB8FF;animation:spin .8s linear infinite}
+.work-heading{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.work-kicker{display:inline-flex;align-items:center;gap:6px;width:max-content;font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#7DE8BE}
+.work-kicker i{display:block;width:6px;height:6px;border-radius:50%;background:#58F0C4;box-shadow:0 0 0 4px rgba(88,240,196,.12);animation:pulseDot 1.4s ease-in-out infinite}
+.work-title{font-family:var(--display);font-weight:800;font-size:19px;line-height:1.25;background:linear-gradient(110deg,#FFFFFF,#C9D4FF 52%,#8FF5D0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.work-sub{font-size:12.5px;line-height:1.4;color:#8FA0C4}
+#workPanel .work-elapsed, #editWork .work-elapsed{margin-left:auto;flex:none;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:#BFD0FF;font-size:12px;font-variant-numeric:tabular-nums}
+.work-progress{height:3px;margin:0 0 12px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06)}
+.work-progress span{display:block;width:42%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#7C8CFF,#58F0C4);box-shadow:0 0 14px rgba(88,240,196,.45);animation:workSlide 1.7s ease-in-out infinite}
+#workPanel .work-steps, #editWork .work-steps{display:flex;flex-direction:column;gap:7px;max-height:min(46vh,390px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(140,160,255,.35) transparent}
+.wstep{display:grid;grid-template-columns:14px 38px minmax(0,1fr) 22px;align-items:start;gap:10px;padding:10px 12px;border-radius:18px;-webkit-corner-shape:squircle;corner-shape:squircle;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.04);opacity:.76;transition:background .25s ease,border-color .25s ease,transform .25s ease,opacity .25s ease}
+.wstep .wdot{display:block;width:9px;height:9px;margin-top:13px;border-radius:50%;background:#546487;box-shadow:0 0 0 4px rgba(84,100,135,.12);transition:background .25s ease,box-shadow .25s ease}
+.wstep .wavatar{display:grid;place-items:center;width:36px;height:38px;border-radius:13px;-webkit-corner-shape:squircle;corner-shape:squircle;overflow:hidden;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07)}
+.wstep .wavatar img.mascot{display:block;width:32px;height:35px;border-radius:10px;-webkit-corner-shape:squircle;corner-shape:squircle}
+.wstep .wcopy{min-width:0}
+.wstep .wname{font-weight:800;font-size:13px;color:#F2F5FF}
+.wstep .wrole{margin-left:6px;color:#8A98BC;font-size:11px;font-weight:500}
+.wstep .wline{margin-top:2px;color:#AFBEDF;font-size:12.5px;line-height:1.45}
+.wstep .wcheck{padding-top:3px;color:#58F0C4;font-size:13px;font-weight:800;text-align:right}
+.wstep.thinking,.wstep.working{opacity:1;transform:translateX(2px);background:linear-gradient(100deg,rgba(124,140,255,.17),rgba(88,240,196,.055));border-color:rgba(139,178,255,.32);box-shadow:0 10px 28px rgba(4,8,24,.24)}
+.wstep.thinking .wdot,.wstep.working .wdot{background:#94B4FF;box-shadow:0 0 0 4px rgba(148,180,255,.16),0 0 13px rgba(148,180,255,.9);animation:pulseDot 1.1s ease-in-out infinite}
+.wstep.done{opacity:1;background:linear-gradient(100deg,rgba(88,240,196,.075),rgba(88,240,196,.02));border-color:rgba(88,240,196,.17)}
+.wstep.done .wdot{background:#58F0C4;box-shadow:0 0 0 4px rgba(88,240,196,.13)}
+.wstep.error{opacity:1;background:rgba(255,110,140,.08);border-color:rgba(255,110,140,.22)}
+.wstep.error .wdot{background:#FF7B93;box-shadow:0 0 0 4px rgba(255,123,147,.13)}
+.wstep.error .wcheck{color:#FF9EAE}
+.work-foot{display:flex;align-items:center;gap:8px;margin-top:11px;padding-top:11px;border-top:1px solid rgba(255,255,255,.06);color:#7F8FB4;font-size:11.5px;line-height:1.4}
+.work-foot .work-dot{display:block;flex:none;width:5px;height:5px;border-radius:50%;background:#58F0C4}
+.work-panel.finished .work-progress span{width:100%;animation:none;background:#58F0C4}
+.work-panel.finished .work-foot{color:#A7E8D0}
+.work-panel.failed .work-progress{display:none}
+.work-panel.failed .work-orb{border-color:rgba(255,130,150,.4);background:rgba(255,110,140,.12)}
+.work-panel.failed .work-kicker{color:#FF9EAE}
+.work-panel.failed .work-kicker i{background:#FF7B93;box-shadow:0 0 0 4px rgba(255,123,147,.12)}
+.work-panel.failed .work-foot .work-dot{background:#FF7B93}
+.work-done-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+@keyframes workLine{to{background-position:-220% 0}}
+@keyframes workSlide{0%{transform:translateX(-115%)}100%{transform:translateX(270%)}}
+@keyframes pulseDot{0%,100%{transform:scale(.82);opacity:.72}50%{transform:scale(1.18);opacity:1}}
+@media (max-width:640px){#workPanel{padding:15px 13px 13px;border-radius:23px}#workPanel .work-head{gap:10px}.work-orb{width:36px;height:36px;border-radius:14px}.work-title{font-size:16.5px}.work-sub{font-size:11.5px}#workPanel .work-elapsed,#editWork .work-elapsed{padding:4px 7px;font-size:11px}.wstep{grid-template-columns:12px 32px minmax(0,1fr) 18px;gap:8px;padding:9px}.wstep .wavatar{width:31px;height:33px}.wstep .wavatar img.mascot{width:28px;height:31px}.wstep .wrole{display:none}}
+@media (prefers-reduced-motion:reduce){#workPanel::before,.work-progress span,.work-kicker i,.wstep .wdot{animation:none!important}.wstep{transition:none!important}}
 </style>
 </head>
 <body>
@@ -284,9 +331,9 @@ function renderAtelier(){
             <button class="send-btn" id="sendBtn" type="submit" aria-label="Construire mon site">${icon('send',22)}</button>
           </div>
         </form>
+        <div id="workPanel" class="work-panel" hidden aria-live="polite"></div>
         <div id="briefPanel" class="brief-panel glass squircle" hidden></div>
         <div class="chips" id="suggestions">${prompts.map((p,i)=>`<button type="button" class="chip" data-prompt="${esc(p)}"><span style="color:#8BC7FF">${icon(['restaurant','palette','school','heart'][i],16)}</span>${['Site de restaurant','Portfolio créatif','Site d’école','Association'][i]}</button>`).join('')}</div>
-        <div id="workPanel" class="work-panel" hidden></div>
       </div>
       <aside class="naya-card glass">
         ${mascot(AG('naya'),118)}
@@ -336,8 +383,9 @@ function analyzeIdea(v){
 function ensureWorkPanel(host){
   if(!host) return;
   if(host._timer){ clearInterval(host._timer); host._timer=null; }
-  host.hidden=false;
-  host.innerHTML='<div class="work-head"><span class="spinner"></span><span class="work-title">Yiri travaille…</span><span class="work-elapsed">0 s</span></div><div class="work-steps"></div>';
+  host.hidden=false; host.className='work-panel running';
+  host.setAttribute('aria-live','polite'); host.setAttribute('aria-busy','true');
+  host.innerHTML='<div class="work-head"><span class="work-orb"><span class="spinner"></span></span><div class="work-heading"><span class="work-kicker"><i></i> En direct</span><span class="work-title">Yiri construit votre site…</span><span class="work-sub">Chaque étape s’affiche ici, sans quitter cette page.</span></div><span class="work-elapsed">0 s</span></div><div class="work-progress"><span></span></div><div class="work-steps"></div><div class="work-foot"><span class="work-dot"></span><span class="work-foot-text">Conception, rédaction, relecture et vérifications automatiques en cours.</span></div>';
   const t0=Date.now();
   host._timer=setInterval(()=>{ const el=host.querySelector('.work-elapsed'); if(el) el.textContent=Math.round((Date.now()-t0)/1000)+' s'; },1000);
 }
@@ -350,7 +398,7 @@ function workEvent(host, ev){
     if(!row){
       row=document.createElement('div'); row.dataset.agent=ev.agent;
       const src=MASCOT_IMG[ev.agent]||'';
-      row.innerHTML='<img class="mascot" src="'+src+'" alt=""><div style="min-width:0"><div><span class="wname">'+esc(a.name)+'</span><span class="wrole">'+esc(a.role||'')+'</span></div><div class="wline"></div></div><span class="wcheck"></span>';
+      row.innerHTML='<span class="wdot" aria-hidden="true"></span><span class="wavatar"><img class="mascot" src="'+src+'" alt=""></span><div class="wcopy"><div><span class="wname">'+esc(a.name)+'</span><span class="wrole">'+esc(a.role||'')+'</span></div><div class="wline"></div></div><span class="wcheck"></span>';
       steps.appendChild(row);
     }
     row.className='wstep '+(ev.state||'');
@@ -358,17 +406,24 @@ function workEvent(host, ev){
     if(ev.state==='thinking'){ line.innerHTML='<span class="shimmer">Réfléchit…</span>'+(ev.text?' <span style="opacity:.75">'+esc(ev.text)+'</span>':''); check.textContent=''; }
     else if(ev.state==='working'){ line.innerHTML='<span class="shimmer">Travaille…</span>'+(ev.text?' <span style="opacity:.75">'+esc(ev.text)+'</span>':''); check.textContent=''; }
     else { line.textContent=ev.text||''; check.textContent=(ev.state==='error')?'✕':'✓'; }
-    try{ row.scrollIntoView({block:'nearest',behavior:'smooth'}); }catch(e){}
+    try{ steps.scrollTo({top:steps.scrollHeight,behavior:'smooth'}); }catch(e){}
   } else if(ev.type==='progress'){
     const row=steps.querySelector('[data-agent="'+ev.agent+'"]');
     if(row){ row.className='wstep working'; const line=row.querySelector('.wline'); if(line) line.innerHTML='<span class="shimmer">Travaille…</span> <span style="opacity:.75">'+esc(ev.text||'')+'</span>'; }
   }
 }
-function stopWork(host, title){
+function stopWork(host, title, state){
   if(!host) return;
   if(host._timer){ clearInterval(host._timer); host._timer=null; }
-  const sp=host.querySelector('.spinner'); if(sp){ sp.style.animation='none'; sp.style.borderColor='#58F0C4'; sp.style.background='rgba(88,240,196,.16)'; }
+  const failed=(state==='error');
+  host.classList.remove('running'); host.classList.add(failed?'failed':'finished');
+  host.setAttribute('aria-busy','false');
+  const sp=host.querySelector('.spinner');
+  if(sp){ sp.style.animation='none'; sp.style.borderColor=failed?'#FF7B93':'#58F0C4'; sp.style.background=failed?'rgba(255,123,147,.14)':'rgba(88,240,196,.16)'; }
   if(title){ const t=host.querySelector('.work-title'); if(t) t.textContent=title; }
+  const k=host.querySelector('.work-kicker'); if(k) k.innerHTML='<i></i> '+(failed?'Interrompu':'Terminé');
+  const foot=host.querySelector('.work-foot-text');
+  if(foot) foot.textContent=failed?'La génération s’est arrêtée. Vous pouvez réessayer sans quitter cette page.':'Site vérifié et prêt. Ouvrez l’aperçu quand vous voulez, ou retrouvez-le dans vos projets.';
 }
 async function streamCall(path, body, onEvent){
   const res=await fetch(API_BASE+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
@@ -418,31 +473,35 @@ async function runGeneration(prompt, brief){
   const pc=(state.pendingPhotos||[]).length;
   if(pc>30){ toast('30 images maximum par projet.','error',7000); return; }
   state.busy=true; const btn=$('#sendBtn'); if(btn) btn.disabled=true;
-  let previewWin=null;
-  try{
-    previewWin=window.open('','yiri_preview');
-    if(previewWin){ try{ previewWin.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Yiri prépare votre site…</title></head><body style="margin:0;background:#070A18;color:#F7F8FF;font-family:system-ui;display:grid;place-items:center;height:100vh"><div style="text-align:center;padding:24px"><div style="font-size:22px;font-weight:700">Yiri prépare votre site…</div><div style="margin-top:8px;color:#A9B7D7">Il apparaîtra ici dès qu\'il sera prêt.</div></div></body></html>'); previewWin.document.close(); }catch(e){} }
-  }catch(e){ previewWin=null; }
   const host=$('#workPanel'); ensureWorkPanel(host);
-  const bp=$('#briefPanel');
-  if(bp){ bp.innerHTML='<div class="brief-head">'+mascot(AG('naya'),56)+'<div><strong>Brief validé — l\'équipe construit ton site</strong><span>'+(brief.questions||[]).length+' réponse'+(brief.questions&&brief.questions.length>1?'s':'')+' prise'+(brief.questions&&brief.questions.length>1?'s':'')+' en compte. L\'aperçu s\'ouvrira dans ton navigateur.</span></div></div>'; }
+  const bp=$('#briefPanel'); if(bp){ bp.hidden=true; bp.innerHTML=''; }
+  const chips=$('#suggestions'); if(chips) chips.hidden=true;
   document.querySelectorAll('#suggestions .chip').forEach(c=>c.disabled=true);
   try{
     const res=await streamCall('/api/generate/stream',{client:state.client,prompt:prompt,photos:state.pendingPhotos||[],brief:brief},(ev)=>{ workEvent(host,ev); });
-    stopWork(host,'Site prêt — aperçu dans le navigateur');
+    const siteUrl=res.project.previewUrl||res.project.url;
+    stopWork(host,'Votre site est prêt','done');
     state.current=res.project; state.pendingPhotos=[]; if(res.quota) state.quota=res.quota;
     state.projects=state.projects.filter(p=>p.id!==res.project.id);
     state.projects.unshift({id:res.project.id,name:res.project.name,slug:res.project.slug,themeName:res.project.theme.paletteName,accent:res.project.theme.accent,bg:res.project.theme.bg,createdAt:res.project.createdAt,updatedAt:res.project.updatedAt,published:false,preview:true,previewUrl:res.project.previewUrl,url:null,engine:res.project.engine,excerpt:res.project.excerpt});
-    renderRecent(); updateQuotaUI(); state.busy=false; if(btn) btn.disabled=false;
-    const siteUrl=res.project.previewUrl||res.project.url;
-    if(siteUrl && previewWin && !previewWin.closed){ try{ previewWin.location.href=siteUrl; }catch(e){} }
-    setTimeout(()=>{ location.hash='#/projet/'+res.project.id; }, 500);
-  }catch(err){
-    try{ if(previewWin && !previewWin.closed) previewWin.close(); }catch(e){}
-    stopWork(host,'La génération a échoué');
+    renderRecent(); updateQuotaUI();
+    const actions=document.createElement('div'); actions.className='work-done-actions';
+    actions.innerHTML='<a class="btn btn-primary" href="'+esc(siteUrl)+'" target="_blank" rel="noopener">Ouvrir le site</a><button class="btn btn-ghost" type="button" id="genSeeProject">Voir le projet</button>';
+    host.appendChild(actions);
+    const see=$('#genSeeProject'); if(see) see.onclick=()=>{ location.hash='#/projet/'+res.project.id; };
+    const pi=$('#promptInput'); if(pi) pi.value='';
+    const strip=$('#photoStrip'); if(strip) strip.innerHTML='';
+    const ph=$('#photoHint'); if(ph) ph.textContent='Documents ou images à analyser (facultatif). Ils servent de références et ne sont pas recopiés dans le site.';
+    if(chips) chips.hidden=false;
     state.busy=false; if(btn) btn.disabled=false;
+  }catch(err){
+    stopWork(host,'La génération a échoué','error');
+    state.busy=false; if(btn) btn.disabled=false;
+    if(chips) chips.hidden=false;
     document.querySelectorAll('#suggestions .chip').forEach(c=>c.disabled=false);
-    if(bp){ bp.innerHTML='<div class="brief-head">'+mascot(AG('naya'),56)+'<div><strong>La génération a échoué</strong><span>Tu peux réessayer avec le même brief.</span></div></div><div class="brief-actions"><button class="btn btn-primary" type="button" id="briefRetry">'+icon('spark',18)+' Réessayer</button></div>'; const rt=$('#briefRetry'); if(rt) rt.onclick=()=>runGeneration(prompt,brief); }
+    const retry=document.createElement('div'); retry.className='work-done-actions';
+    retry.innerHTML='<button class="btn btn-primary" type="button" id="genRetry">Réessayer</button>';
+    host.appendChild(retry); const rt=$('#genRetry'); if(rt) rt.onclick=()=>runGeneration(prompt,brief);
     toast(err.message||'La génération a échoué.','error',7000);
   }
 }
@@ -533,7 +592,7 @@ function renderProject(){
   const editInput=$('#editInput');
   if(editInput){ editInput.addEventListener('input',()=>{ editInput.style.height='auto'; editInput.style.height=Math.min(editInput.scrollHeight,240)+'px'; }); }
   const editForm=$('#editForm');
-  if(editForm) editForm.onsubmit=async e=>{ e.preventDefault(); const ins=(editInput.value||'').trim(); if(ins.length<4){ toast('Décris la modification en quelques mots.'); return; } const host=$('#editWork'); ensureWorkPanel(host); const wt=host.querySelector('.work-title'); if(wt) wt.textContent='Yiri modifie le site…'; const eb=$('#editSend'); if(eb) eb.disabled=true; try{ const res=await streamCall('/api/projects/'+p.id+'/edit',{client:state.client,instruction:ins,stream:true},(ev)=>{ workEvent(host,ev); }); stopWork(host,'Site modifié'); state.current=res.project; if(res.quota) state.quota=res.quota; updateQuotaUI(); const ix=state.projects.find(x=>x.id===p.id); if(ix){ ix.updatedAt=res.project.updatedAt; ix.engine=res.project.engine; ix.name=res.project.name; } toast(res.project.published?'Site modifié et republié à la même adresse.':'Aperçu mis à jour à la même adresse partageable.', '', 6000); setTimeout(()=>renderProject(),700); }catch(err){ stopWork(host,'Modification échouée'); if(eb) eb.disabled=false; toast(err.message||'Modification impossible','error',8000); } };
+  if(editForm) editForm.onsubmit=async e=>{ e.preventDefault(); const ins=(editInput.value||'').trim(); if(ins.length<4){ toast('Décris la modification en quelques mots.'); return; } const host=$('#editWork'); ensureWorkPanel(host); const wt=host.querySelector('.work-title'); if(wt) wt.textContent='Yiri modifie le site…'; const eb=$('#editSend'); if(eb) eb.disabled=true; try{ const res=await streamCall('/api/projects/'+p.id+'/edit',{client:state.client,instruction:ins,stream:true},(ev)=>{ workEvent(host,ev); }); stopWork(host,'Site modifié','done'); state.current=res.project; if(res.quota) state.quota=res.quota; updateQuotaUI(); const ix=state.projects.find(x=>x.id===p.id); if(ix){ ix.updatedAt=res.project.updatedAt; ix.engine=res.project.engine; ix.name=res.project.name; } toast(res.project.published?'Site modifié et republié à la même adresse.':'Aperçu mis à jour à la même adresse partageable.', '', 6000); setTimeout(()=>renderProject(),700); }catch(err){ stopWork(host,'Modification échouée','error'); if(eb) eb.disabled=false; toast(err.message||'Modification impossible','error',8000); } };
 
 }
 function toneColor(t){ return {blue:'#5CA8FF',pink:'#FF6FAE',violet:'#9B7BFF',lime:'#C8EC5A',amber:'#FFBF69',steel:'#8FB3D9',emerald:'#48E0A0'}[t]||'#8FB3D9'; }
