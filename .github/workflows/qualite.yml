@@ -1,0 +1,28 @@
+name: Qualité Yiri
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "20 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Vérifier encodage, syntaxe et tests de régression
+        run: node scripts/verifier-qualite.mjs
+      - name: Vérifier aussi le service en ligne chaque nuit
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          YIRI_LIVE: "1"
+        run: node scripts/verifier-qualite.mjs
