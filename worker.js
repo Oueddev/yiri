@@ -145,6 +145,8 @@ function inferName(prompt) {
     }).join(" ");
     return n;
   }
+  var capSeq = p.split(/[.!?\n]/)[0].match(/(?:^|\s)([A-ZÀ-Ý][\p{L}'’&.-]*(?:\s+(?:&|et)\s+[A-ZÀ-Ý][\p{L}'’.-]*)?(?:\s+[A-ZÀ-Ý0-9][\p{L}'’.-]*){0,3})/u);
+  if (capSeq && capSeq[1] && capSeq[1].length >= 3 && !generic.test(capSeq[1])) return capSeq[1].slice(0, 60);
   return "Nouveau projet";
 }
 function cleanModelText(out) {
@@ -184,8 +186,8 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.0";
-const YIRI_BUILD = "menuiserie-cles-multi-ia-v9";
+const YIRI_VERSION = "0.9.1";
+const YIRI_BUILD = "recherche-reelle-multi-sources-v10";
 const CP1252_BYTES = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
 const MOJIBAKE_CONT = "\\u0080-\\u00BF\\u0152\\u0153\\u0160\\u0161\\u0178\\u017D\\u017E\\u0192\\u02C6\\u02DC\\u2013-\\u203A\\u20AC\\u2122";
 const MOJIBAKE_DETECT = new RegExp("[\\u00C2-\\u00C5\\u00E2\\u00F0][" + MOJIBAKE_CONT + "]");
@@ -369,7 +371,7 @@ async function getModelFor(env, client) {
   const zk = await getVaultKey(env, "zai");
   if (zk) providers.push({ type: "zai", key: zk, label: "Z.ai GLM-4.7-Flash", model: "glm-4.7-flash" });
   const gk = await getVaultKey(env, "gemini");
-  if (gk) providers.push({ type: "gemini", key: gk, label: "Google Gemini Flash", model: "gemini-2.5-flash" });
+  if (gk) providers.push({ type: "gemini", key: gk, label: "Google Gemini Flash", model: "gemini-flash-latest" });
   const ok = await getVaultKey(env, "openrouter");
   if (ok) providers.push({ type: "openrouter", key: ok, label: "OpenRouter Free", model: "openrouter/free" });
   const rec = await env.YIRI_KV.get("cred:" + client + ":openrouter", "json");
@@ -496,7 +498,7 @@ function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount) {
   for (let i = 1; i <= 4; i++) imgs += " __YIRI_IMG_" + i + "__";
   imgs += " (photos réelles libres de droits, remplacées automatiquement).\n";
   let rs = "";
-  if (research && research.summary) rs = "\nÉLÉMENTS DE RECHERCHE (fiables, à réutiliser sans inventer davantage) :\n" + String(research.summary).slice(0, 500) + "\n";
+  if (research && research.summary) rs = "\nFAITS RÉCOLTÉS SUR LE WEB (sources réelles consultées à l'instant ; réutilise-les fidèlement, cite le nom de la source dans le texte quand c'est naturel, et n'ajoute AUCUN fait qui ne s'y trouve pas) :\n" + String(research.summary).slice(0, 2200) + "\nFIN DES FAITS RÉCOLTÉS.\n";
   return "Tu es Yiri, un studio de création de sites web professionnel. Tu écris le code complet d'un site vitrine, en français, pour la demande ci-dessous.\n\n" +
     "DIRECTION VISUELLE IMPOSÉE (à respecter strictement) :\n" +
     "- Palette « " + m.paletteName + " » : fond " + m.bg + ", cartes " + m.surface + ", texte " + m.ink + ", texte secondaire " + m.muted + ", accent " + m.accent + ", accent secondaire " + m.accent2 + ".\n" +
@@ -511,6 +513,13 @@ function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount) {
     "- Contenu concret adapté à la demande, sans inventer de numéro de téléphone, d'adresse précise ni de prix.\n" +
     "- Sections : navigation avec nom du site, hero (titre + phrase + bouton), 3 ou 4 cartes de services, section histoire ou méthode, galerie, formulaire de contact avec validation JS et message de confirmation, footer avec l'année.\n" +
     "- Sois concis : environ 6000 à 9000 caractères de code, propre et sans erreur JavaScript.\n\n" +
+    "RÈGLES DE VÉRITÉ (obligatoires) :\n" +
+    "- N'invente jamais un chiffre, un prix, un horaire, un numéro de téléphone, une adresse précise, une note, un avis ou une date.\n" +
+    "- Ce que le client ou les FAITS RÉCOLTÉS confirment : tu peux l'écrire tel quel.\n" +
+    "- Ce qui manque : tu peux l'évoquer, mais toujours suivi de la mention exacte « à confirmer » (exemple : horaires « à confirmer »).\n" +
+    "- N'écris jamais le mot « maquette ».\n" +
+    "- Ajoute un petit pied de page discret : « Informations à confirmer auprès de l'établissement. »\n" +
+    "- Rends le site utile : éléments interactifs simples en JS (filtre de cartes, questions fréquence, menu à onglets) si le métier s'y prête, toujours sans bibliothèque externe.\n\n" +
     "IMAGES :\n" + imgs + rs + "\nDEMANDE DE L'UTILISATEUR :\n" + prompt;
 }
 
@@ -1338,7 +1347,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta) {
   emit({ type: "agent", agent: "archi", state: "done", text: archi });
 
   emit({ type: "agent", agent: "search", state: "thinking", text: "Je cherche des informations fiables et je prépare les visuels." });
-  const research = await researchWeb(prompt).catch(function () { return { summary: "", sources: [], query: "" }; });
+  const research = await researchWeb(prompt, env).catch(function () { return { summary: "", sources: [], query: "" }; });
   let aiPhoto = null; let imageProvider = null;
   const noPhotoAsked = /(?:sans\s+photos?|pas\s+de\s+photos?|aucune\s+photo|photos?\s*[:\-]?\s*non\b|\bnon\s+(?:pour\s+les\s+)?photos?)/i.test(prompt);
   if (!ownPhotos.length && !noPhotoAsked) {
@@ -1350,7 +1359,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta) {
   }
   const ownStored = await persistImages(env, "", ownPhotos); const ownUrls = ownStored.photos;
   let aiPhotoUrl = null; if (aiPhoto) { const aiStored = await persistImages(env, "", [aiPhoto]); aiPhotoUrl = aiStored.photos[0] || null; }
-  const searchNote = research.sources.length ? (research.sources.length + " source(s) consultée(s) : " + research.sources.slice(0, 3).map(function (s) { return s.title; }).join(" · ")) : "Aucune source web pertinente trouvée ; je m'appuie sur ta demande.";
+  const searchNote = research.sources.length ? (research.sources.length + " source(s) consultée(s) [" + (research.engine || "web") + "] : " + research.sources.slice(0, 4).map(function (s) { return s.title; }).join(" · ")) : "Aucune source web pertinente trouvée ; je m'appuie sur ta demande.";
   const imgNote = aiPhoto ? ("Image principale générée par " + (imageProvider === "openai" ? "GPT Image (OpenAI)" : "FLUX (gratuit, Cloudflare)")) : (ownPhotos.length ? (ownPhotos.length + " photo(s) du client intégrée(s)") : "Visuels libres de droits sélectionnés");
   const searchText = searchNote + ". " + imgNote + ".";
   pushLog("search", "Chercheur", "blue", searchText);
@@ -1921,6 +1930,17 @@ async function handleFetch(request, env, ctx) {
       const pr = await proofreadStrings(null, env, [text]);
       return json({ ok: true, original: text, corrected: pr.texts[0], applied: pr.applied, remaining: pr.remaining, engine: pr.engine, verified: pr.verified });
     }
+    if (path === "/api/gemini-models" && request.method === "GET") {
+      const gk = await getVaultKey(env, "gemini"); if (!gk) return err("aucune cle gemini");
+      const gr2 = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": gk } });
+      const gj = await gr2.json();
+      return json({ ok: true, status: gr2.status, models: (gj.models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0; }).map(function (m) { return m.name; }) });
+    }
+    if (path === "/api/research" && request.method === "GET") {
+      const q = url.searchParams.get("q") || ""; if (q.length < 3) return err("requete trop courte");
+      const r = await researchWeb(q, env);
+      return json({ ok: true, research: r });
+    }
     if (path === "/api/quota" && request.method === "GET") {
       const client = url.searchParams.get("client") || "";
       if (!client) return err("client manquant");
@@ -2062,56 +2082,133 @@ async function handleFetch(request, env, ctx) {
   }
 }
 
+function stripTagsLite(h){return String(h||"").replace(/<script[\s\S]*?<\/script>/gi," ").replace(/<style[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/&#0?39;|&apos;/gi,"'").replace(/&quot;|&#34;/gi,'"').replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/\s+/g," ").trim();}
+function decodeDdg(u){var x=String(u||"").replace(/&amp;/g,"&");var m=x.match(/[?&]uddg=([^&]+)/);if(m){try{return decodeURIComponent(m[1]);}catch(e){}}if(x.indexOf("//duckduckgo.com/l/")===0)x="https:"+x;if(x.indexOf("//")===0)x="https:"+x;return x;}
+async function tfetch(url,opts,ms){var c=new AbortController();var t=setTimeout(function(){c.abort();},ms||4500);try{return await fetch(url,Object.assign({signal:c.signal,headers:{"user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36","accept-language":"fr-FR,fr;q=0.9,en;q=0.5"},redirect:"follow"},opts||{}));}finally{clearTimeout(t);}}
+async function ddgSearch(query,limit){var res=[];try{var r=await tfetch("https://html.duckduckgo.com/html/?q="+encodeURIComponent(query)+"&kl=fr-fr",{},4500);var h=r.ok?await r.text():"";var snips=[];var reS=/<(?:a|td|div)\b[^>]*class="[^"]*(?:result__snippet|result-snippet)[^"]*"[^>]*>([\s\S]*?)<\/(?:a|td|div)>/gi;var ms;while((ms=reS.exec(h))&&snips.length<20){snips.push(stripTagsLite(ms[1]));}var reA=/<a\b([^>]*)>([\s\S]*?)<\/a>/gi;var m;while((m=reA.exec(h))&&res.length<limit) {var at=m[1];var cm=at.match(/class="([^"]*)"/);if(!cm)continue;if(cm[1].indexOf("result__a")<0&&cm[1].indexOf("result-link")<0)continue;var hm=at.match(/href="([^"]+)"/);if(!hm)continue;var url=decodeDdg(hm[1]);if(!/^https?:/i.test(url))continue;var ti=stripTagsLite(m[2]).slice(0,140);if(!ti)continue;if(res.some(function(x){return x.url===url;}))continue;res.push({title:ti,snippet:String(snips[res.length]||"").slice(0,260),url:url});}
+if(!res.length){var r2=await tfetch("https://lite.duckduckgo.com/lite/?q="+encodeURIComponent(query),{},4500);if(r2.ok){var h2=await r2.text();var reL=/<a\b([^>]*)class="([^"]*result-link[^"]*)"([^>]*)>([\s\S]*?)<\/a>/gi;var ml;while((ml=reL.exec(h2))&&res.length<limit){var hh=ml[1]+" "+ml[3];var hu=hh.match(/href="([^"]+)"/);if(!hu)continue;var u2=decodeDdg(hu[1]);if(!/^https?:/i.test(u2))continue;res.push({title:stripTagsLite(ml[4]).slice(0,140),snippet:"",url:u2});}}}
+}catch(e){}return res;}
+async function bingSearch(query,limit){var res=[];try{var r=await tfetch("https://www.bing.com/search?q="+encodeURIComponent(query)+"&setlang=fr&cc=BF",{},4500);if(!r.ok)return res;var h=await r.text();var blocks=h.match(/<li class="b_algo"[\s\S]*?<\/li>/gi)||[];for(var i=0;i<blocks.length&&res.length<limit;i++){var bk=blocks[i];var am=bk.match(/<h2[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);if(!am)continue;var url=am[1];if(!/^https?:/i.test(url))continue;var pm=bk.match(/<p[^>]*>([\s\S]*?)<\/p>/i);res.push({title:stripTagsLite(am[2]).slice(0,140),snippet:pm?stripTagsLite(pm[1]).slice(0,260):"",url:url});}}catch(e){}return res;}
+async function rssItems(url,limit){var out=[];try{var r=await tfetch(url,{},4500);if(!r.ok){return {items:out,status:r.status,len:0,head:""};}var h=await r.text();var __len=h.length;var __head=stripTagsLite(h).slice(0,110);var items=h.match(/<item>[\s\S]*?<\/item>/g)||[];for(var i=0;i<items.length&&out.length<limit;i++){var it=items[i];var t=it.match(/<title>([\s\S]*?)<\/title>/i);var l=it.match(/<link>([\s\S]*?)<\/link>/i);var d=it.match(/<description>([\s\S]*?)<\/description>/i);if(!t||!l)continue;var u=stripTagsLite(l[1]);if(!/^https?:/i.test(u))continue;out.push({title:stripTagsLite(t[1].replace(/<!\[CDATA\[|\]\]>/g,"")).slice(0,140),snippet:d?stripTagsLite(d[1].replace(/<!\[CDATA\[|\]\]>/g,"")).slice(0,260):"",url:u});}return {items:out,status:r.status,len:__len,head:__head};}catch(e){return {items:out,status:0,len:0,head:"",err:String(e&&e.message||e).slice(0,80)};}}
+async function bingRssSearch(q,limit){var x=await rssItems("https://www.bing.com/search?format=rss&q="+encodeURIComponent(q)+"&count=8&setlang=fr&cc=BF",limit);return x;}
+async function gnewsSearch(q,limit){return await rssItems("https://news.google.com/rss/search?q="+encodeURIComponent(q)+"&hl=fr&gl=BF&ceid=BF:fr",limit);}
+async function yahooSearch(q,limit){try{var r=await tfetch("https://search.yahoo.com/search?p="+encodeURIComponent(q)+"&fr2=p:s,v:web",{},5000);if(!r.ok)return {items:[],status:r.status,len:0,head:""};var h=await r.text();var res=[];var re=/<h3[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/h3>/g;var m;while((m=re.exec(h))&&res.length<limit){var u=m[1];var um=u.match(/RU=([^\/]+)/);if(um)u=decodeURIComponent(um[1]);if(!/^https?:/i.test(u)||u.indexOf("yahoo.com")>=0)continue;res.push({title:stripTagsLite(m[2]).slice(0,140),snippet:"",url:u});}return {items:res,status:r.status,len:h.length,head:stripTagsLite(h).slice(0,110)};}catch(e){return {items:[],status:0,len:0,head:"",err:String(e&&e.message||e).slice(0,80)};}}
+async function braveSearch(q,limit){try{var r=await tfetch("https://search.brave.com/search?q="+encodeURIComponent(q)+"&source=web",{},5000);if(!r.ok)return {items:[],status:r.status,len:0,head:""};var h=await r.text();return {items:[],status:r.status,len:h.length,head:stripTagsLite(h).slice(0,110)};}catch(e){return {items:[],status:0,len:0,head:"",err:String(e&&e.message||e).slice(0,80)};}}
+async function ecosiaSearch(q,limit){try{var r=await tfetch("https://www.ecosia.org/search?q="+encodeURIComponent(q),{},5000);if(!r.ok)return {items:[],status:r.status,len:0,head:""};var h=await r.text();return {items:[],status:r.status,len:h.length,head:stripTagsLite(h).slice(0,110)};}catch(e){return {items:[],status:0,len:0,head:"",err:String(e&&e.message||e).slice(0,80)};}}
+async function mojeekSearch(q,limit){var res=[];try{var r=await tfetch("https://www.mojeek.com/search?q="+encodeURIComponent(q),{},4500);if(!r.ok)return {items:res,status:r.status};var h=await r.text();var sn=[];var rs=/<p class="s">([\s\S]*?)<\/p>/g;var ms;while((ms=rs.exec(h))&&sn.length<30)sn.push(stripTagsLite(ms[1]));var re=/<h2>\s*<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>\s*<\/h2>/g;var m;while((m=re.exec(h))&&res.length<limit){var u=m[1];if(!/^https?:/i.test(u))continue;res.push({title:stripTagsLite(m[2]).slice(0,140),snippet:String(sn[res.length]||"").slice(0,260),url:u});}return {items:res,status:r.status};}catch(e){return {items:res,status:0,err:String(e&&e.message||e).slice(0,80)};}}
+async function pageFacts(url){try{var r=await tfetch(url,{},5000);if(!r.ok)return null;var ct=r.headers.get("content-type")||"";if(ct.indexOf("html")<0)return null;var h=(await r.text()).slice(0,300000);var grab=function(re){var m=h.match(re);return m?stripTagsLite(m[1]).slice(0,300):"";};var title=grab(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i)||grab(/<title[^>]*>([\s\S]{2,180}?)<\/title>/i);var desc=grab(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)/i)||grab(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)/i);var phones=[];var pr=/(?:\+226|00226)[\s.-]?\d{2}[\s.-]?\d{2}[\s.-]?\d{2}[\s.-]?\d{2}/g;var pm2;while((pm2=pr.exec(h))&&phones.length<4){var p=pm2[0].replace(/[\s.-]/g,"");if(phones.indexOf(p)<0)phones.push(p);}return {title:title,desc:desc,phones:phones};}catch(e){return null;}}
+async function geocodePlace(q){try{var r=await tfetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=2&addressdetails=1&accept-language=fr&q="+encodeURIComponent(q),{},4500);if(!r.ok)return null;var d=await r.json();if(Array.isArray(d)&&d.length){var x=d[0];return {name:String(x.display_name||"").slice(0,180),lat:x.lat,lon:x.lon,type:x.type||x.category||""};}}catch(e){}return null;}
 function researchQueries(prompt) {
   const out = [];
-  const add = (s) => { s = String(s || "").replace(/[.:;!?].*$/, "").replace(/\s+/g, " ").trim().slice(0, 90); if (s.length >= 3 && !out.some(x => x.toLowerCase() === s.toLowerCase())) out.push(s); };
-  add(inferName(prompt));
+  const add = function (s) { s = String(s || "").replace(/[.:;!?].*$/, "").replace(/\s+/g, " ").trim().slice(0, 90); if (s.length >= 3 && !out.some(function (x) { return x.toLowerCase() === s.toLowerCase(); })) out.push(s); };
+  var nm = inferName(prompt); add(nm);
   const m = String(prompt).match(/\b(?:pour|d'un|d'une)\s+(?:un|une|le|la|les|mon|ma|mes)?\s*([^,.:;!?]{3,55})/i);
   if (m) add(m[1].replace(/\b(?:à|au|aux|en|sur)\s+.*$/i, ""));
   const city = String(prompt).match(/\b(?:à|au|aux|en|sur)\s+([A-ZÀ-Ý][\p{L}'’-]+(?:\s+[A-ZÀ-Ý][\p{L}'’-]+)*)/u);
   if (city) add(city[1]);
+  var cityM = String(prompt).match(/\b(Ouagadougou|Bobo[ -]?Dioulasso|Saaba|Koudougou|Banfora|Kaya|Ouahigouya|Tenkodogo|Fada[ N]?Gourma|Dédougou|Korhogo|Abidjan|Bamako|Niamey|Lomé|Cotonou|Dakar|Accra|Burkina(?: Faso)?)\b/i);
+  var cityName = cityM ? cityM[1] : (city ? city[1] : "");
+  var base = nm && nm !== "Nouveau projet" ? nm : (out[1] || out[0] || "");
+  if (base) { if (cityName) { add(base + " " + cityName); } add(base + " facebook instagram"); add(base + " avis horaires téléphone"); }
   const stop = new Set(["depuis","avec","pour","dans","site","vitrine","élégant","élégante","moderne","professionnel","professionnelle","création","créations","contact","style","besoin","aussi","toutes","tous","leurs","votre","notre"]);
   const words = String(prompt).toLowerCase().match(/[a-zà-ÿ]{5,}/g) || [];
-  for (const x of words) { if (!stop.has(x)) { add(x); if (out.length >= 6) break; } }
-  return out.slice(0, 6);
+  for (const x of words) { if (!stop.has(x)) { add(x); if (out.length >= 8) break; } }
+  return out.slice(0, 8);
 }
-async function researchWeb(prompt) {
+async function geminiGroundedResearch(env, prompt, queries) {
+  var out = { summary: "", sources: [], phones: [], social: [], place: null, note: "" };
+  var key = null; try { key = await getVaultKey(env, "gemini"); } catch (e) {}
+  if (!key) { out.note = "aucune cle gemini"; return out; }
+  var ask = "Recherche sur le web les informations RÉELLES et vérifiables sur le sujet suivant, pour construire son site vitrine : " + String(prompt).slice(0, 700) + "\n\n";
+  if (queries && queries.length) ask += "Requêtes indicatives : " + queries.slice(0, 4).join(" ; ") + "\n\n";
+  ask += "Réponds UNIQUEMENT par un objet JSON valide, sans texte avant ni après, avec cette forme exacte :\n" +
+    "{\"resume\":\"3 à 5 phrases factuelles sur l'établissement (activité, ce qu'il propose, où il se trouve)\",\"faits\":[\"fait précis 1\",\"fait précis 2\"],\"a_confirmer\":[\"information incertaine ou non trouvée\"],\"telephone\":\"numero ou vide\",\"adresse\":\"adresse ou vide\",\"horaires\":\"horaires ou vide\",\"note\":\"note et nombre avis ou vide\",\"reseau\":\"lien facebook ou instagram ou vide\",\"liens\":[{\"titre\":\"nom de la source\",\"url\":\"https://...\"}]}\n\n" +
+    "RÈGLES STRICTES : n'invente aucun chiffre, prix, horaire, numéro, adresse, note ou avis. Si une information n'est pas confirmée par une source trouvée, mets-la dans a_confirmer. Les liens doivent être des adresses réellement trouvées. Maximum 5 liens.";
+  var body = { contents: [{ role: "user", parts: [{ text: ask }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2, maxOutputTokens: 1400 } };
+  var cands = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-3.5-flash", "gemini-2.5-flash-lite"]; var r = null; var lastTxt = "";
+  for (var ci = 0; ci < cands.length; ci++) { r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + cands[ci] + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) }); if (r.ok) break; lastTxt = await r.text().catch(function () { return ""; }); if (r.status !== 404) break; }
+  if (!r.ok) { out.note = "http " + r.status + " " + String(lastTxt).slice(0, 160); return out; }
+  if (!r.ok) { var tt = await r.text().catch(function () { return ""; }); out.note = "http " + r.status + " " + String(tt).slice(0, 160); return out; }
+  var j = await r.json();
+  var cand = j.candidates && j.candidates[0];
+  var parts = cand && cand.content && Array.isArray(cand.content.parts) ? cand.content.parts : [];
+  var text = parts.map(function (p) { return p && typeof p.text === "string" ? p.text : ""; }).join("");
+  var gm = cand && cand.groundingMetadata ? cand.groundingMetadata : null;
+  var clean = text.replace(/^\x60\x60\x60(?:json)?/i, "").replace(/\x60\x60\x60\s*$/, "").trim();
+  var data = {}; try { data = JSON.parse(clean); } catch (e) { var mm = clean.match(/\{[\s\S]*\}/); if (mm) { try { data = JSON.parse(mm[0]); } catch (e2) {} } }
+  var lines = [];
+  if (data.resume) lines.push(String(data.resume).slice(0, 700));
+  if (Array.isArray(data.faits) && data.faits.length) lines.push("Faits : " + data.faits.slice(0, 8).map(function (x) { return String(x).slice(0, 160); }).join(" ; "));
+  if (data.telephone) lines.push("Téléphone : " + String(data.telephone).slice(0, 40));
+  if (data.adresse) lines.push("Adresse : " + String(data.adresse).slice(0, 160));
+  if (data.horaires) lines.push("Horaires : " + String(data.horaires).slice(0, 120));
+  if (data.note) lines.push("Note : " + String(data.note).slice(0, 80));
+  if (data.reseau) { lines.push("Réseau : " + String(data.reseau).slice(0, 200)); out.social.push(String(data.reseau).slice(0, 200)); }
+  if (Array.isArray(data.a_confirmer) && data.a_confirmer.length) lines.push("À CONFIRMER (ne pas présenter comme certain) : " + data.a_confirmer.slice(0, 8).map(function (x) { return String(x).slice(0, 120); }).join(" ; "));
+  var seen = {};
+  var addSrc = function (title, url, snip) { if (!url || seen[url]) return; seen[url] = 1; out.sources.push({ title: String(title || url).slice(0, 120), url: String(url).slice(0, 300), snippet: String(snip || "").slice(0, 240) }); };
+  if (Array.isArray(data.liens)) data.liens.slice(0, 5).forEach(function (l) { if (l && l.url) addSrc(l.titre, l.url, ""); });
+  if (gm && Array.isArray(gm.groundingChunks)) gm.groundingChunks.slice(0, 8).forEach(function (g) { if (g && g.web && g.web.uri) addSrc(g.web.title, g.web.uri, ""); });
+  if (gm && Array.isArray(gm.groundingSupports) && out.sources.length) { gm.groundingSupports.slice(0, 12).forEach(function (sp) { if (!sp || !sp.segment || !sp.groundingChunkIndices) return; var seg = String(sp.segment.text || "").slice(0, 180); sp.groundingChunkIndices.forEach(function (ix) { var g = gm.groundingChunks && gm.groundingChunks[ix]; if (!g || !g.web || !g.web.uri) return; var src = out.sources.filter(function (x) { return x.url === g.web.uri; })[0]; if (src && !src.snippet) src.snippet = seg; }); }); }
+  out.summary = lines.join("\n").slice(0, 2200);
+  if (data.telephone) { var ph = String(data.telephone).replace(/[^\d+]/g, ""); if (ph.length >= 8) out.phones.push(ph); }
+  out.note = "ok " + (out.sources.length) + " sources, " + out.summary.length + " car.";
+  return out;
+}
+async function researchWeb(prompt, env) {
   const queries = researchQueries(prompt);
-  const out = { query: queries.join(" | "), summary: "", sources: [] };
+  const out = { query: queries.join(" | "), summary: "", sources: [], phones: [], place: null, engine: "", social: [], diag: [], time: now() };
   if (!queries.length) return out;
-  try {
-    const c = new AbortController(); const t = setTimeout(() => c.abort(), 3500);
-    const r = await fetch("https://api.duckduckgo.com/?q=" + encodeURIComponent(queries.slice(0, 2).join(" ")) + "&format=json&no_html=1&skip_disambig=1", { headers: { "user-agent": "YiriStudio/1.0" }, signal: c.signal });
-    clearTimeout(t);
-    if (r.ok) {
-      const d = await r.json();
-      if (d.AbstractText) { out.summary = String(d.AbstractText).slice(0, 700); if (d.AbstractURL) out.sources.push({ title: String(d.Heading || queries[0]).slice(0, 120), snippet: out.summary.slice(0, 260), url: d.AbstractURL }); }
-      const rel = Array.isArray(d.RelatedTopics) ? d.RelatedTopics : [];
-      for (const it of rel) { if (out.sources.length >= 3) break; if (it && it.FirstURL && it.Text) out.sources.push({ title: String(it.Text).slice(0, 120), snippet: String(it.Text).slice(0, 260), url: it.FirstURL }); }
-    }
-  } catch (e) {}
-  for (const q of queries) {
-    if (out.sources.length >= 3) break;
-    try {
-      const c = new AbortController(); const t = setTimeout(() => c.abort(), 3500);
-      const r = await fetch("https://fr.wikipedia.org/w/api.php?action=opensearch&search=" + encodeURIComponent(q) + "&limit=1&namespace=0&format=json&origin=*", { headers: { "user-agent": "YiriStudio/1.0" }, signal: c.signal });
-      clearTimeout(t);
-      if (!r.ok) continue;
-      const d = await r.json(); const titles = Array.isArray(d[1]) ? d[1] : [];
-      for (const title of titles) {
-        if (out.sources.length >= 3 || out.sources.some(s => s.title === title)) break;
-        let snippet = ""; let url = "https://fr.wikipedia.org/wiki/" + encodeURIComponent(String(title).replace(/ /g, "_"));
-        try {
-          const c2 = new AbortController(); const t2 = setTimeout(() => c2.abort(), 3000);
-          const s = await fetch("https://fr.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(String(title).replace(/ /g, "_")), { headers: { "user-agent": "YiriStudio/1.0" }, signal: c2.signal });
-          clearTimeout(t2);
-          if (s.ok) { const sd = await s.json(); snippet = String(sd.extract || "").split("\n")[0].slice(0, 280); if (sd.content_urls && sd.content_urls.desktop) url = sd.content_urls.desktop.page; }
-        } catch (e2) {}
-        out.sources.push({ title: String(title), snippet, url });
-      }
-    } catch (e) {}
+  if (env) {
+    try { var gr = await geminiGroundedResearch(env, prompt, queries); out.diag.push("gemini:" + gr.note); if (gr && (gr.sources.length || gr.summary)) { out.engine = "gemini-google-search"; out.summary = gr.summary; out.sources = gr.sources; out.phones = gr.phones || []; out.social = gr.social || []; out.place = gr.place || null; return out; } } catch (e) { out.diag.push("gemini:err " + String(e && e.message || e).slice(0, 120)); }
   }
-  if (!out.summary && out.sources.length) out.summary = out.sources.map(s => s.snippet).filter(Boolean).join(" ").slice(0, 900);
+  const engines = new Set();
+  const diag = [];
+  const collect = async function (q) {
+    var r = await ddgSearch(q, 6).catch(function () { return []; });
+    diag.push("duckduckgo:" + r.length);
+    if (r.length) engines.add("duckduckgo");
+    if (!r.length) { var b = await bingRssSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = b.items || []; diag.push("bing-rss:" + r.length + "@" + b.status + " len" + b.len + " «" + (b.head||"").slice(0,70) + "» " + (b.err||"")); if (r.length) engines.add("bing"); }
+    if (!r.length) { var c2 = await mojeekSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = c2.items || []; diag.push("mojeek:" + r.length + "@" + c2.status); if (r.length) engines.add("mojeek"); }
+    if (!r.length) { var y = await yahooSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = y.items || []; diag.push("yahoo:" + r.length + "@" + y.status + " len" + y.len + " «" + (y.head||"").slice(0,70) + "» " + (y.err||"")); if (r.length) engines.add("yahoo"); }
+    if (!r.length) { var br = await braveSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = br.items || []; diag.push("brave:" + br.status + " len" + br.len + " «" + (br.head||"").slice(0,70) + "» " + (br.err||"")); }
+    if (!r.length) { var ec = await ecosiaSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = ec.items || []; diag.push("ecosia:" + ec.status + " len" + ec.len + " «" + (ec.head||"").slice(0,70) + "» " + (ec.err||"")); }
+    if (!r.length) { var g = await gnewsSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = g.items || []; diag.push("gnews:" + r.length + "@" + g.status); if (r.length) engines.add("google-news"); }
+    if (!r.length) { var b2 = await bingSearch(q, 6).catch(function () { return []; }); r = b2; diag.push("bing-html:" + r.length); if (r.length) engines.add("bing-html"); }
+    return r;
+  };
+  var placeQ = queries.filter(function (x) { return /\b(Ouagadougou|Bobo|Saaba|Koudougou|Banfora|Kaya|Ouahigouya|Tenkodogo|Fada|Dédougou|Korhogo|Abidjan|Bamako|Niamey|Lomé|Cotonou|Dakar|Accra)\b/i.test(x); });
+  const topQ = placeQ.length ? placeQ.slice(0, 1) : queries.slice(0, 1);
+  const sets = await Promise.all(topQ.map(collect));
+  const seen = {}; const merged = [];
+  for (var i = 0; i < sets.length; i++) { for (var j = 0; j < sets[i].length; j++) { var it = sets[i][j]; var key = it.url.replace(/[#?].*$/, ""); if (seen[key]) continue; seen[key] = 1; it.from = topQ[i]; merged.push(it); } }
+  const prio = function (u) { var x = u.toLowerCase(); if (x.indexOf("facebook.com") >= 0 || x.indexOf("instagram.com") >= 0) return 0; if (x.indexOf("tripadvisor") >= 0 || x.indexOf("booking.com") >= 0) return 1; if (x.indexOf("wikipedia.org") >= 0) return 5; return 2; };
+  merged.sort(function (a, b) { return prio(a.url) - prio(b.url); });
+  const kept = merged.slice(0, 8);
+  const facts = await Promise.all(kept.map(function (s) { return pageFacts(s.url).catch(function () { return null; }); }));
+  for (var k = 0; k < kept.length; k++) {
+    var f = facts[k]; var s = kept[k];
+    if (f) { if (f.title && f.title.length > (s.title || "").length) s.title = f.title.slice(0, 140); if (f.desc && (!s.snippet || f.desc.length > s.snippet.length)) s.snippet = f.desc.slice(0, 260); if (f.phones && f.phones.length) { for (var p = 0; p < f.phones.length; p++) { if (out.phones.indexOf(f.phones[p]) < 0) out.phones.push(f.phones[p]); } } }
+    if (/facebook\.com|instagram\.com|tiktok\.com|linkedin\.com/i.test(s.url)) out.social.push(s.url);
+  }
+  out.sources = kept.filter(function (s) { return s.title || s.snippet; }).slice(0, 6);
+  if (out.sources.length < 3) {
+    for (var qi = 0; qi < queries.length && out.sources.length < 3; qi++) {
+      try {
+        var r = await tfetch("https://fr.wikipedia.org/w/api.php?action=opensearch&search=" + encodeURIComponent(queries[qi]) + "&limit=1&namespace=0&format=json&origin=*", {}, 3500);
+        if (!r.ok) continue; var d = await r.json(); var titles = Array.isArray(d[1]) ? d[1] : [];
+        for (var ti = 0; ti < titles.length; ti++) { if (out.sources.length >= 4) break; if (out.sources.some(function (x) { return x.title === titles[ti]; })) continue; var sn = ""; var u = "https://fr.wikipedia.org/wiki/" + encodeURIComponent(String(titles[ti]).replace(/ /g, "_")); try { var s2 = await tfetch("https://fr.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(String(titles[ti]).replace(/ /g, "_")), {}, 3000); if (s2.ok) { var sd = await s2.json(); sn = String(sd.extract || "").split("\n")[0].slice(0, 260); if (sd.content_urls && sd.content_urls.desktop) u = sd.content_urls.desktop.page; } } catch (e2) {} out.sources.push({ title: String(titles[ti]), snippet: sn, url: u, from: "wikipedia" }); engines.add("wikipedia"); }
+      } catch (e) {}
+    }
+  }
+  try { var gq = queries.find(function (x) { return /\b(?:à|au)\s+[A-ZÀ-Ý]/.test(x) || (queries[2] && queries[2].length > queries[0].length && queries[2].indexOf(" ") > 0 && /(?:[A-Z][a-z]+\s+){1,}[A-Z]|Ouaga|Bobo|Saaba|Koudougou|Banfora|Kaya|Ouahigouya|Tenkodogo|Fada|Dédougou|Korhogo|Abidjan/i.test(x)); }) || queries[1] || queries[0]; out.place = await geocodePlace(gq); if (out.place) engines.add("openstreetmap"); } catch (e) {}
+  out.engine = Array.from(engines).join("+") || "aucune";
+  out.diag = out.diag.concat(diag);
+  var lines = [];
+  for (var z = 0; z < out.sources.length; z++) { var so = out.sources[z]; var line = "- " + (so.title || "source") + " (" + so.url + ") : " + (so.snippet || "(pas d'extrait)"); lines.push(line); }
+  if (out.phones.length) lines.push("- Téléphones repérés sur les pages : " + out.phones.join(", "));
+  if (out.place) lines.push("- Lieu géocodé (OpenStreetMap) : " + out.place.name + " — latitude " + out.place.lat + ", longitude " + out.place.lon);
+  out.summary = lines.join("\n").slice(0, 2200);
   return out;
 }
 function normalizeAiImage(out) {
