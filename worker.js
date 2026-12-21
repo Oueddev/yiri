@@ -201,7 +201,7 @@ function normalizeFrench(value) {
   return s.trim();
 }
 function applyLTMatch(text, matches) {
-  const allowed = { grammar: 1, misspelling: 1, typographical: 1, duplication: 1, whitespace: 1 };
+  const allowed = { grammar: 1, misspelling: 1, typographical: 1, duplication: 1, whitespace: 1, uncategorized: 1 };
   const chosen = [];
   for (const m of (Array.isArray(matches) ? matches : [])) {
     if (!m || !Array.isArray(m.replacements) || !m.replacements.length) continue;
