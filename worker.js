@@ -178,8 +178,8 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.8.3";
-const YIRI_BUILD = "verrou-qualite-strict-v2";
+const YIRI_VERSION = "0.8.4";
+const YIRI_BUILD = "menuiserie-cles-multi-ia-v5";
 const CP1252_BYTES = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
 const MOJIBAKE_CONT = "\\u0080-\\u00BF\\u0152\\u0153\\u0160\\u0161\\u0178\\u017D\\u017E\\u0192\\u02C6\\u02DC\\u2013-\\u203A\\u20AC\\u2122";
 const MOJIBAKE_DETECT = new RegExp("[\\u00C2-\\u00C5\\u00E2\\u00F0][" + MOJIBAKE_CONT + "]");
@@ -351,14 +351,30 @@ function attachmentsShouldAppearInSite(prompt) {
   return explicit.test(t);
 }
 
+async function getVaultKey(env, provider) {
+  try {
+    const rec = await env.YIRI_KV.get("vault:" + provider, "json");
+    if (!rec) return "";
+    return await decryptSecret(rec, env);
+  } catch (e) { return ""; }
+}
 async function getModelFor(env, client) {
+  const providers = [];
+  const zk = await getVaultKey(env, "zai");
+  if (zk) providers.push({ type: "zai", key: zk, label: "Z.ai GLM-4.7-Flash", model: "glm-4.7-flash" });
+  const gk = await getVaultKey(env, "gemini");
+  if (gk) providers.push({ type: "gemini", key: gk, label: "Google Gemini Flash", model: "gemini-2.5-flash" });
+  const ok = await getVaultKey(env, "openrouter");
+  if (ok) providers.push({ type: "openrouter", key: ok, label: "OpenRouter Free", model: "openrouter/free" });
   const rec = await env.YIRI_KV.get("cred:" + client + ":openrouter", "json");
-  if (rec) { try { const key = await decryptSecret(rec, env); if (key) return { type: "openrouter", key: key, label: "OpenRouter" }; } catch (e) {} }
-  if (env.AI) return { type: "workers-ai", label: "Workers AI (gratuit)" };
+  if (rec) { try { const key = await decryptSecret(rec, env); if (key && key !== ok) providers.push({ type: "openrouter", key: key, label: "OpenRouter (compte client)", model: "openrouter/free" }); } catch (e) {} }
+  if (env.AI) providers.push({ type: "workers-ai", label: "Workers AI (gratuit)" });
+  if (providers.length > 1) return { type: "router", label: providers.map(function (p) { return p.label; }).join(" → "), providers: providers };
+  if (providers.length === 1) return providers[0];
   return null;
 }
 async function getOpenAIKey(env, client) {
-  const rec = await env.YIRI_KV.get("cred:" + client + ":openai", "json");
+  const rec = await env.YIRI_KV.get("cred:" + client + ":openai", "json") || await env.YIRI_KV.get("vault:openai", "json");
   if (!rec) return null;
   try { return await decryptSecret(rec, env); } catch (e) { return null; }
 }
@@ -367,14 +383,26 @@ async function streamModelText(model, env, messages, opts, onDelta) {
   const maxTokens = (opts && opts.max_tokens) || 4096;
   const temp = (opts && typeof opts.temperature === "number") ? opts.temperature : 0.7;
   const minLength = (opts && typeof opts.minLength === "number") ? opts.minLength : 200;
-  if (model.type === "openrouter") {
-    const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+  if (model.type === "router") {
+    let lastErr = "";
+    const list = Array.isArray(model.providers) ? model.providers : [];
+    for (const sub of list) {
+      try { return await streamModelText(sub, env, messages, opts, onDelta); }
+      catch (e) { lastErr = (e && e.message) ? e.message : String(e); }
+    }
+    throw new Error("Routeur IA Yiri: " + lastErr);
+  }
+  if (model.type === "openrouter" || model.type === "zai") {
+    const endpoint = model.type === "zai" ? "https://api.z.ai/api/paas/v4/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
+    const headers = { "content-type": "application/json", "authorization": "Bearer " + model.key };
+    if (model.type === "openrouter") { headers["HTTP-Referer"] = APP_ORIGIN; headers["X-Title"] = "Yiri"; }
+    const r = await fetch(endpoint, {
       method: "POST",
-      headers: { "content-type": "application/json", "authorization": "Bearer " + model.key, "HTTP-Referer": APP_ORIGIN, "X-Title": "Yiri" },
-      body: JSON.stringify({ model: (opts && opts.model) || "openrouter/free", messages: messages, temperature: temp, max_tokens: maxTokens, stream: true })
+      headers: headers,
+      body: JSON.stringify({ model: (opts && opts.model) || model.model || "openrouter/free", messages: messages, temperature: temp, max_tokens: maxTokens, stream: true })
     });
-    if (!r.ok) { const t = await r.text().catch(() => ""); let msg = t; try { const j = JSON.parse(t); if (j.error && j.error.message) msg = j.error.message; } catch (e) {} throw new Error("OpenRouter: " + String(msg).slice(0, 220)); }
-    if (!r.body) throw new Error("OpenRouter: flux indisponible");
+    if (!r.ok) { const t = await r.text().catch(() => ""); let msg = t; try { const j = JSON.parse(t); if (j.error && j.error.message) msg = j.error.message; } catch (e) {} throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + String(msg).slice(0, 220)); }
+    if (!r.body) throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + "flux indisponible");
     const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let text = "";
     while (true) {
       const step = await reader.read(); if (step.done) break;
@@ -393,6 +421,24 @@ async function streamModelText(model, env, messages, opts, onDelta) {
         } catch (e) {}
       }
     }
+    return text;
+  }
+  if (model.type === "gemini") {
+    const sys = messages.filter(function (m) { return m.role === "system"; }).map(function (m) { return String(m.content || ""); }).join("\n\n");
+    const contents = messages.filter(function (m) { return m.role !== "system"; }).map(function (m) { return { role: m.role === "assistant" ? "model" : "user", parts: [{ text: String(m.content || "") }] }; });
+    const body = { contents: contents, generationConfig: { temperature: temp, maxOutputTokens: maxTokens } };
+    if (sys) body.systemInstruction = { parts: [{ text: sys }] };
+    const modelId = model.model || "gemini-2.5-flash";
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelId) + ":generateContent", {
+      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": model.key }, body: JSON.stringify(body)
+    });
+    if (!r.ok) { const t = await r.text().catch(() => ""); let msg = t; try { const j = JSON.parse(t); if (j.error && j.error.message) msg = j.error.message; } catch (e) {} throw new Error("Gemini: " + String(msg).slice(0, 220)); }
+    const j = await r.json();
+    const cand = j.candidates && j.candidates[0];
+    const parts = cand && cand.content && Array.isArray(cand.content.parts) ? cand.content.parts : [];
+    const text = parts.map(function (p) { return p && typeof p.text === "string" ? p.text : ""; }).join("");
+    if (!text) throw new Error("Gemini: réponse vide");
+    if (onDelta) onDelta(text.length);
     return text;
   }
   const models = ["@cf/meta/llama-4-scout-17b-16e-instruct", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"];
@@ -487,6 +533,16 @@ const SITE_KITS = {
     images: ["photo-1566073771259-6a8506099945","photo-1542314831-068cd1dbfeeb","photo-1520250497591-112f2f40a3f4","photo-1551882547-ff40c63fe5fa","photo-1571896349842-33c89424de2d","photo-1590490360182-c33d57733427"],
     captions: ["L’arrivée","La chambre","Le moment du repos","Les espaces communs"]
   },
+  menuiserie: {
+    eyebrow: "Menuiserie & agencement sur mesure",
+    lead: "Des portes, meubles et cuisines pensés pour durer, façonnés avec précision dans le bois massif.",
+    cta: "Demander un devis",
+    services: [["Menuiserie sur mesure","Portes, fenêtres, placards et dressings ajustés à vos dimensions et à votre intérieur."],["Mobilier & cuisines","Meubles, plans de travail et cuisines équipées conçus pour un usage quotidien durable."],["Agencement intérieur","Des solutions bois claires et fonctionnelles pour optimiser chaque pièce."],["Pose & finitions","Une pose soignée et des finitions durables, pour un rendu net et harmonieux."]],
+    about: "Chaque réalisation part de votre espace et de vos usages. Nous choisissons le bois, dessinons les mesures exactes et soignons chaque assemblage pour un résultat solide et intemporel.",
+    values: ["Bois massif sélectionné","Fabrication artisanale","Finitions durables"],
+    images: ["photo-1769353086138-19ee65291a04","photo-1563710852660-8790e6d856ab","photo-1761544775659-aaa6fa2e5b3d","photo-1760939858984-5dc76f0ea34a","photo-1751120985177-2420a100f951","photo-1683115099414-c83156978045"],
+    captions: ["L’atelier","Le mobilier en bois","Les outils","La découpe","La sculpture","Les finitions"]
+  },
   restaurant: {
     eyebrow: "Cuisine & convivialité",
     lead: "Des saveurs généreuses, un accueil chaleureux et l’envie de partager un bon moment autour de la table.",
@@ -580,8 +636,10 @@ const SITE_KITS = {
 };
 function pickSiteKit(prompt){
   const t = (prompt || "").toLowerCase();
+  const furnitureKitchen = /cuisines?\s+(?:sur\s+mesure|[eé]quip[eé]es?|am[eé]nag[eé]es?)|(?:meubles?|placards?|dressings?)\s+de\s+cuisine/.test(t);
+  if (/menuisi|m[eé]nusi|ebenist|[eé]b[eé]nist|charpent|agencement|ameublement|meuble|placard|dressing|parquet|bois\s+(?:massif|pr[eé]cieux|d'?uvre)|portes?\s+(?:en\s+bois|sur mesure|int[eé]rieures?)|fen[eê]tres?\s+(?:en\s+bois|sur mesure)|fabrication\s+de\s+meubles?/.test(t) || furnitureKitchen) return SITE_KITS.menuiserie;
   if (/h[oô]tel|r[eé]sidence|h[eé]bergement|auberge|villa|lodge|resort/.test(t)) return SITE_KITS.hotel;
-  if (/restaurant|maquis|cuisine|traiteur|p[aâ]tisserie|boulangerie|caf[eé]|bar\b/.test(t)) return SITE_KITS.restaurant;
+  if (/restaurant|maquis|traiteur|p[aâ]tisserie|boulangerie|caf[eé]|bar\b|restauration\s+alimentaire|cuisine\s+(?:africaine|locale|traditionnelle|gastronomique|maison|du chef|rapide)|(?:plats?|repas|d[eé]jeuner|d[iî]ner)\s+(?:maison|du jour|chaud)|boissons?/.test(t)) return SITE_KITS.restaurant;
   if (/couture|mode\b|v[eê]tement|styliste|tailleur|fashion|linge|tissu/.test(t)) return SITE_KITS.couture;
   if (/maquill|beaut[eé]|cosm[eé]tique|maquilleuse|maquilleur|coiffure|coiffeur|coiffeuse|onglerie|ongles|est[hé]ticienne|[eé]pilation|soins? du visage/.test(t)) return SITE_KITS.beaute;
   if (/[eé]cole|lyc[eé]e|coll[eè]ge|universit[eé]|formation|cours\b|institut|[eé]tudiant/.test(t)) return SITE_KITS.ecole;
@@ -744,7 +802,8 @@ function fallbackBrief(prompt) {
   const low = String(prompt || "").toLowerCase();
   const qs = [];
   qs.push("Quel est le nom exact du projet ou de l'entreprise ?");
-  if (/restaurant|maquis|bar|café|cafe|cuisine|pâtisserie|patisserie/.test(low)) qs.push("Quels plats ou spécialités veux-tu mettre en avant, et quels sont tes horaires ?");
+  if (/menuisi|m[eé]nusi|ebenist|[eé]b[eé]nist|charpent|meuble|placard|dressing|parquet|bois\s+(?:massif|pr[eé]cieux)|cuisines?\s+(?:sur\s+mesure|[eé]quip[eé]es?|am[eé]nag[eé]es?)/.test(low)) qs.push("Quels types de réalisations veux-tu mettre en avant (portes, meubles, cuisines, agencement), et quels sont tes horaires ?");
+  else if (/restaurant|maquis|bar\b|caf[eé]|p[aâ]tisserie|boulangerie|traiteur|cuisine\s+(?:africaine|locale|traditionnelle|gastronomique|maison)/.test(low)) qs.push("Quels plats ou spécialités veux-tu mettre en avant, et quels sont tes horaires ?");
   else if (/école|ecole|école|formation|cours|université|universite/.test(low)) qs.push("Quelles classes, formations ou valeurs veux-tu présenter en priorité ?");
   else if (/portfolio|photographe|artiste|créatif|creatif|designer/.test(low)) qs.push("Quels sont tes meilleurs projets ou réalisations à montrer, et comment te présentes-tu en une phrase ?");
   else if (/boutique|magasin|vente|commerce|salon|coiffure|mode|couture/.test(low)) qs.push("Quels produits ou services veux-tu présenter, avec quels tarifs indicatifs ?");
@@ -2056,7 +2115,8 @@ async function generateOpenAIVisual(apiKey, prompt) {
   return null;
 }
 async function generateUniqueVisual(env, kit, prompt, name, openaiKey) {
-  const p = "Photographie publicitaire haut de gamme pour " + name + ". " + String(prompt || "").slice(0, 220) + ". Univers : " + (kit && kit.eyebrow ? kit.eyebrow : "création contemporaine") + ". Composition éditoriale professionnelle, lumière naturelle soignée, détails nets, richesse des matières, cadrage élégant, aucune erreur de main, sans texte, sans logo, sans filigrane.";
+  const woodCraft = kit && /menuiserie/i.test(String(kit.eyebrow || ""));
+  const p = "Photographie publicitaire haut de gamme pour " + name + ". " + String(prompt || "").slice(0, 220) + ". Univers : " + (kit && kit.eyebrow ? kit.eyebrow : "création contemporaine") + ". " + (woodCraft ? "Sujet exclusif : atelier de menuiserie, bois massif, outils, portes, meubles et agencement intérieur. Montrer uniquement du bois travaillé et des réalisations de menuiserie. Aucun plat, aucune nourriture, aucune boisson, aucune table dressée, aucun restaurant, aucune salle de restauration. " : "") + "Composition éditoriale professionnelle, lumière naturelle soignée, détails nets, richesse des matières, cadrage élégant, aucune erreur de main, sans texte, sans logo, sans filigrane.";
   if (openaiKey) { try { const img = await generateOpenAIVisual(openaiKey, p); if (img) return { image: img, provider: "openai" }; } catch (e) {} }
   if (env.AI) { try { const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt: p, steps: 4 }); const img = normalizeAiImage(out); if (img) return { image: img, provider: "flux" }; } catch (e) {} }
   return { image: null, provider: null };
@@ -2080,6 +2140,10 @@ function qualitySelfTest() {
   check("nom_propre_preserve", applyLTMatch("Ouedraogo arrive.", [{ offset: 0, length: 9, replacements: [{ value: "Ouédraogo" }], rule: { id: "ORTHO", issueType: "misspelling" } }]).count === 0);
   check("encodage_refuse", qualityGateHtml("<html><body><p>\u00C3\u00A9t\u00C3\u00A9</p></body></html>").ok === false);
   check("html_sain_accepte", qualityGateHtml("<html><body><p>été</p></body></html>").ok === true);
+  check("kit_menuiserie_cuisine_sur_mesure", pickSiteKit("Atelier Kossi, menuisier-ébéniste : portes, meubles et cuisines sur mesure en bois massif") === SITE_KITS.menuiserie && /menuiserie/i.test(SITE_KITS.menuiserie.eyebrow));
+  check("kit_restaurant_preserve", pickSiteKit("Restaurant Le Faso : cuisine africaine, plats du jour et maquis") === SITE_KITS.restaurant);
+  check("menuiserie_images_validees", SITE_KITS.menuiserie.images.length >= 6 && SITE_KITS.menuiserie.images.every(function (id) { return !SITE_KITS.restaurant.images.includes(id); }));
+  check("routeur_multi_ia", streamModelText.toString().includes("Routeur IA Yiri") && streamModelText.toString().includes("api.z.ai") && streamModelText.toString().includes("generativelanguage.googleapis.com"));
   check("motion_css_complete", (MOTION_CSS.match(/@keyframes/g)||[]).length >= 12 && !MOTION_CSS.includes("prefers-reduced-motion") && !MOTION_CSS.includes("IntersectionObserver"));
   check("motion_js_observe", MOTION_JS.includes("IntersectionObserver") && MOTION_JS.includes("requestAnimationFrame") && MOTION_JS.includes("pointermove"));
   var motionSample = "";
