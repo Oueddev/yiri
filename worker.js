@@ -178,18 +178,33 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.8.0";
-const YIRI_BUILD = "ortho-squircle-unique";
+const YIRI_VERSION = "0.8.1";
+const YIRI_BUILD = "verrou-qualite-strict";
+const CP1252_BYTES = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
+const MOJIBAKE_CONT = "\\u0080-\\u00BF\\u0152\\u0153\\u0160\\u0161\\u0178\\u017D\\u017E\\u0192\\u02C6\\u02DC\\u2013-\\u203A\\u20AC\\u2122";
+const MOJIBAKE_DETECT = new RegExp("[\\u00C2-\\u00F4][" + MOJIBAKE_CONT + "]");
+const MOJIBAKE_RUN = new RegExp("[\\u00C2-\\u00F4][" + MOJIBAKE_CONT + "]{1,3}", "g");
+function hasMojibake(value) { return MOJIBAKE_DETECT.test(String(value ?? "")); }
 function repairMojibake(value) {
   let out = String(value ?? "");
   for (let n = 0; n < 3; n++) {
-    if (!/(Ã.|Â.|â€|ðŸ)/.test(out)) break;
-    try {
-      const bytes = new Uint8Array(out.length);
-      for (let i = 0; i < out.length; i++) { const c = out.charCodeAt(i); if (c > 255) return out; bytes[i] = c; }
-      const dec = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      if (dec === out) break; out = dec;
-    } catch (e) { break; }
+    if (!hasMojibake(out)) break;
+    let changed = false;
+    out = out.replace(MOJIBAKE_RUN, function (run) {
+      const bytes = [];
+      for (const ch of run) {
+        const cp = ch.codePointAt(0);
+        if (cp <= 255) bytes.push(cp);
+        else if (Object.prototype.hasOwnProperty.call(CP1252_BYTES, cp)) bytes.push(CP1252_BYTES[cp]);
+        else return run;
+      }
+      try {
+        const dec = new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes));
+        if (dec && dec !== run && dec.indexOf("\uFFFD") < 0) { changed = true; return dec; }
+      } catch (e) {}
+      return run;
+    });
+    if (!changed) break;
   }
   return out;
 }
@@ -200,36 +215,43 @@ function normalizeFrench(value) {
   s = s.replace(/([A-Za-zÀ-ÖØ-öø-ÿ])'([A-Za-zÀ-ÖØ-öø-ÿ])/g, "$1’$2");
   return s.trim();
 }
-function applyLTMatch(text, matches) {
+function ltReplacement(text, m) {
+  if (!m || !Array.isArray(m.replacements) || !m.replacements.length) return null;
   const allowed = { grammar: 1, misspelling: 1, typographical: 1, duplication: 1, whitespace: 1, uncategorized: 1 };
+  const rule = m.rule || {}; const type = String(rule.issueType || "").toLowerCase();
+  if (type && !allowed[type]) return null;
+  const repl = String(m.replacements[0].value ?? "");
+  if (!repl || repl.length > 160 || repl === text.substr(m.offset, m.length)) return null;
+  const token = text.substr(m.offset, m.length);
+  if (!token.trim()) return null;
+  if (type === "misspelling" && /^[A-ZÀ-ÖØ-Þ]/.test(token)) return null;
+  if (/^(?:yiri|treblo|ouagadougou|ouédraogo|ouedraogo|burkina|faso|éduquons|eduquons)$/i.test(token.replace(/[^\p{L}-]/gu, ""))) return null;
+  return { offset: m.offset, length: m.length, value: repl, rule: rule.id || "", old: token };
+}
+function applyLTMatch(text, matches) {
   const chosen = [];
-  for (const m of (Array.isArray(matches) ? matches : [])) {
-    if (!m || !Array.isArray(m.replacements) || !m.replacements.length) continue;
-    const rule = m.rule || {}; const type = String(rule.issueType || "").toLowerCase();
-    if (type && !allowed[type]) continue;
-    const repl = String(m.replacements[0].value ?? "");
-    if (!repl || repl.length > 160 || repl === text.substr(m.offset, m.length)) continue;
-    const token = text.substr(m.offset, m.length);
-    if (!token.trim()) continue;
-    // Un nom propre, une marque ou un sigle ne doit jamais être remplacé au hasard.
-    if (type === "misspelling" && /^[A-ZÀ-ÖØ-Þ]/.test(token)) continue;
-    if (/^(?:yiri|treblo|ouagadougou|ouédraogo|ouedraogo|burkina|faso|éduquons|eduquons)$/i.test(token.replace(/[^\p{L}-]/gu, ""))) continue;
-    chosen.push({ offset: m.offset, length: m.length, value: repl, rule: rule.id || "", old: token });
-  }
-  chosen.sort((a, b) => b.offset - a.offset);
+  for (const m of (Array.isArray(matches) ? matches : [])) { const c = ltReplacement(text, m); if (c) chosen.push(c); }
+  chosen.sort(function (a, b) { return b.offset - a.offset; });
   let out = text;
   for (const c of chosen) out = out.slice(0, c.offset) + c.value + out.slice(c.offset + c.length);
   return { text: out, count: chosen.length };
 }
 async function languagetoolPass(text) {
   const body = new URLSearchParams({ text: text, language: "fr", enabledOnly: "false" }).toString();
-  const ctrl = new AbortController();
-  const timer = setTimeout(function () { ctrl.abort(); }, 9000);
-  try {
-    const r = await fetch("https://api.languagetool.org/v2/check", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded; charset=utf-8", "accept": "application/json", "user-agent": "Yiri-Relecteur/0.8" }, body: body, signal: ctrl.signal });
-    if (!r.ok) throw new Error("LanguageTool " + r.status);
-    return await r.json();
-  } finally { clearTimeout(timer); }
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(function () { ctrl.abort(); }, 12000);
+    try {
+      const r = await fetch("https://api.languagetool.org/v2/check", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded; charset=utf-8", "accept": "application/json", "user-agent": "Yiri-Relecteur/0.8.1" }, body: body, signal: ctrl.signal });
+      if (!r.ok) throw new Error("LanguageTool " + r.status);
+      return await r.json();
+    } catch (e) {
+      lastErr = e;
+      if (attempt < 2) await new Promise(function (resolve) { setTimeout(resolve, 350 * (attempt + 1)); });
+    } finally { clearTimeout(timer); }
+  }
+  throw lastErr || new Error("LanguageTool indisponible");
 }
 async function aiProofreadJoined(model, env, text) {
   if (!model || !text || text.length < 8) return "";
@@ -249,37 +271,39 @@ function tidyProofJoined(value) {
 }
 async function proofreadStrings(model, env, texts) {
   const arr = (Array.isArray(texts) ? texts : []).map(function (x) { return normalizeFrench(x); });
-  let joined = arr.join("\n\n"); let applied = 0; let remaining = 0; let engine = "normalisation"; let passes = 0;
-  if (joined.replace(/\s/g, "").length >= 8) {
-    let ltOk = false;
-    for (let pass = 0; pass < 2; pass++) {
+  let joined = arr.join("\n\n"); let applied = 0; let remaining = 0; let engine = "normalisation"; let passes = 0; let verified = joined.replace(/\s/g, "").length < 8; let ltOk = false;
+  if (!verified) {
+    for (let pass = 0; pass < 3; pass++) {
       try {
         const report = await languagetoolPass(joined); ltOk = true; engine = "LanguageTool";
         const msgs = Array.isArray(report.matches) ? report.matches : [];
+        let actionable = 0; for (const m of msgs) { if (ltReplacement(joined, m)) actionable++; }
         const fixed = applyLTMatch(joined, msgs);
-        applied += fixed.count; remaining = Math.max(0, msgs.length - fixed.count); passes++;
+        applied += fixed.count; remaining = Math.max(0, actionable - fixed.count); passes++;
+        if (fixed.count) joined = tidyProofJoined(fixed.text);
         if (!fixed.count) break;
-        joined = tidyProofJoined(fixed.text);
       } catch (e) { break; }
     }
+    if (ltOk) verified = (remaining === 0);
     if (!ltOk && model) {
       const corrected = await aiProofreadJoined(model, env, joined);
-      if (corrected) { applied += 1; remaining = 0; engine = "relecture IA"; passes = 1; joined = tidyProofJoined(corrected); }
+      if (corrected) { applied += 1; remaining = 0; engine = "relecture IA"; passes = 1; joined = tidyProofJoined(corrected); verified = true; }
     }
   }
   let parts = joined.split(/\n{2,}/);
+  let fallbackVerified = true;
   if (parts.length !== arr.length || parts.some(function (p) { return p.includes("\n"); })) {
-    // Repli sûr : champ par champ, sans jamais mélanger les contenus.
     const out = [];
     for (const original of arr) {
       if (normalizeFrench(original).replace(/\s/g, "").length < 8) { out.push(normalizeFrench(original)); continue; }
       let one = normalizeFrench(original);
-      try { const rep = await languagetoolPass(one); const fx = applyLTMatch(one, rep.matches || []); one = normalizeFrench(fx.text); } catch (e) {}
+      try { const rep = await languagetoolPass(one); const fx = applyLTMatch(one, rep.matches || []); one = normalizeFrench(fx.text); } catch (e) { fallbackVerified = false; }
       out.push(one);
     }
     parts = out;
   } else { parts = parts.map(function (p) { return normalizeFrench(p); }); }
-  return { texts: parts, applied: applied, remaining: remaining, engine: engine, passes: passes };
+  if (!fallbackVerified) verified = false;
+  return { texts: parts, applied: applied, remaining: remaining, engine: engine, passes: passes, verified: verified };
 }
 function referenceFingerprint(refs) {
   return (refs || []).map(function (x) { return String(x.length) + ":" + hashStr(String(x)); }).join("|").slice(0, 4000) + "#" + (refs || []).length;
@@ -738,7 +762,7 @@ function parseBrief(raw, prompt) {
   }
   if (qs.length < 2) {
     const m = t.match(/"?questions"?\s*:\s*\[([\s\S]*?)\]/i);
-    if (m) qs = m[1].split(/,\s*(?=["A-ZÀÂÄÇÉÈÊËÎÏÔÖÙÛÜ])|",\s*"/).map(function (x) { return x.replace(/^[\s,"']+|[\s,"']+$/g, "").trim(); });
+    if (m) qs = m[1].split(/,\s*(?=["A-Z\u00C0\u00C2\u00C4\u00C7\u00C9\u00C8\u00CA\u00CB\u00CE\u00CF\u00D4\u00D6\u00D9\u00DB\u00DC])|",\s*"/).map(function (x) { return x.replace(/^[\s,"']+|[\s,"']+$/g, "").trim(); });
   }
   qs = qs.map(function (q) { return String(q).replace(/^["'«\s]+|["'»\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 220); }).filter(function (q) { return q.length >= 5; }).slice(0, 5);
   if (qs.length < 2) return fallbackBrief(prompt);
@@ -828,7 +852,7 @@ async function proofreadGeneratedCopy(model, env, sourceHtml, prompt, kit, nameF
   if (!O.hours) delete O.hours;
   if (!O.phone) delete O.phone;
   if (!O.features.length) delete O.features;
-  return { override: O, report: { applied: pr.applied, remaining: pr.remaining, engine: pr.engine, fields: texts.length } };
+  return { override: O, report: { applied: pr.applied, remaining: pr.remaining, engine: pr.engine, fields: texts.length, verified: pr.verified } };
 }
 async function proofreadEditedCopy(model, env, out) {
   const texts = []; const map = [];
@@ -837,7 +861,78 @@ async function proofreadEditedCopy(model, env, out) {
   if (Array.isArray(out.features)) out.features.forEach(function (f, i) { map.push({ k: "ft", i: i }); texts.push(f[0]); map.push({ k: "fd", i: i }); texts.push(f[1]); });
   const pr = await proofreadStrings(model, env, texts); const fixed = JSON.parse(JSON.stringify(out));
   pr.texts.forEach(function (v, i) { const m = map[i]; if (!m) return; if (m.k === "str") fixed[m.k] = v; else if (m.k === "value") fixed.values[m.i] = v; else if (m.k === "ft") fixed.features[m.i][0] = v; else fixed.features[m.i][1] = v; });
-  return { out: fixed, report: { applied: pr.applied, remaining: pr.remaining, engine: pr.engine, fields: texts.length } };
+  return { out: fixed, report: { applied: pr.applied, remaining: pr.remaining, engine: pr.engine, fields: texts.length, verified: pr.verified } };
+}
+
+function decodeHtmlForProof(value) {
+  const named = { nbsp:" ", amp:"&", lt:"<", gt:">", quot:'"', apos:"'", rsquo:"’", lsquo:"‘", rdquo:"”", ldquo:"“", hellip:"…", eacute:"é", egrave:"è", agrave:"à", ccedil:"ç", ecirc:"ê", ocirc:"ô", icirc:"î", ucirc:"û", ugrave:"ù", oelig:"œ", aelig:"æ" };
+  return String(value || "").replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, function (m, code) {
+    const k = String(code).toLowerCase();
+    if (k[0] === "#") { try { const n = k[1] === "x" ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10); if (Number.isFinite(n) && n > 0 && n <= 1114111) return String.fromCodePoint(n); } catch (e) {} return m; }
+    return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m;
+  });
+}
+function escapeHtmlText(s) {
+  return String(s ?? "").replace(/&(?!(?:[a-z]+|#\d+|#x[0-9a-f]+);)/gi, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+async function proofreadHtmlCopy(model, env, html) {
+  const src = String(html ?? ""); const slots = [];
+  function addSlot(raw, kind) {
+    let lead = "", trail = ""; let core = raw;
+    if (kind === "text") { const lm = raw.match(/^\s*/); const tm = raw.match(/\s*$/); lead = lm ? lm[0] : ""; trail = tm ? tm[0] : ""; core = raw.slice(lead.length, raw.length - trail.length); }
+    const plain = decodeHtmlForProof(core);
+    if (!plain.trim() || !/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(plain)) return raw;
+    const idx = slots.length; slots.push({ lead: lead, trail: trail, plain: plain, kind: kind });
+    return "\u0000YIRI_Q_" + idx + "\u0000";
+  }
+  const chunks = src.split(/(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<svg\b[\s\S]*?<\/svg>|<!--[\s\S]*?-->)/gi);
+  const template = chunks.map(function (chunk, ci) {
+    if (ci % 2 === 1) return chunk;
+    return chunk.split(/(<[^>]+>)/g).map(function (piece, pi) {
+      if (pi % 2 === 0) return piece ? addSlot(piece, "text") : piece;
+      let tag = piece;
+      if (/^<meta\b/i.test(tag) && /\b(?:name|property)\s*=\s*["'](?:description|og:title|og:description|twitter:title|twitter:description)["']/i.test(tag)) tag = tag.replace(/\b(content)\s*=\s*"([^"]*)"/i, function (m, a, v) { return a + '="' + addSlot(v, "attr") + '"'; });
+      return tag.replace(/\b(alt|title|aria-label|placeholder)\s*=\s*"([^"]*)"/gi, function (m, a, v) { return a + '="' + addSlot(v, "attr") + '"'; });
+    }).join("");
+  }).join("");
+  if (!slots.length) return { html: src, report: { applied: 0, remaining: 0, engine: "normalisation", passes: 0, verified: true, fields: 0, htmlFields: 0 } };
+  const pr = await proofreadStrings(model, env, slots.map(function (x) { return x.plain; }));
+  let out = template;
+  pr.texts.forEach(function (v, i) {
+    const sl = slots[i]; if (!sl) return; let safe = escapeHtmlText(v); if (sl.kind === "attr") safe = safe.replace(/"/g, "&quot;");
+    const repl = sl.kind === "attr" ? safe : (sl.lead + safe + sl.trail);
+    out = out.split("\u0000YIRI_Q_" + i + "\u0000").join(repl);
+  });
+  return { html: out, report: { applied: pr.applied, remaining: pr.remaining, engine: pr.engine, passes: pr.passes, verified: pr.verified, fields: slots.length, htmlFields: slots.length } };
+}
+function qualityGateHtml(html) {
+  const s = String(html ?? "");
+  if (!/<html[\s\S]*<\/html>/i.test(s) || !/<body[\s\S]*<\/body>/i.test(s)) return { ok: false, reason: "document HTML incomplet" };
+  if (s.indexOf("\uFFFD") >= 0) return { ok: false, reason: "caractère de remplacement Unicode présent" };
+  if (hasMojibake(s)) return { ok: false, reason: "séquence d’encodage UTF-8 corrompue présente" };
+  return { ok: true, reason: "" };
+}
+async function enforceProjectQuality(env, client, p) {
+  let model = null; try { model = await getModelFor(env, client); } catch (e) {}
+  let report = null;
+  const signature = /name="yiri-engine" content="signature"/i.test(p.html || "") || /class="feat/.test(p.html || "");
+  if (signature && p.content && typeof p.content === "object") {
+    const pr = await proofreadEditedCopy(model, env, p.content);
+    const merged = pr.out; const newName = merged.name || p.name;
+    p.content = merged; p.name = newName;
+    p.html = finalizeSignatureHtml(signatureHtml(p.theme, p.prompt, newName, p.photos || [], p.html || "", p.model || "", merged));
+    report = pr.report;
+  } else {
+    const hp = await proofreadHtmlCopy(model, env, p.html);
+    p.html = hp.html; report = hp.report;
+  }
+  if (!report || report.verified !== true) throw new Error("relecture automatique incomplète (" + ((report && report.engine) || "indisponible") + ")");
+  if (report.remaining > 0) throw new Error("relecture automatique : " + report.remaining + " correction(s) requise(s) non appliquée(s)");
+  const issues = validateHtml(p.html); const safety = scanSafety(p.html);
+  if (issues.length || safety.length) throw new Error("contrôle du site échoué (" + issues.concat(safety).join(", ") + ")");
+  const gate = qualityGateHtml(p.html); if (!gate.ok) throw new Error("contrôle d’encodage échoué : " + gate.reason);
+  p.proofing = Object.assign({}, report, { at: now(), stage: "publication", gate: "strict" });
+  return p;
 }
 
 function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, override){
@@ -1196,6 +1291,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta) {
   const sourceHtml = usedAI ? html : "";
   const proof = await proofreadGeneratedCopy(usedAI ? model : null, env, sourceHtml, prompt, kit, nameGuess);
   const copyOverride = proof.override || {}; const proofReport = proof.report || { applied: 0, remaining: 0, engine: "normalisation", fields: 0 };
+  if (usedAI && (proofReport.verified !== true || proofReport.remaining > 0)) throw new Error("Relecture orthographique automatique incomplète : génération interrompue pour ne pas produire un texte fautif.");
   if (proofReport.applied > 0 || proofReport.engine === "LanguageTool") {
     const pm = "Relecture orthographique (" + proofReport.engine + ") : " + proofReport.applied + " correction(s), " + proofReport.remaining + " point(s) restant(s).";
     pushLog("redac", "Rédacteur", "pink", pm); emit({ type: "agent", agent: "redac", state: "done", text: pm });
@@ -1203,6 +1299,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta) {
   let finalName = (copyOverride.name && String(copyOverride.name).trim()) ? String(copyOverride.name).trim() : nameGuess;
   if (!copyOverride.name) { const sourceTitle = String(sourceHtml || "").match(/<title[^>]*>([\s\S]{2,100}?)<\/title>/i); if (sourceTitle && sigClean(sourceTitle[1]) && sigClean(sourceTitle[1]).toLowerCase() !== "document") finalName = sigClean(sourceTitle[1]); }
   html = finalizeSignatureHtml(signatureHtml(theme, prompt, finalName, photoUrls, sourceHtml, usedAI ? modelLabel : "", copyOverride));
+  const prePublishGate = qualityGateHtml(html); if (!prePublishGate.ok) throw new Error("Contrôle d’encodage échoué avant enregistrement : " + prePublishGate.reason);
   const audit = auditGeneratedSite(html, kit, colorChoice, meta);
   if (usedAI) {
     emit({ type: "agent", agent: "front", state: "done", text: "Design signature Yiri + textes rédigés par " + modelLabel + " (" + html.length + " caractères, icônes SVG et animations)." });
@@ -1238,7 +1335,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta) {
   pushLog("deploy", "Déployeur", "emerald", "Aperçu en ligne, lien partageable");
 
   const excerpt = prompt.length > 140 ? prompt.slice(0, 137).trimEnd() + "…" : prompt;
-  const project = { id: id, owner: client, name: name, slug: slug, prompt: prompt, html: html, photos: photoUrls, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, proofing: proofReport, references: refMeta || null, createdAt: now(), updatedAt: now(), published: false, url: null, preview: true, previewUrl: previewUrl, engine: engine, model: modelLabel, logs: logs, excerpt: excerpt, version: 1, history: [] };
+  const project = { id: id, owner: client, name: name, slug: slug, prompt: prompt, html: html, photos: photoUrls, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, content: copyOverride, proofing: proofReport, proofGate: "strict", references: refMeta || null, createdAt: now(), updatedAt: now(), published: false, url: null, preview: true, previewUrl: previewUrl, engine: engine, model: modelLabel, logs: logs, excerpt: excerpt, version: 1, history: [] };
   await env.YIRI_KV.put("project:" + id, JSON.stringify(project));
   const idx = await getIndex(env, client); idx.unshift(metaOf(project)); await putIndex(env, client, idx);
   if (isRealClient && !colorChoice) { const recent = [meta.paletteName].concat((Array.isArray(recentThemes) ? recentThemes : []).filter(function (x) { return x && x !== meta.paletteName; })).slice(0, 14); try { await env.YIRI_KV.put("design:recent", JSON.stringify(recent)); } catch (e) {} }
@@ -1302,7 +1399,10 @@ async function editLegacyCore(env, client, p, instruction, emit) {
     const t = Date.now();
     if (t - lastEmit > 600) { lastEmit = t; emit({ type: "progress", agent: "front", text: "Je modifie le code… " + chars + " caractères reçus" }); }
   });
-  const newHtml = extractHtml(String(raw || ""));
+  let newHtml = extractHtml(String(raw || ""));
+  const legacyProof = await proofreadHtmlCopy(model, env, newHtml);
+  if (legacyProof.report.verified !== true || legacyProof.report.remaining > 0) throw new Error("Relecture orthographique automatique incomplète : modification interrompue.");
+  newHtml = legacyProof.html;
   const issues = validateHtml(newHtml); const safety = scanSafety(newHtml);
   if (issues.length || safety.length) throw new Error("La modification n'a pas produit un site valide (" + issues.concat(safety).join(", ") + "). Reformule ta demande plus simplement.");
   emit({ type: "agent", agent: "front", state: "done", text: "Code modifié (" + newHtml.length + " caractères)." });
@@ -1313,9 +1413,10 @@ async function editLegacyCore(env, client, p, instruction, emit) {
     { agent: "Naya", status: "Modification comprise : « " + instructionShort + " »", tone: "amber", agentId: "naya" },
     { agent: "Dév front", status: "Code modifié avec " + model.label + " (" + newHtml.length + " caractères)", tone: "violet", agentId: "front" },
     { agent: "Testeur", status: "HTML complet, viewport mobile vérifiés", tone: "lime", agentId: "test" },
-    { agent: "Sentinelle", status: "Aucun script hostile détecté", tone: "steel", agentId: "sent" }
+    { agent: "Sentinelle", status: "Aucun script hostile détecté", tone: "steel", agentId: "sent" },
+    { agent: "Relecteur", status: "Relecture automatique : " + legacyProof.report.applied + " correction(s), encodage vérifié", tone: "pink", agentId: "redac" }
   ];
-  p.html = newHtml; p.updatedAt = now(); p.version = (p.version || 1) + 1; p.engine = "modele"; p.model = model.label;
+  p.html = newHtml; p.proofing = Object.assign({}, legacyProof.report, { at: now(), stage: "modification", gate: "strict" }); p.proofGate = "strict"; p.updatedAt = now(); p.version = (p.version || 1) + 1; p.engine = "modele"; p.model = model.label;
   p.history = (Array.isArray(p.history) ? p.history : []).concat([{ at: now(), instruction: instructionShort, model: model.label }]).slice(-10);
   p.logs = logs;
   await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p));
@@ -1393,9 +1494,11 @@ async function editSignatureCore(env, client, p, instruction, emit) {
   if (typeof u.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(u.accent)) newTheme.accent = u.accent;
   if (typeof u.accent2 === "string" && /^#[0-9a-fA-F]{6}$/.test(u.accent2)) newTheme.accent2 = u.accent2;
   const proof = await proofreadEditedCopy(model, env, out); const cleanOut = proof.out; const proofReport = proof.report || { applied: 0, remaining: 0, engine: "normalisation", fields: 0 };
+  if (proofReport.verified !== true || proofReport.remaining > 0) throw new Error("Relecture orthographique automatique incomplète : modification interrompue pour ne pas enregistrer un texte fautif.");
   const newName = cleanOut.name || p.name;
-  p.content = Object.assign({}, p.content || {}, cleanOut);
+  p.content = Object.assign({}, p.content || {}, cleanOut); p.proofGate = "strict";
   let newHtml = finalizeSignatureHtml(signatureHtml(newTheme, p.prompt, newName, p.photos || [], p.html || "", p.model || "", cleanOut));
+  const editQualityGate = qualityGateHtml(newHtml); if (!editQualityGate.ok) throw new Error("Contrôle d’encodage échoué après modification : " + editQualityGate.reason);
   const issues = validateHtml(newHtml); const safety = scanSafety(newHtml);
   if (issues.length || safety.length) throw new Error("La modification n'a pas produit un site valide (balise body absente, fichier incomplet).");
   emit({ type: "agent", agent: "front", state: "done", text: "Site mis à jour (" + newHtml.length + " caractères, design, bordures squircle et photos conservés)." });
@@ -1484,6 +1587,7 @@ async function handlePublish(request, env, url) {
   const client = String(b.client || ""); const id = String(b.id || "");
   const p = await env.YIRI_KV.get("project:" + id, "json");
   if (!p || p.owner !== client) return err("projet introuvable", 404);
+  try { await enforceProjectQuality(env, client, p); } catch (e) { return err("Publication bloquée par le contrôle qualité automatique : " + (e && e.message ? e.message : String(e)), 422); }
   p.published = true; if (!p.publishedAt) p.publishedAt = now(); p.updatedAt = now();
   p.yiriUrl = url.origin + "/s/" + p.slug;
   p.url = p.yiriUrl;
@@ -1706,12 +1810,12 @@ async function handleFetch(request, env, ctx) {
   if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
     if (path === "/api/health" && request.method === "GET") {
-      return json({ ok: true, service: "yiri-mvp", version: YIRI_VERSION, build: YIRI_BUILD, aiBinding: !!env.AI, kv: !!env.YIRI_KV, proofing: "obligatoire", shapes: "squircle", designs: 6, time: now() });
+      return json({ ok: true, service: "yiri-mvp", version: YIRI_VERSION, build: YIRI_BUILD, aiBinding: !!env.AI, kv: !!env.YIRI_KV, proofing: "obligatoire", quality: "strict", gates: ["génération", "modification", "publication", "ajout de photos"], selftest: qualitySelfTest(), shapes: "squircle", designs: 6, time: now() });
     }
     if (path === "/api/relecture" && request.method === "POST") {
       const b = await request.json().catch(function () { return {}; }); const text = String(b.text || ""); if (!text.trim()) return err("texte manquant"); if (text.length > 16000) return err("texte trop long pour le contrôle (16000 caractères max).");
       const pr = await proofreadStrings(null, env, [text]);
-      return json({ ok: true, original: text, corrected: pr.texts[0], applied: pr.applied, remaining: pr.remaining, engine: pr.engine });
+      return json({ ok: true, original: text, corrected: pr.texts[0], applied: pr.applied, remaining: pr.remaining, engine: pr.engine, verified: pr.verified });
     }
     if (path === "/api/quota" && request.method === "GET") {
       const client = url.searchParams.get("client") || "";
@@ -1811,6 +1915,7 @@ async function handleFetch(request, env, ctx) {
       const upPhotos = await persistImages(env, "", p.photos); p.photos = upPhotos.photos;
       const sourceHtml = p.html || "";
       p.html = finalizeSignatureHtml(signatureHtml(p.theme, p.prompt, p.name, p.photos, sourceHtml, p.model || "", p.content || null));
+      try { await enforceProjectQuality(env, client, p); } catch (e) { return err("Ajout bloqué par le contrôle qualité automatique : " + (e && e.message ? e.message : String(e)), 422); }
       p.updatedAt = now(); p.version = (p.version || 1) + 1;
       await env.YIRI_KV.put("project:" + id, JSON.stringify(p));
       if ((p.published || p.preview) && p.slug) await env.YIRI_KV.put("site:" + p.slug, p.html);
@@ -1951,4 +2056,20 @@ async function generateUniqueVisual(env, kit, prompt, name, openaiKey) {
 }
 
 
+function qualitySelfTest() {
+  const results = [];
+  function check(name, cond) { results.push({ name: name, ok: !!cond }); }
+  check("mojibake_simple", repairMojibake("\u00C3\u00A9t\u00C3\u00A9") === "été");
+  check("mojibake_cp1252", repairMojibake("\u00E2\u20AC\u2122") === "’");
+  check("mojibake_double", repairMojibake("\u00C3\u0192\u00C2\u00A9") === "é");
+  check("mojibake_mixed", repairMojibake("été et \u00C3\u00A9cole") === "été et école");
+  check("espaces_ponctuation", normalizeFrench("L’essentiel,  bien fait.") === "L’essentiel, bien fait.");
+  check("accord_francais", applyLTMatch("Les enfants joue.", [{ offset: 12, length: 4, replacements: [{ value: "jouent" }], rule: { id: "ACCORD_SUJET_VERBE", issueType: "uncategorized" } }]).text === "Les enfants jouent.");
+  check("style_non_applique", applyLTMatch("Un très bon choix.", [{ offset: 3, length: 4, replacements: [{ value: "excellent" }], rule: { id: "STYLE", issueType: "style" } }]).count === 0);
+  check("nom_propre_preserve", applyLTMatch("Ouedraogo arrive.", [{ offset: 0, length: 9, replacements: [{ value: "Ouédraogo" }], rule: { id: "ORTHO", issueType: "misspelling" } }]).count === 0);
+  check("encodage_refuse", qualityGateHtml("<html><body><p>\u00C3\u00A9t\u00C3\u00A9</p></body></html>").ok === false);
+  check("html_sain_accepte", qualityGateHtml("<html><body><p>été</p></body></html>").ok === true);
+  return { ok: results.every(function (r) { return r.ok; }), tests: results };
+}
+export { qualitySelfTest };
 export default { async fetch(request, env, ctx) { return handleFetch(request, env, ctx); } };
