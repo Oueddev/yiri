@@ -178,12 +178,12 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.8.1";
-const YIRI_BUILD = "verrou-qualite-strict";
+const YIRI_VERSION = "0.8.2";
+const YIRI_BUILD = "verrou-qualite-strict-v2";
 const CP1252_BYTES = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
 const MOJIBAKE_CONT = "\\u0080-\\u00BF\\u0152\\u0153\\u0160\\u0161\\u0178\\u017D\\u017E\\u0192\\u02C6\\u02DC\\u2013-\\u203A\\u20AC\\u2122";
-const MOJIBAKE_DETECT = new RegExp("[\\u00C2-\\u00F4][" + MOJIBAKE_CONT + "]");
-const MOJIBAKE_RUN = new RegExp("[\\u00C2-\\u00F4][" + MOJIBAKE_CONT + "]{1,3}", "g");
+const MOJIBAKE_DETECT = new RegExp("[\\u00C2-\\u00C5\\u00E2\\u00F0][" + MOJIBAKE_CONT + "]");
+const MOJIBAKE_RUN = new RegExp("[\\u00C2-\\u00C5\\u00E2\\u00F0][" + MOJIBAKE_CONT + "]{1,3}", "g");
 function hasMojibake(value) { return MOJIBAKE_DETECT.test(String(value ?? "")); }
 function repairMojibake(value) {
   let out = String(value ?? "");
@@ -224,6 +224,7 @@ function ltReplacement(text, m) {
   if (!repl || repl.length > 160 || repl === text.substr(m.offset, m.length)) return null;
   const token = text.substr(m.offset, m.length);
   if (!token.trim()) return null;
+  if (token.trim() === "&" && /^et$/i.test(repl.trim())) return null;
   if (type === "misspelling" && /^[A-ZÀ-ÖØ-Þ]/.test(token)) return null;
   if (/^(?:yiri|treblo|ouagadougou|ouédraogo|ouedraogo|burkina|faso|éduquons|eduquons)$/i.test(token.replace(/[^\p{L}-]/gu, ""))) return null;
   return { offset: m.offset, length: m.length, value: repl, rule: rule.id || "", old: token };
@@ -2066,6 +2067,7 @@ function qualitySelfTest() {
   check("espaces_ponctuation", normalizeFrench("L’essentiel,  bien fait.") === "L’essentiel, bien fait.");
   check("accord_francais", applyLTMatch("Les enfants joue.", [{ offset: 12, length: 4, replacements: [{ value: "jouent" }], rule: { id: "ACCORD_SUJET_VERBE", issueType: "uncategorized" } }]).text === "Les enfants jouent.");
   check("style_non_applique", applyLTMatch("Un très bon choix.", [{ offset: 3, length: 4, replacements: [{ value: "excellent" }], rule: { id: "STYLE", issueType: "style" } }]).count === 0);
+  check("perluete_preservee", applyLTMatch("Éducation & transmission", [{ offset: 10, length: 1, replacements: [{ value: "et" }], rule: { id: "PERLUETTE", issueType: "typographical" } }]).count === 0);
   check("nom_propre_preserve", applyLTMatch("Ouedraogo arrive.", [{ offset: 0, length: 9, replacements: [{ value: "Ouédraogo" }], rule: { id: "ORTHO", issueType: "misspelling" } }]).count === 0);
   check("encodage_refuse", qualityGateHtml("<html><body><p>\u00C3\u00A9t\u00C3\u00A9</p></body></html>").ok === false);
   check("html_sain_accepte", qualityGateHtml("<html><body><p>été</p></body></html>").ok === true);
