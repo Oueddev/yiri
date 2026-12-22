@@ -1746,7 +1746,7 @@ async function validateProvider(provider, key, email, authType) {
 }
 
 // --- coffre administrateur unique (cles fournisseurs chiffrees AES-GCM) ---
-const VAULT_PROVIDERS = ["zai", "openrouter", "gemini", "openai", "deepseek", "qwen"];
+const VAULT_PROVIDERS = ["zai", "openrouter", "gemini", "openai", "deepseek", "qwen", "tavily"];
 const VAULT_TOKEN_SHA256 = "f736ba3ac73fef7872a3abccb8772ff18c77f8d519d5a9f953a8a0b9e367993c";
 async function vaultSha256Hex(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s)));
@@ -1777,6 +1777,12 @@ async function validateVaultKey(provider, key) {
       if (r.status === 200) return { ok: true, label: "Google Gemini" };
       if (r.status === 400 || r.status === 401 || r.status === 403) return { error: "Cle Gemini refusee (" + r.status + ")." };
       return { error: "Gemini : reponse " + r.status + "." };
+    }
+    if (provider === "tavily") {
+      const r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + k }, body: JSON.stringify({ query: "test de connexion", max_results: 1 }) });
+      if (r.status === 200) return { ok: true, label: "Tavily Search" };
+      if (r.status === 401 || r.status === 403) return { error: "Cle Tavily refusee (" + r.status + ")." };
+      return { error: "Tavily : reponse " + r.status + "." };
     }
     if (provider === "openai") {
       const r = await fetch("https://api.openai.com/v1/models", { headers: { authorization: "Bearer " + k } });
@@ -2155,6 +2161,18 @@ async function geminiGroundedResearch(env, prompt, queries) {
   out.note = "ok " + (out.sources.length) + " sources, " + out.summary.length + " car.";
   return out;
 }
+async function tavilySearch(env, q, limit) {
+  try {
+    var key = "";
+    try { key = await getVaultKey(env, "tavily"); } catch (e) { key = ""; }
+    if (!key) return { items: [], status: 0, err: "nokey" };
+    var r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ query: q, max_results: Math.max(1, Math.min(limit || 6, 10)), search_depth: "basic", include_answer: false }) });
+    if (!r.ok) return { items: [], status: r.status, err: "http" };
+    var j = await r.json().catch(function () { return {}; });
+    var items = (j.results || []).map(function (x) { return { title: String(x.title || "").slice(0, 140), snippet: String(x.content || "").slice(0, 400), url: String(x.url || "") }; }).filter(function (x) { return x.url; });
+    return { items: items, status: 200, err: "" };
+  } catch (e) { return { items: [], status: 0, err: String(e && e.message || e).slice(0, 60) }; }
+}
 async function researchWeb(prompt, env) {
   const queries = researchQueries(prompt);
   const out = { query: queries.join(" | "), summary: "", sources: [], phones: [], place: null, engine: "", social: [], diag: [], time: now() };
@@ -2165,9 +2183,9 @@ async function researchWeb(prompt, env) {
   const engines = new Set();
   const diag = [];
   const collect = async function (q) {
-    var r = await ddgSearch(q, 6).catch(function () { return []; });
-    diag.push("duckduckgo:" + r.length);
-    if (r.length) engines.add("duckduckgo");
+    var r = [];
+    if (env) { try { var tv = await tavilySearch(env, q, 6); r = tv.items || []; diag.push("tavily:" + r.length + "@" + tv.status + (tv.err ? " " + tv.err : "")); if (r.length) engines.add("tavily"); } catch (e) { diag.push("tavily:err"); } }
+    if (!r.length) { r = await ddgSearch(q, 6).catch(function () { return []; }); diag.push("duckduckgo:" + r.length); if (r.length) engines.add("duckduckgo"); }
     if (!r.length) { var b = await bingRssSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = b.items || []; diag.push("bing-rss:" + r.length + "@" + b.status + " len" + b.len + " «" + (b.head||"").slice(0,70) + "» " + (b.err||"")); if (r.length) engines.add("bing"); }
     if (!r.length) { var c2 = await mojeekSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = c2.items || []; diag.push("mojeek:" + r.length + "@" + c2.status); if (r.length) engines.add("mojeek"); }
     if (!r.length) { var y = await yahooSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = y.items || []; diag.push("yahoo:" + r.length + "@" + y.status + " len" + y.len + " «" + (y.head||"").slice(0,70) + "» " + (y.err||"")); if (r.length) engines.add("yahoo"); }
