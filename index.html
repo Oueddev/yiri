@@ -181,6 +181,15 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.035em;margin:0}h1{font-size
 @media (max-width:640px){#workPanel{padding:15px 13px 13px;border-radius:23px}#workPanel .work-head{gap:10px}.work-orb{width:36px;height:36px;border-radius:14px}.work-title{font-size:16.5px}.work-sub{font-size:11.5px}#workPanel .work-elapsed,#editWork .work-elapsed{padding:4px 7px;font-size:11px}.wstep{grid-template-columns:12px 32px minmax(0,1fr) 18px;gap:8px;padding:9px}.wstep .wavatar{width:31px;height:33px}.wstep .wavatar img.mascot{width:28px;height:31px}.wstep .wrole{display:none}}
 @media (prefers-reduced-motion:reduce){#workPanel::before,.work-progress span,.work-kicker i,.wstep .wdot{animation:none!important}.wstep{transition:none!important}}
 </style>
+<style id="yiriCmdStyle">
+.cmd-box{margin:8px 0 4px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:6px;background:rgba(10,15,32,.72)}
+.cmd-cat{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 8px 4px}
+.cmd-item{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;background:transparent;border:0;color:var(--text);padding:7px 8px;border-radius:10px;cursor:pointer;font:inherit}
+.cmd-item:hover,.cmd-item:focus{background:rgba(124,92,255,.18);outline:none}
+.cmd-item b{color:#8BC7FF;font-weight:600;font-size:13.5px;white-space:nowrap}
+.cmd-item span{color:var(--muted);font-size:12.5px}
+.cmd-close{float:right;background:transparent;border:0;color:var(--muted);font-size:12px;cursor:pointer;padding:4px 8px}
+</style>
 </head>
 <body>
 <div class="app">
@@ -322,9 +331,11 @@ function renderAtelier(){
         <p class="sub">Décris ton idée. Naya te pose quelques questions, puis l'équipe construit.</p>
         <form class="composer" id="promptForm">
           <textarea id="promptInput" maxlength="2500" rows="4" placeholder="Décris ton site ou ton idée…&#10;Ex. un site pour mon restaurant : nom, menu, histoire, contact." required></textarea>
+          <div class="cmd-box" id="cmdBox" hidden></div>
           <div class="photo-strip" id="photoStrip"></div>
           <div class="composer-bar">
             <div class="composer-tools">
+              <button type="button" class="tool-btn" id="cmdBtn" aria-expanded="false">/ Commandes</button>
               <label class="tool-btn" for="photoInput">${icon('cloud',15)} Joindre des images</label><input type="file" id="photoInput" accept="image/*" multiple hidden>
               <span class="composer-hint" id="photoHint">Documents ou images à analyser (facultatif). Ils servent de références et ne sont pas recopiés dans le site.</span>
             </div>
@@ -656,6 +667,21 @@ $('#bellBtn').onclick=()=>toast('Aucune nouvelle notification. Tout est à jour.
 window.addEventListener('hashchange',applyHash);
 $('#mainNav a, .brand').forEach(a=>{ a.addEventListener('click',e=>{ const target=a.getAttribute('href'); if(!target) return; e.preventDefault(); if(location.hash===target) applyHash(); else location.hash=target; }); });
 (async function init(){ await Promise.all([loadProjects(),refreshQuota()]); renderRecent(); applyHash(); })();
+</script>
+<script id="yiriCmdScript">
+(function(){
+ var CMDS=[["debug","Code & technique","Trouve le bug et explique l'erreur."],["refactor","Code & technique","Nettoie le code sans changer son comportement."],["shipit","Code & technique","Passe un code brouillon en version production."],["architect","Code & technique","Conçoit la structure avant la première ligne."],["convert","Code & technique","Réécrit le code dans un autre langage."],["automate","Code & technique","Transforme une tâche manuelle en script."],["testit","Code & technique","Écrit les tests qui prouvent que ça marche."],["scaffold","Code & technique","Met en place toute l'arborescence du projet."],["optimize","Code & technique","Accélère le code sans rien casser."],["apibuild","Code & technique","Crée une API depuis une description simple."],["viral","Créativité & contenu","Réécrit pour maximiser le partage."],["hooks10","Créativité & contenu","Dix accroches d'ouverture sur un sujet."],["storysell","Créativité & contenu","Transforme un message plat en histoire."],["remix","Créativité & contenu","Fusionne deux idées qui n'ont rien à voir."],["angles","Créativité & contenu","Dix façons différentes d'aborder le sujet."],["cliffhanger","Créativité & contenu","Une fin qui donne envie de la suite."],["captionme","Créativité & contenu","Des légendes qui font vraiment commenter."],["polarize","Créativité & contenu","Rend ta prise de position assez tranchée."],["banger","Créativité & contenu","Transforme une phrase plate en punchline."],["thumbnail","Créativité & contenu","Un titre pensé pour déclencher le clic."],["redteam","Analyse & stratégie","Démonte ton idée pour trouver les failles."],["pareto","Analyse & stratégie","Les 20 % d'actions qui font 80 % du résultat."],["swot","Analyse & stratégie","Forces, faiblesses, opportunités, menaces."],["wargame","Analyse & stratégie","Simule la réaction de tes concurrents."],["premortem","Analyse & stratégie","Imagine l'échec et remonte aux causes."],["leverage","Analyse & stratégie","Le seul mouvement qui change tout le reste."],["audit","Analyse & stratégie","Passe ton travail au crible et signale tout."],["bottleneck","Analyse & stratégie","Trouve ce qui ralentit tout le système."],["scenario","Analyse & stratégie","Déroule plusieurs futurs possibles."],["tradeoff","Analyse & stratégie","Rend visible ce que chaque choix coûte."]];
+ var CATS=["Code & technique","Créativité & contenu","Analyse & stratégie"];
+ function fill(box){ var html='<button type="button" class="cmd-close" id="cmdClose">Fermer</button>'; CATS.forEach(function(cat){ html+='<div class="cmd-cat">'+cat+'</div>'; CMDS.filter(function(c){return c[1]===cat;}).forEach(function(c){ html+='<button type="button" class="cmd-item" data-cmd="'+c[0]+'"><b>/'+c[0]+'</b><span>'+c[2].replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</span></button>'; }); }); box.innerHTML=html; }
+ document.addEventListener("click", function(e){
+   var t=e.target; if(!t||!t.closest) return;
+   var btn=t.closest("#cmdBtn");
+   if(btn){ var box=document.getElementById("cmdBox"); if(!box) return; if(box.hidden){ if(!box.innerHTML) fill(box); box.hidden=false; btn.setAttribute("aria-expanded","true"); } else { box.hidden=true; btn.setAttribute("aria-expanded","false"); } return; }
+   if(t.closest("#cmdClose")){ var b1=document.getElementById("cmdBox"); if(b1) b1.hidden=true; return; }
+   var it=t.closest(".cmd-item[data-cmd]");
+   if(it){ var ta=document.getElementById("promptInput"); if(!ta) return; var cur=ta.value.trim(); var name=it.getAttribute("data-cmd"); var rest=(cur.charAt(0)==="/")?cur.replace(/^\/[a-zA-Z0-9]+\s*/,""):cur; ta.value="/"+name+(rest?" "+rest:" "); ta.dispatchEvent(new Event("input",{bubbles:true})); ta.focus(); var box2=document.getElementById("cmdBox"); if(box2) box2.hidden=true; }
+ });
+})();
 </script>
 </body>
 </html>
