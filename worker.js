@@ -186,8 +186,8 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.2";
-const YIRI_BUILD = "serper-recherche-v11";
+const YIRI_VERSION = "0.9.3";
+const YIRI_BUILD = "cles-multiples-v12";
 const CP1252_BYTES = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
 const MOJIBAKE_CONT = "\\u0080-\\u00BF\\u0152\\u0153\\u0160\\u0161\\u0178\\u017D\\u017E\\u0192\\u02C6\\u02DC\\u2013-\\u203A\\u20AC\\u2122";
 const MOJIBAKE_DETECT = new RegExp("[\\u00C2-\\u00C5\\u00E2\\u00F0][" + MOJIBAKE_CONT + "]");
@@ -359,23 +359,38 @@ function attachmentsShouldAppearInSite(prompt) {
   return explicit.test(t);
 }
 
-async function getVaultKey(env, provider) {
+async function vaultRecords(env, provider) {
   try {
+    const list = await env.YIRI_KV.get("vault:" + provider + ":list", "json");
+    if (Array.isArray(list) && list.length) return list.filter(function (r) { return r && r.ct && r.iv; });
     const rec = await env.YIRI_KV.get("vault:" + provider, "json");
-    if (!rec) return "";
-    return await decryptSecret(rec, env);
-  } catch (e) { return ""; }
+    return (rec && rec.ct && rec.iv) ? [rec] : [];
+  } catch (e) { return []; }
+}
+async function getVaultKeys(env, provider) {
+  const out = [];
+  try {
+    const recs = await vaultRecords(env, provider);
+    for (const rec of recs) {
+      try { const k = await decryptSecret(rec, env); if (k && out.indexOf(k) < 0) out.push(k); } catch (e) {}
+    }
+  } catch (e) {}
+  return out;
+}
+async function getVaultKey(env, provider) {
+  const ks = await getVaultKeys(env, provider);
+  return ks[0] || "";
 }
 async function getModelFor(env, client) {
   const providers = [];
-  const zk = await getVaultKey(env, "zai");
-  if (zk) providers.push({ type: "zai", key: zk, label: "Z.ai GLM-4.7-Flash", model: "glm-4.7-flash" });
-  const gk = await getVaultKey(env, "gemini");
-  if (gk) providers.push({ type: "gemini", key: gk, label: "Google Gemini Flash", model: "gemini-flash-latest" });
-  const ok = await getVaultKey(env, "openrouter");
-  if (ok) providers.push({ type: "openrouter", key: ok, label: "OpenRouter Free", model: "openrouter/free" });
+  const zks = await getVaultKeys(env, "zai");
+  zks.forEach(function (k, i) { providers.push({ type: "zai", key: k, label: "Z.ai GLM-4.7-Flash" + (i ? " (cle " + (i + 1) + ")" : ""), model: "glm-4.7-flash" }); });
+  const gks = await getVaultKeys(env, "gemini");
+  gks.forEach(function (k, i) { providers.push({ type: "gemini", key: k, label: "Google Gemini Flash" + (i ? " (cle " + (i + 1) + ")" : ""), model: "gemini-flash-latest" }); });
+  const oks = await getVaultKeys(env, "openrouter");
+  oks.forEach(function (k, i) { providers.push({ type: "openrouter", key: k, label: "OpenRouter Free" + (i ? " (cle " + (i + 1) + ")" : ""), model: "openrouter/free" }); });
   const rec = await env.YIRI_KV.get("cred:" + client + ":openrouter", "json");
-  if (rec) { try { const key = await decryptSecret(rec, env); if (key && key !== ok) providers.push({ type: "openrouter", key: key, label: "OpenRouter (compte client)", model: "openrouter/free" }); } catch (e) {} }
+  if (rec) { try { const key = await decryptSecret(rec, env); if (key && oks.indexOf(key) < 0) providers.push({ type: "openrouter", key: key, label: "OpenRouter (compte client)", model: "openrouter/free" }); } catch (e) {} }
   if (env.AI) providers.push({ type: "workers-ai", label: "Workers AI (gratuit)" });
   if (providers.length > 1) return { type: "router", label: providers.map(function (p) { return p.label; }).join(" → "), providers: providers };
   if (providers.length === 1) return providers[0];
@@ -1911,7 +1926,7 @@ function loadStatus(){
   if(!TOKEN){document.getElementById("warn").style.display="block";document.getElementById("btn").disabled=true;return;}
   fetch(API+"/api/vault/status",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:TOKEN})}).then(function(r){return r.json();}).then(function(d){
     if(!d.ok){document.getElementById("warn").style.display="block";document.getElementById("warn").textContent=(d.error||"Lien invalide")+" - ouvre cette page depuis le lien exact recu.";document.getElementById("btn").disabled=true;return;}
-    (d.keys||[]).forEach(function(k){if(k.connected){setState(k.provider,"on","Connectee \u00b7 \u2022\u2022\u2022\u2022"+k.last4);document.getElementById("card-"+k.provider).classList.add("done");}});
+    (d.keys||[]).forEach(function(k){if(k.connected){setState(k.provider,"on","Connectee \u00b7 \u2022\u2022\u2022\u2022"+k.last4+(k.count>1?" ("+k.count+" cles)":""));document.getElementById("card-"+k.provider).classList.add("done");}});
   }).catch(function(){msg("Verification de l'etat impossible pour le moment.","bad");});
 }
 document.getElementById("btn").addEventListener("click",function(){
@@ -1924,7 +1939,7 @@ document.getElementById("btn").addEventListener("click",function(){
     if(!d.ok){msg(d.error||"Enregistrement refuse.","bad");return;}
     var okc=0,ko=0;
     (d.results||[]).forEach(function(x){
-      if(x.ok){okc++;setState(x.provider,"on","Enregistree \u00b7 \u2022\u2022\u2022\u2022"+x.last4);document.getElementById("k-"+x.provider).value="";document.getElementById("card-"+x.provider).classList.add("done");}
+      if(x.ok){okc++;setState(x.provider,"on","Enregistree \u00b7 \u2022\u2022\u2022\u2022"+x.last4+(x.count>1?" ("+x.count+" cles)":""));document.getElementById("k-"+x.provider).value="";document.getElementById("card-"+x.provider).classList.add("done");}
       else{ko++;setState(x.provider,"err",x.error||"Refusee.");}
     });
     if(ko===0){msg(okc+" cle"+(okc>1?"s":"")+" enregistree"+(okc>1?"s":"")+" et chiffree"+(okc>1?"s":"")+".","good");}
@@ -1977,8 +1992,10 @@ async function handleFetch(request, env, ctx) {
       if (!(await vaultTokenOk(String(b.token || "")))) return err("Lien invalide ou expire.", 403);
       const keys = [];
       for (const p of VAULT_PROVIDERS) {
-        const rec = await env.YIRI_KV.get("vault:" + p, "json");
-        keys.push(rec ? { provider: p, connected: true, label: rec.label, last4: rec.last4, createdAt: rec.createdAt, updatedAt: rec.updatedAt || rec.createdAt } : { provider: p, connected: false });
+        const recs = await vaultRecords(env, p);
+        if (!recs.length) { keys.push({ provider: p, connected: false }); continue; }
+        const first = recs[0];
+        keys.push({ provider: p, connected: true, label: first.label, last4: first.last4, createdAt: first.createdAt, updatedAt: first.updatedAt || first.createdAt, count: recs.length, last4s: recs.map(function (r) { return r.last4 || ""; }) });
       }
       return json({ ok: true, keys: keys });
     }
@@ -1997,8 +2014,18 @@ async function handleFetch(request, env, ctx) {
         if (check.error) { results.push({ provider: provider, ok: false, error: check.error }); continue; }
         const enc = await encryptSecret(key, env);
         const rec = { iv: enc.iv, ct: enc.ct, provider: provider, label: check.label, last4: key.slice(-4), createdAt: now(), updatedAt: now(), endpoint: check.endpoint || null };
-        await env.YIRI_KV.put("vault:" + provider, JSON.stringify(rec));
-        results.push({ provider: provider, ok: true, label: rec.label, last4: rec.last4 });
+        const existing = await vaultRecords(env, provider);
+        const next = []; let replaced = false;
+        for (const old of existing) {
+          let same = false;
+          try { same = (await decryptSecret(old, env)) === key; } catch (e) {}
+          if (same) { rec.createdAt = old.createdAt || rec.createdAt; next.push(rec); replaced = true; } else next.push(old);
+        }
+        if (!replaced) next.push(rec);
+        const capped = next.slice(-10);
+        await env.YIRI_KV.put("vault:" + provider + ":list", JSON.stringify(capped));
+        try { await env.YIRI_KV.put("vault:" + provider, JSON.stringify(capped[0])); } catch (e) {}
+        results.push({ provider: provider, ok: true, label: rec.label, last4: rec.last4, count: capped.length, replaced: replaced });
       }
       if (!results.length) return err("Aucune cle fournie.");
       return json({ ok: true, results: results });
@@ -2009,6 +2036,7 @@ async function handleFetch(request, env, ctx) {
       const provider = String(b.provider || "");
       if (!VAULT_PROVIDERS.includes(provider)) return err("Fournisseur inconnu.");
       await env.YIRI_KV.delete("vault:" + provider);
+      await env.YIRI_KV.delete("vault:" + provider + ":list");
       return json({ ok: true });
     }
     if (path === "/api/keys" && request.method === "GET") {
@@ -2140,8 +2168,8 @@ function researchQueries(prompt) {
 }
 async function geminiGroundedResearch(env, prompt, queries) {
   var out = { summary: "", sources: [], phones: [], social: [], place: null, note: "" };
-  var key = null; try { key = await getVaultKey(env, "gemini"); } catch (e) {}
-  if (!key) { out.note = "aucune cle gemini"; return out; }
+  var gkeys = []; try { gkeys = await getVaultKeys(env, "gemini"); } catch (e) { gkeys = []; }
+  if (!gkeys.length) { out.note = "aucune cle gemini"; return out; }
   var ask = "Recherche sur le web les informations RÉELLES et vérifiables sur le sujet suivant, pour construire son site vitrine : " + String(prompt).slice(0, 700) + "\n\n";
   if (queries && queries.length) ask += "Requêtes indicatives : " + queries.slice(0, 4).join(" ; ") + "\n\n";
   ask += "Réponds UNIQUEMENT par un objet JSON valide, sans texte avant ni après, avec cette forme exacte :\n" +
@@ -2149,7 +2177,11 @@ async function geminiGroundedResearch(env, prompt, queries) {
     "RÈGLES STRICTES : n'invente aucun chiffre, prix, horaire, numéro, adresse, note ou avis. Si une information n'est pas confirmée par une source trouvée, mets-la dans a_confirmer. Les liens doivent être des adresses réellement trouvées. Maximum 5 liens.";
   var body = { contents: [{ role: "user", parts: [{ text: ask }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2, maxOutputTokens: 1400 } };
   var cands = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-3.5-flash", "gemini-2.5-flash-lite"]; var r = null; var lastTxt = "";
-  for (var ci = 0; ci < cands.length; ci++) { r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + cands[ci] + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) }); if (r.ok) break; lastTxt = await r.text().catch(function () { return ""; }); if (r.status !== 404) break; }
+  for (var gki = 0; gki < gkeys.length; gki++) {
+    for (var ci = 0; ci < cands.length; ci++) { r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + cands[ci] + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": gkeys[gki] }, body: JSON.stringify(body) }); if (r.ok) break; lastTxt = await r.text().catch(function () { return ""; }); if (r.status !== 404) break; }
+    if (r.ok) break;
+    if (r.status !== 429 && r.status !== 403 && r.status !== 401) break;
+  }
   if (!r.ok) { out.note = "http " + r.status + " " + String(lastTxt).slice(0, 160); return out; }
   if (!r.ok) { var tt = await r.text().catch(function () { return ""; }); out.note = "http " + r.status + " " + String(tt).slice(0, 160); return out; }
   var j = await r.json();
@@ -2179,44 +2211,59 @@ async function geminiGroundedResearch(env, prompt, queries) {
   return out;
 }
 async function braveApiSearch(env, q, limit) {
-  try {
-    var key = "";
-    try { key = await getVaultKey(env, "brave"); } catch (e) { key = ""; }
-    if (!key) return { items: [], status: 0, err: "nokey" };
-    var n = Math.max(1, Math.min(limit || 6, 10));
-    var r = await fetch("https://api.search.brave.com/res/v1/web/search?q=" + encodeURIComponent(q) + "&count=" + n, { headers: { "x-subscription-token": key, accept: "application/json" } });
-    if (!r.ok) return { items: [], status: r.status, err: "http" };
-    var j = await r.json().catch(function () { return {}; });
-    var list = (j.web && j.web.results) || [];
-    var items = list.map(function (x) { return { title: String(x.title || "").slice(0, 140), snippet: String(x.description || "").slice(0, 400), url: String(x.url || "") }; }).filter(function (x) { return x.url; });
-    return { items: items, status: 200, err: "" };
-  } catch (e) { return { items: [], status: 0, err: String(e && e.message || e).slice(0, 60) }; }
+  var keys = [];
+  try { keys = await getVaultKeys(env, "brave"); } catch (e) { keys = []; }
+  if (!keys.length) return { items: [], status: 0, err: "nokey" };
+  var last = { items: [], status: 0, err: "nokey" };
+  for (var ki = 0; ki < keys.length; ki++) {
+    try {
+      var key = keys[ki];
+      var n = Math.max(1, Math.min(limit || 6, 10));
+      var r = await fetch("https://api.search.brave.com/res/v1/web/search?q=" + encodeURIComponent(q) + "&count=" + n, { headers: { "x-subscription-token": key, accept: "application/json" } });
+      if (!r.ok) { last = { items: [], status: r.status, err: "http" }; continue; }
+      var j = await r.json().catch(function () { return {}; });
+      var list = (j.web && j.web.results) || [];
+      var items = list.map(function (x) { return { title: String(x.title || "").slice(0, 140), snippet: String(x.description || "").slice(0, 400), url: String(x.url || "") }; }).filter(function (x) { return x.url; });
+      return { items: items, status: 200, err: "" };
+    } catch (e) { last = { items: [], status: 0, err: String(e && e.message || e).slice(0, 60) }; }
+  }
+  return last;
 }
 async function serperSearch(env, q, limit) {
-  try {
-    var key = "";
-    try { key = await getVaultKey(env, "serper"); } catch (e) { key = ""; }
-    if (!key) return { items: [], status: 0, err: "nokey" };
-    var sn = Math.max(1, Math.min(limit || 6, 10));
-    var sr = await fetch("https://google.serper.dev/search", { method: "POST", headers: { "X-API-KEY": key, "content-type": "application/json" }, body: JSON.stringify({ q: q, num: sn }) });
-    if (!sr.ok) return { items: [], status: sr.status, err: "http" };
-    var sj = await sr.json().catch(function () { return {}; });
-    var sl = sj.organic || [];
-    var sitems = sl.map(function (x) { return { title: String(x.title || "").slice(0, 140), snippet: String(x.snippet || "").slice(0, 400), url: String(x.link || "") }; }).filter(function (x) { return x.url; });
-    return { items: sitems, status: 200, err: "" };
-  } catch (e) { return { items: [], status: 0, err: String(e && e.message || e).slice(0, 60) }; }
+  var keys = [];
+  try { keys = await getVaultKeys(env, "serper"); } catch (e) { keys = []; }
+  if (!keys.length) return { items: [], status: 0, err: "nokey" };
+  var last = { items: [], status: 0, err: "nokey" };
+  for (var ki = 0; ki < keys.length; ki++) {
+    try {
+      var key = keys[ki];
+      var sn = Math.max(1, Math.min(limit || 6, 10));
+      var sr = await fetch("https://google.serper.dev/search", { method: "POST", headers: { "X-API-KEY": key, "content-type": "application/json" }, body: JSON.stringify({ q: q, num: sn }) });
+      if (!sr.ok) { last = { items: [], status: sr.status, err: "http" }; continue; }
+      var sj = await sr.json().catch(function () { return {}; });
+      var sl = sj.organic || [];
+      var sitems = sl.map(function (x) { return { title: String(x.title || "").slice(0, 140), snippet: String(x.snippet || "").slice(0, 400), url: String(x.link || "") }; }).filter(function (x) { return x.url; });
+      return { items: sitems, status: 200, err: "" };
+    } catch (e) { last = { items: [], status: 0, err: String(e && e.message || e).slice(0, 60) }; }
+  }
+  return last;
 }
 async function tavilySearch(env, q, limit) {
-  try {
-    var key = "";
-    try { key = await getVaultKey(env, "tavily"); } catch (e) { key = ""; }
-    if (!key) return { items: [], status: 0, err: "nokey" };
-    var r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ query: q, max_results: Math.max(1, Math.min(limit || 6, 10)), search_depth: "basic", include_answer: false }) });
-    if (!r.ok) return { items: [], status: r.status, err: "http" };
-    var j = await r.json().catch(function () { return {}; });
-    var items = (j.results || []).map(function (x) { return { title: String(x.title || "").slice(0, 140), snippet: String(x.content || "").slice(0, 400), url: String(x.url || "") }; }).filter(function (x) { return x.url; });
-    return { items: items, status: 200, err: "" };
-  } catch (e) { return { items: [], status: 0, err: String(e && e.message || e).slice(0, 60) }; }
+  var keys = [];
+  try { keys = await getVaultKeys(env, "tavily"); } catch (e) { keys = []; }
+  if (!keys.length) return { items: [], status: 0, err: "nokey" };
+  var last = { items: [], status: 0, err: "nokey" };
+  for (var ki = 0; ki < keys.length; ki++) {
+    try {
+      var key = keys[ki];
+      var r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ query: q, max_results: Math.max(1, Math.min(limit || 6, 10)), search_depth: "basic", include_answer: false }) });
+      if (!r.ok) { last = { items: [], status: r.status, err: "http" }; continue; }
+      var j = await r.json().catch(function () { return {}; });
+      var items = (j.results || []).map(function (x) { return { title: String(x.title || "").slice(0, 140), snippet: String(x.content || "").slice(0, 400), url: String(x.url || "") }; }).filter(function (x) { return x.url; });
+      return { items: items, status: 200, err: "" };
+    } catch (e) { last = { items: [], status: 0, err: String(e && e.message || e).slice(0, 60) }; }
+  }
+  return last;
 }
 async function researchWeb(prompt, env) {
   const queries = researchQueries(prompt);
