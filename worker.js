@@ -139,6 +139,19 @@ function themeFor(seed) {
   const i = ICONS[(h >> 9) % ICONS.length];
   return { palette: p, fonts: f, layout: l, iconFamily: i };
 }
+function palettePenalty(p, prompt) {
+  const text = String(prompt || "").toLowerCase();
+  const wantsDark = /(?:sombre|nuit|noir|dark|minuit|obscur|t[eé]n[eè]bres)/i.test(text);
+  const dark = isDark(p[1]);
+  const c1 = hexToHsl(p[5]), c2 = hexToHsl(p[6]);
+  const d = Math.abs(c1[0] - c2[0]) % 360; const gap = Math.min(d, 360 - d);
+  let pen = 0;
+  if (dark && !wantsDark) pen += 6;
+  if (!dark && wantsDark) pen += 2;
+  if (gap < 35) pen += 3; else if (gap < 50) pen += 1;
+  if (dark && /abysse|forêt carbonisée|encre et néon/i.test(p[0]) && !wantsDark) pen += 4;
+  return pen;
+}
 function themeMeta(t) { return { paletteName: t.palette[0], bg: t.palette[1], surface: t.palette[2], ink: t.palette[3], muted: t.palette[4], accent: t.palette[5], accent2: t.palette[6], display: t.fonts[0], body: t.fonts[1], layout: t.layout[0], iconFamily: t.iconFamily }; }
 
 function inferName(prompt) {
@@ -209,10 +222,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.56";
+const YIRI_VERSION = "0.9.57";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v65";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v66";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1271,7 +1284,46 @@ async function enforceProjectQuality(env, client, p) {
 
 function hexToHsl(hex) { let h = String(hex || "").replace("#", ""); if (h.length === 3) h = h.split("").map(function (c) { return c + c; }).join(""); if (h.length !== 6) return [220, 70, 50]; const r = parseInt(h.slice(0, 2), 16) / 255, g = parseInt(h.slice(2, 4), 16) / 255, b = parseInt(h.slice(4, 6), 16) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let hh = 0, ss = 0; if (mx !== mn) { const d = mx - mn; ss = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); if (mx === r) hh = ((g - b) / d + (g < b ? 6 : 0)); else if (mx === g) hh = (b - r) / d + 2; else hh = (r - g) / d + 4; hh *= 60; } return [hh, ss * 100, l * 100]; }
 function hslToHex(h, s, l) { h = ((h % 360) + 360) % 360; s = Math.max(0, Math.min(100, s)) / 100; l = Math.max(0, Math.min(100, l)) / 100; const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m0 = l - c / 2; let r = 0, g = 0, b = 0; if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; } const f = function (v) { const q = Math.round((v + m0) * 255).toString(16); return q.length < 2 ? "0" + q : q; }; return "#" + f(r) + f(g) + f(b); }
-function neonExtras(a1, a2, dark) { const c1 = hexToHsl(a1), c2 = hexToHsl(a2); const h1 = c1[0], h2 = c2[0]; const dist = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); }; let h3; if (dist(h1, h2) < 48) { if (h1 >= 70 && h1 <= 200) h3 = 32; else if (h1 >= 200 && h1 <= 295) h3 = 28; else h3 = 214; } else { const cand1 = (h1 + 150) % 360, cand2 = (h1 + 210) % 360; h3 = dist(cand1, h2) >= dist(cand2, h2) ? cand1 : cand2; if (dist(h3, h1) < 45) h3 = (h1 + 180) % 360; } return { neon: hslToHex(h3, 100, dark ? 74 : 64), neon2: hslToHex(h2, 100, dark ? 74 : 64), accent3: hslToHex(h3, 82, dark ? 64 : 42), accent4: hslToHex(h3, 100, dark ? 90 : 92) }; }
+function neonExtras(a1, a2, dark) {
+  const c1 = hexToHsl(a1), c2 = hexToHsl(a2); const h1 = c1[0], h2 = c2[0];
+  const dist = function (a, b) { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+  let h3;
+  if (dist(h1, h2) < 48) {
+    if (h1 >= 70 && h1 <= 200) h3 = 32;
+    else if (h1 >= 200 && h1 <= 295) h3 = 28;
+    else h3 = 214;
+  } else {
+    h3 = (h2 + 42) % 360;
+    if (dist(h3, h1) < 40) h3 = (h2 + 72) % 360;
+    if (dist(h3, h2) < 25) h3 = (h2 + 56) % 360;
+  }
+  return { neon: hslToHex(h3, 100, dark ? 74 : 64), neon2: hslToHex(h2, 100, dark ? 74 : 64), accent3: hslToHex(h3, 82, dark ? 64 : 42), accent4: hslToHex(h3, 100, dark ? 90 : 92) };
+}
+
+async function describePhotoCaptions(env, photos, prompt, kit) {
+  if (!env || !env.AI || !Array.isArray(photos) || !photos.length) return [];
+  const urls = photos.filter(function (x) { return typeof x === "string" && /^(https:\/\/|data:image\/)/i.test(x); }).slice(0, 8);
+  if (!urls.length) return [];
+  const key = "photocap:" + hashStr(urls.map(function (x) { return String(x).slice(0, 100); }).join("|") + "|" + String((kit && kit.eyebrow) || ""));
+  try { const hit = await env.YIRI_KV.get(key, "json"); if (Array.isArray(hit) && hit.length === photos.length) return hit; } catch (e) {}
+  const out = new Array(photos.length).fill("");
+  const models = ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/meta/llama-4-scout-17b-16e-instruct"];
+  const sys = "Tu prépares les légendes d'un site vitrine. Pour chaque image, dans l'ordre, écris un titre très court en français (2 à 5 mots) décrivant uniquement ce qui est réellement visible. Si tu n'es pas sûr d'un lieu précis, décris simplement le sujet visible (par exemple « Cascade naturelle », « Rochers sculptés », « Vue de paysage »). N'invente aucun nom de lieu. Réponds uniquement par une liste numérotée, une ligne par image, sans texte autour : 1. ... 2. ...";
+  async function batch(start) {
+    const b = urls.slice(start, start + 3); if (!b.length) return; let txt = "";
+    for (const modelName of models) {
+      try { const content = [{ type: "text", text: sys }]; b.forEach(function (url) { content.push({ type: "image_url", image_url: { url: url } }); }); const r = await env.AI.run(modelName, { messages: [{ role: "user", content: content }], max_tokens: 220, temperature: 0.1 }); txt = cleanModelText(r).trim(); if (txt.length > 3) break; } catch (e) { txt = ""; }
+    }
+    if (!txt) return;
+    const re = /^\s*(\d+)[.)\-:]\s*(.+?)\s*$/gm; let m; const found = [];
+    while ((m = re.exec(txt))) found.push([parseInt(m[1], 10) - 1, m[2].replace(/^["'«\s]+|["'»\s]+$/g, "").trim()]);
+    if (found.length) { found.forEach(function (pair) { const idx = start + pair[0]; if (idx < out.length && pair[1]) out[idx] = fixTyposFr(pair[1].slice(0, 58)); }); }
+    else { const lines = txt.split(/\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 2 && x.length < 80; }); b.forEach(function (_, i) { if (lines[i]) out[start + i] = fixTyposFr(lines[i].replace(/^[\-\*\d\.\)\s]+/, "").slice(0, 58)); }); }
+  }
+  const jobs = []; for (let st = 0; st < urls.length; st += 3) jobs.push(batch(st)); await Promise.all(jobs);
+  try { await env.YIRI_KV.put(key, JSON.stringify(out), { expirationTtl: 604800 }); } catch (e) {}
+  return out;
+}
 function fixTyposFr(v) { let t = String(v == null ? "" : v); t = t.replace(/\bDecouvrez\b/g, "Découvrez").replace(/\bdecouvrez\b/g, "découvrez").replace(/\bBeaute\b/g, "Beauté").replace(/\bbeaute\b/g, "beauté").replace(/\bKarfieguela\b/g, "Karfiguéla").replace(/\bFadedougou\b/g, "Fabédougou").replace(/\bTengrela\b/g, "Tengréla").replace(/\bBobo Dioulasso\b/g, "Bobo-Dioulasso"); return t; }
 function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, override){
   const m = (theme && theme.paletteName) ? theme : themeMeta(theme);
@@ -1289,6 +1341,7 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   const O = (override && typeof override === "object") ? override : null;
   if (O) {
     if (Array.isArray(O.features) && O.features.length) C.features = O.features.filter(function(f){ return Array.isArray(f) && f[0] && f[1]; }).slice(0, 4);
+    if (Array.isArray(O.photoCaptions)) C.photoCaptions = O.photoCaptions.map(function(x){ return String(x || "").trim(); }).slice(0, 20);
     if (typeof O.tagline === "string" && O.tagline.trim()) C.tagline = O.tagline.trim();
     if (typeof O.about === "string" && O.about.trim()) C.about = O.about.trim();
     if (typeof O.phone === "string") C.phone = O.phone.trim();
@@ -1318,7 +1371,8 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   const noPhoto = /(?:sans\s+photos?|pas\s+de\s+photos?|aucune\s+photo|photos?\s*[:\-]?\s*non\b|\bnon\s+(?:pour\s+les\s+)?photos?)/i.test(String(prompt || ""));
   const allowPhotos = !noPhoto;
   const pic = function(i){ return own[i] || (own.length ? own[i % own.length] : ("https://images.unsplash.com/" + kit.images[i % kit.images.length] + "?auto=format&fit=crop&w=1600&q=82")); };
-  const alt = function(i){ return (kit.captions[i % kit.captions.length] || name) + " — " + name; };
+  const photoCap = function(i){ const cp = (C && Array.isArray(C.photoCaptions) && C.photoCaptions[i]) ? String(C.photoCaptions[i]).trim() : ""; if (cp) return fixTyposFr(cp.slice(0, 60)); return (kit.captions && kit.captions[i % kit.captions.length]) || ("Photo " + (i + 1)); };
+  const alt = function(i){ return photoCap(i) + " — " + name; };
   const fb = function(i){ return "this.onerror=null;this.src='https://picsum.photos/seed/" + slug + "-sig-" + i + "/1400/1000'"; };
   const features = C.features.slice(0, 4);
   const fallbacks = kit.services || [];
@@ -1369,7 +1423,7 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
     '<a class="btn light" href="#contact">Écrire maintenant</a>' +
   '</article>';
   const manyGallery = own.length >= 8;
-  const galleryImgs = allowPhotos ? (manyGallery ? own.map(function(u, i){ var cap = (kit.captions && kit.captions[i % kit.captions.length]) || ("Photo " + (i + 1)); return '<figure class="g gm' + (i % 8) + '" data-reveal data-lb="' + i + '"><img src="' + u + '" alt="' + esc(cap + " — " + name) + '" loading="lazy" decoding="async" onerror="' + fb(i) + '"><figcaption>' + esc(cap + " · " + String(i + 1).padStart(2, "0")) + '</figcaption></figure>'; }).join("") : [1,2,3,4,5].map(function(n, i){ return '<figure class="g g' + (i + 1) + '" data-reveal data-lb="' + i + '"><img src="' + pic(n) + '" alt="' + esc(alt(n)) + '" loading="lazy" onerror="' + fb(n) + '"><figcaption>' + esc(kit.captions[(n + 1) % kit.captions.length]) + '</figcaption></figure>'; }).join("")) : "";
+  const galleryImgs = allowPhotos ? (own.length ? own.slice(0, manyGallery ? 16 : 5).map(function(u, i){ var cap = photoCap(i); return '<figure class="g gm' + (i % 8) + '" data-reveal data-lb="' + i + '"><img src="' + u + '" alt="' + esc(cap + " — " + name) + '" loading="lazy" decoding="async" onerror="' + fb(i) + '"><figcaption>' + esc(cap + " · " + String(i + 1).padStart(2, "0")) + '</figcaption></figure>'; }).join("") : [1,2,3,4,5].map(function(n, i){ return '<figure class="g g' + (i + 1) + '" data-reveal data-lb="' + i + '"><img src="' + pic(n) + '" alt="' + esc(alt(n)) + '" loading="lazy" onerror="' + fb(n) + '"><figcaption>' + esc(photoCap(n)) + '</figcaption></figure>'; }).join("")) : "";
   const heroArt = allowPhotos
     ? '<div class="hero-art" data-reveal>' +
         '<div class="art-main"><img src="' + pic(0) + '" alt="' + esc(alt(0)) + '" fetchpriority="high" decoding="async" onerror="' + fb(0) + '"><span class="art-cap"><span class="live"></span>' + esc(kit.eyebrow || "L’univers") + '</span></div>' +
@@ -1671,7 +1725,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
   let theme = themeFor(seed); let bestTheme = null; let bestScore = 99;
   for (let k = 0; k < 160; k++) {
     const cand = themeFor(seed + "|style" + k);
-    const score = (colorChoice || !avoidThemes.has(cand.palette[0]) ? 0 : 4) + (avoidFonts.has(cand.fonts[0]) ? 2 : 0) + (avoidLayouts.has(cand.layout[0]) ? 1 : 0);
+    const score = palettePenalty(cand.palette, prompt) + (colorChoice || !avoidThemes.has(cand.palette[0]) ? 0 : 4) + (avoidFonts.has(cand.fonts[0]) ? 2 : 0) + (avoidLayouts.has(cand.layout[0]) ? 1 : 0);
     if (score < bestScore) { bestScore = score; bestTheme = cand; if (score === 0) break; }
   }
   if (bestTheme) theme = bestTheme;
@@ -1765,6 +1819,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
   }
   await mark("avant relecture");
   const photoUrls = (aiPhotoUrl ? [aiPhotoUrl] : []).concat(webUrls, genUrls, ownUrls);
+  if (photoUrls.length) { try { const pc = await describePhotoCaptions(env, photoUrls, prompt, kit); if (pc && pc.some(Boolean)) copyOverride.photoCaptions = pc; } catch (e) {} }
   let sourceHtml = usedAI ? html : "";
   const proof = await proofreadGeneratedCopy(usedAI ? model : null, env, sourceHtml, prompt, kit, nameGuess);
   await mark("relecture finie");
@@ -2076,11 +2131,13 @@ async function quickEditCore(env, p, f, skipUndo) {
   if (typeof f.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(f.accent)) clean.accent = f.accent;
   if (typeof f.accent2 === "string" && /^#[0-9a-fA-F]{6}$/.test(f.accent2)) clean.accent2 = f.accent2;
   const nt = Object.assign({}, p.theme || {});
+  if (typeof f.paletteName === "string") { const pal = PALETTES.filter(function (x) { return x[0] === f.paletteName; })[0]; if (pal) { nt.paletteName = pal[0]; nt.bg = pal[1]; nt.surface = pal[2]; nt.ink = pal[3]; nt.muted = pal[4]; nt.accent = pal[5]; nt.accent2 = pal[6]; } }
   if (clean.accent) nt.accent = clean.accent;
   if (clean.accent2) nt.accent2 = clean.accent2;
   delete clean.accent; delete clean.accent2;
   const newName = clean.name || p.name;
   const mergedContent = Object.assign({}, p.content || {}, clean);
+  if ((!Array.isArray(mergedContent.photoCaptions) || mergedContent.photoCaptions.length !== (p.photos || []).length) && Array.isArray(p.photos) && p.photos.length) { try { const pc = await describePhotoCaptions(env, p.photos, p.prompt, pickSiteKit(p.prompt)); if (pc && pc.some(Boolean)) mergedContent.photoCaptions = pc; } catch (e) {} }
   const newHtml = finalizeSignatureHtml(signatureHtml(nt, p.prompt, newName, p.photos || [], p.html || "", p.model || "", mergedContent));
   const q = qualityGateHtml(newHtml); if (!q.ok) throw new Error("Contrôle d’encodage échoué après modification : " + q.reason);
   const issues = validateHtml(newHtml); const safety = scanSafety(newHtml);
@@ -3144,12 +3201,19 @@ body.md-scrolled .nav-shell{transform:translateY(-1px) scale(.982);box-shadow:0 
 body.variant-4 .motion-grid{opacity:.3}
 body.variant-4 .art-badge,body.variant-4 .art-rating{animation-duration:8.4s}
 @media(max-width:640px){.motion-grid{opacity:.3;background-size:26px 26px}.hero-art::before{filter:blur(34px)}.btn::after{display:none}.hero-copy{opacity:1;translate:0 0}}
-.hero-art .art-main{min-height:430px}
+.hero-art{min-height:540px}
+.hero-art .art-main{width:92%;height:auto;aspect-ratio:4/3;min-height:0}
 .hero-art .art-main img,.hero-art .art-secondary img{width:100%;height:100%;min-height:100%;object-fit:cover;object-position:center}
 .md-particles{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:.62}
+.art-main{animation:mdArtIn 1.3s var(--ease-expo) .16s backwards, mdHeroSway 11s ease-in-out 1.8s infinite}
+@keyframes mdHeroSway{0%,100%{rotate:-.7deg}50%{rotate:.7deg}}
+.art-secondary{animation:mdArtSideIn 1.25s var(--ease-expo) .36s backwards, mdSecondaryFloat 8s ease-in-out 1.9s infinite}
+@keyframes mdSecondaryFloat{0%,100%{translate:0 0;rotate:-1.4deg}50%{translate:0 -8px;rotate:-.6deg}}
+.art-main img{animation:mdKen 18s ease-in-out infinite alternate}
+@keyframes mdKen{from{scale:1.04}to{scale:1.12}}
 @media(hover:hover) and (pointer:fine){.art-main{transform:perspective(1200px) rotateY(calc(var(--mx,0)*4deg)) rotateX(calc(var(--my,0)*-3deg));transition:transform .9s var(--ease-expo)}}.art-secondary{transition:transform .9s var(--ease-expo)}
 @media(hover:hover) and (pointer:fine){.art-secondary{transform:perspective(1000px) rotateY(calc(var(--mx,0)*-3deg)) rotateX(calc(var(--my,0)*2deg))}}
-@media(max-width:640px){.hero-art .art-main{min-height:300px}.md-particles{opacity:.4}}
+@media(max-width:640px){.hero-art{min-height:400px}.hero-art .art-main{width:92%;height:44vw;max-height:300px;min-height:220px;aspect-ratio:auto}.md-particles{opacity:.4}}
 @media print{.motion-progress,.motion-grid,.md-cursor,.md-ring,.md-ribbon,.md-beam,.md-spot{display:none!important}}
 /* Motion Design 3.0 - scenes visibles et mouvement continu */
 .md-ribbon{position:absolute;left:-10vw;right:0;top:clamp(110px,17vh,220px);height:clamp(120px,20vw,280px);overflow:hidden;pointer-events:none;z-index:0;opacity:.1;transform:rotate(-3.5deg);-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
