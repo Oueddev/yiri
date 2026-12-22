@@ -222,10 +222,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.62";
+const YIRI_VERSION = "0.9.63";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v71";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v72";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1307,30 +1307,36 @@ async function describePhotoCaptions(env, photos, prompt, kit) {
   const key = "photocap:" + hashStr(urls.map(function (x) { return String(x).slice(0, 100); }).join("|") + "|" + String((kit && kit.eyebrow) || ""));
   try { const hit = await env.YIRI_KV.get(key, "json"); if (Array.isArray(hit) && hit.length === photos.length && hit.some(Boolean)) return hit; } catch (e) {}
   const out = new Array(photos.length).fill("");
-  const models = ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/meta/llama-4-scout-17b-16e-instruct"];
-  const sys = "Tu prépares les légendes d'un site vitrine. Pour chaque image, dans l'ordre, écris un titre très court en français (2 à 5 mots) décrivant uniquement ce qui est réellement visible. Si tu n'es pas sûr d'un lieu précis, décris simplement le sujet visible (par exemple « Cascade naturelle », « Rochers sculptés », « Vue de paysage »). N'invente aucun nom de lieu. Réponds uniquement par une liste numérotée, une ligne par image, sans texte autour : 1. ... 2. ...";
-  async function toDataUrl(url) {
-    if (/^data:image\//i.test(url)) return url;
-    const mm = /\/i\/([a-z0-9]+)/i.exec(url);
-    if (mm) { try { const du = await env.YIRI_KV.get("img:" + mm[1]); if (du && du.indexOf("data:image/") === 0) return du; } catch (e) {} }
-    try { const r = await fetch(url); if (!r.ok) return null; const ab = await r.arrayBuffer(); if (ab.byteLength > 3500000) return null; var u8 = new Uint8Array(ab); var bin = ""; for (var i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.slice(i, i + 8192)); var ct = String(r.headers.get("content-type") || "image/jpeg").split(";")[0]; return "data:" + ct + ";base64," + btoa(bin); } catch (e) { return null; }
+  const ask = "Tu prépares les légendes d'un site vitrine. Décris uniquement ce qui est réellement visible sur cette image, en français, par un titre très court de 2 à 5 mots. Si tu n'es pas sûr d'un lieu précis, décris simplement le sujet visible (par exemple « Cascade naturelle », « Rochers sculptés », « Vue de paysage »). N'invente aucun nom de lieu. Réponds uniquement par le titre, sans numéro ni guillemets.";
+  function toDataUrl(url) {
+    return new Promise(function (resolve) {
+      if (/^data:image\//i.test(url)) { resolve(url); return; }
+      const mm = /\/i\/([a-z0-9]+)/i.exec(url);
+      if (mm) { env.YIRI_KV.get("img:" + mm[1]).then(function (du) { if (du && du.indexOf("data:image/") === 0) { resolve(du); return; } fallback(); }).catch(fallback); } else fallback();
+      function fallback() {
+        fetch(url).then(function (r) { if (!r.ok) throw new Error("img"); return r.arrayBuffer().then(function (ab) { if (ab.byteLength > 3500000) throw new Error("big"); var u8 = new Uint8Array(ab); var bin = ""; for (var i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.slice(i, i + 8192)); var ct = String(r.headers.get("content-type") || "image/jpeg").split(";")[0]; resolve("data:" + ct + ";base64," + btoa(bin)); }); }).catch(function () { resolve(null); });
+      }
+    });
   }
-  async function batch(start) {
-    const b = urls.slice(start, start + 3); if (!b.length) return; let txt = "";
-    const datas = await Promise.all(b.map(toDataUrl));
-    const inlineImgs = b.map(function (u, i) { const d = datas[i]; if (!d) return null; const m = /^data:([^;]+);base64,(.*)$/i.exec(d); return m ? { mime: m[1], b64: m[2], url: d } : { mime: "image/jpeg", b64: d.split(",")[1] || "", url: d }; }).filter(Boolean);
+  function parseTitle(txt) {
+    const t = String(txt || "").replace(/^\s*\d+[.)\-:]\s*/,"").replace(/^["'«\s]+|["'»\s]+$/g,"").split(/\n/)[0].trim();
+    if (!t) return "";
+    let v = t.replace(/^(?:titre|légende)\s*:\s*/i,"").slice(0, 58);
+    return fixTyposFr(v);
+  }
+  async function one(url) {
+    const d = await toDataUrl(url); if (!d) return "";
+    const dm = /^data:([^;]+);base64,(.*)$/i.exec(d); if (!dm) return "";
+    let txt = "";
     if (env.AI) {
       try { if (!(await env.YIRI_KV.get("cfg:vision_agree"))) { await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { prompt: "agree" }); await env.YIRI_KV.put("cfg:vision_agree", "1"); } } catch (e) {}
-      for (const modelName of models) {
-        try { const content = [{ type: "text", text: sys }]; inlineImgs.forEach(function (im) { content.push({ type: "image_url", image_url: { url: im.url } }); }); if (content.length < 2) break; const r = await env.AI.run(modelName, { messages: [{ role: "user", content: content }], max_tokens: 220, temperature: 0.1 }); txt = cleanModelText(r).trim(); if (txt.length > 3) break; } catch (e) { txt = ""; }
-      }
+      try { const r = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { prompt: ask, image: dm[2] }); txt = cleanModelText(r).trim(); } catch (e) { txt = ""; }
     }
     if (!txt) {
       try {
         const gkeys = await getVaultKeys(env, "gemini");
-        if (gkeys && gkeys.length && inlineImgs.length) {
-          const parts = [{ text: sys }].concat(inlineImgs.map(function (im) { return { inline_data: { mime_type: im.mime, data: im.b64 } }; }));
-          const body = JSON.stringify({ contents: [{ role: "user", parts: parts }], generationConfig: { temperature: 0.1, maxOutputTokens: 220 } });
+        if (gkeys && gkeys.length) {
+          const body = JSON.stringify({ contents: [{ role: "user", parts: [{ text: ask }, { inline_data: { mime_type: dm[1], data: dm[2] } }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 60 } });
           for (const gm of ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"]) {
             const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + gm + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": gkeys[0] }, body: body });
             if (r.ok) { const j = await r.json(); const tx = String((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts.map(function (p) { return p.text || ""; }).join("")) || "").trim(); if (tx) { txt = tx; break; } } else if (r.status !== 404) break;
@@ -1338,13 +1344,9 @@ async function describePhotoCaptions(env, photos, prompt, kit) {
         }
       } catch (e) {}
     }
-    if (!txt) return;
-    const re = /^\s*(\d+)[.)\-:]\s*(.+?)\s*$/gm; let m; const found = [];
-    while ((m = re.exec(txt))) found.push([parseInt(m[1], 10) - 1, m[2].replace(/^["'«\s]+|["'»\s]+$/g, "").trim()]);
-    if (found.length) { found.forEach(function (pair) { const idx = start + pair[0]; if (idx < out.length && pair[1]) out[idx] = fixTyposFr(pair[1].slice(0, 58)); }); }
-    else { const lines = txt.split(/\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 2 && x.length < 80; }); b.forEach(function (_, i) { if (lines[i]) out[start + i] = fixTyposFr(lines[i].replace(/^[\-\*\d\.\)\s]+/, "").slice(0, 58)); }); }
+    return parseTitle(txt);
   }
-  const jobs = []; for (let st = 0; st < urls.length; st += 3) jobs.push(batch(st)); await Promise.all(jobs);
+  for (let i = 0; i < urls.length; i++) { const ti = await one(urls[i]); if (ti) out[i] = ti; }
   if (out.some(Boolean)) { try { await env.YIRI_KV.put(key, JSON.stringify(out), { expirationTtl: 604800 }); } catch (e) {} }
   return out;
 }
