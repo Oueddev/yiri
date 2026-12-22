@@ -222,10 +222,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.58";
+const YIRI_VERSION = "0.9.59";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v67";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v68";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1293,26 +1293,49 @@ function neonExtras(a1, a2, dark) {
     else if (h1 >= 200 && h1 <= 295) h3 = 28;
     else h3 = 214;
   } else {
-    h3 = (h2 + 42) % 360;
-    if (dist(h3, h1) < 40) h3 = (h2 + 72) % 360;
-    if (dist(h3, h2) < 25) h3 = (h2 + 56) % 360;
+    h3 = (h2 + 26) % 360;
+    if (dist(h3, h1) < 40) h3 = (h2 + 64) % 360;
+    if (dist(h3, h2) < 25) h3 = (h2 + 48) % 360;
   }
   return { neon: hslToHex(h3, 100, dark ? 74 : 64), neon2: hslToHex(h2, 100, dark ? 74 : 64), accent3: hslToHex(h3, 82, dark ? 64 : 42), accent4: hslToHex(h3, 100, dark ? 90 : 92) };
 }
 
 async function describePhotoCaptions(env, photos, prompt, kit) {
-  if (!env || !env.AI || !Array.isArray(photos) || !photos.length) return [];
+  if (!env || !Array.isArray(photos) || !photos.length) return [];
   const urls = photos.filter(function (x) { return typeof x === "string" && /^(https:\/\/|data:image\/)/i.test(x); }).slice(0, 8);
   if (!urls.length) return [];
   const key = "photocap:" + hashStr(urls.map(function (x) { return String(x).slice(0, 100); }).join("|") + "|" + String((kit && kit.eyebrow) || ""));
-  try { const hit = await env.YIRI_KV.get(key, "json"); if (Array.isArray(hit) && hit.length === photos.length) return hit; } catch (e) {}
+  try { const hit = await env.YIRI_KV.get(key, "json"); if (Array.isArray(hit) && hit.length === photos.length && hit.some(Boolean)) return hit; } catch (e) {}
   const out = new Array(photos.length).fill("");
   const models = ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/meta/llama-4-scout-17b-16e-instruct"];
   const sys = "Tu prépares les légendes d'un site vitrine. Pour chaque image, dans l'ordre, écris un titre très court en français (2 à 5 mots) décrivant uniquement ce qui est réellement visible. Si tu n'es pas sûr d'un lieu précis, décris simplement le sujet visible (par exemple « Cascade naturelle », « Rochers sculptés », « Vue de paysage »). N'invente aucun nom de lieu. Réponds uniquement par une liste numérotée, une ligne par image, sans texte autour : 1. ... 2. ...";
+  function toDataUrl(url) {
+    return new Promise(function (resolve) {
+      if (/^data:image\//i.test(url)) { resolve(url); return; }
+      fetch(url).then(function (r) { if (!r.ok) throw new Error("img"); return r.arrayBuffer().then(function (ab) { if (ab.byteLength > 1800000) throw new Error("big"); var u8 = new Uint8Array(ab); var bin = ""; for (var i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.slice(i, i + 8192)); var ct = String(r.headers.get("content-type") || "image/jpeg").split(";")[0]; resolve("data:" + ct + ";base64," + btoa(bin)); }); }).catch(function () { resolve(null); });
+    });
+  }
   async function batch(start) {
     const b = urls.slice(start, start + 3); if (!b.length) return; let txt = "";
-    for (const modelName of models) {
-      try { const content = [{ type: "text", text: sys }]; b.forEach(function (url) { content.push({ type: "image_url", image_url: { url: url } }); }); const r = await env.AI.run(modelName, { messages: [{ role: "user", content: content }], max_tokens: 220, temperature: 0.1 }); txt = cleanModelText(r).trim(); if (txt.length > 3) break; } catch (e) { txt = ""; }
+    const datas = await Promise.all(b.map(toDataUrl));
+    const inlineImgs = b.map(function (u, i) { const d = datas[i]; if (!d) return null; const m = /^data:([^;]+);base64,(.*)$/i.exec(d); return m ? { mime: m[1], b64: m[2], url: d } : { mime: "image/jpeg", b64: d.split(",")[1] || "", url: d }; }).filter(Boolean);
+    if (env.AI) {
+      for (const modelName of models) {
+        try { const content = [{ type: "text", text: sys }]; inlineImgs.forEach(function (im) { content.push({ type: "image_url", image_url: { url: im.url } }); }); if (content.length < 2) break; const r = await env.AI.run(modelName, { messages: [{ role: "user", content: content }], max_tokens: 220, temperature: 0.1 }); txt = cleanModelText(r).trim(); if (txt.length > 3) break; } catch (e) { txt = ""; }
+      }
+    }
+    if (!txt) {
+      try {
+        const gkeys = await getVaultKeys(env, "gemini");
+        if (gkeys && gkeys.length && inlineImgs.length) {
+          const parts = [{ text: sys }].concat(inlineImgs.map(function (im) { return { inline_data: { mime_type: im.mime, data: im.b64 } }; }));
+          const body = JSON.stringify({ contents: [{ role: "user", parts: parts }], generationConfig: { temperature: 0.1, maxOutputTokens: 220 } });
+          for (const gm of ["gemini-2.5-flash", "gemini-flash-latest"]) {
+            const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + gm + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": gkeys[0] }, body: body });
+            if (r.ok) { const j = await r.json(); const tx = String((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts.map(function (p) { return p.text || ""; }).join("")) || "").trim(); if (tx) { txt = tx; break; } } else if (r.status !== 404) break;
+          }
+        }
+      } catch (e) {}
     }
     if (!txt) return;
     const re = /^\s*(\d+)[.)\-:]\s*(.+?)\s*$/gm; let m; const found = [];
@@ -1321,9 +1344,10 @@ async function describePhotoCaptions(env, photos, prompt, kit) {
     else { const lines = txt.split(/\n+/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 2 && x.length < 80; }); b.forEach(function (_, i) { if (lines[i]) out[start + i] = fixTyposFr(lines[i].replace(/^[\-\*\d\.\)\s]+/, "").slice(0, 58)); }); }
   }
   const jobs = []; for (let st = 0; st < urls.length; st += 3) jobs.push(batch(st)); await Promise.all(jobs);
-  try { await env.YIRI_KV.put(key, JSON.stringify(out), { expirationTtl: 604800 }); } catch (e) {}
+  if (out.some(Boolean)) { try { await env.YIRI_KV.put(key, JSON.stringify(out), { expirationTtl: 604800 }); } catch (e) {} }
   return out;
 }
+
 function fixTyposFr(v) { let t = String(v == null ? "" : v); t = t.replace(/\bDecouvrez\b/g, "Découvrez").replace(/\bdecouvrez\b/g, "découvrez").replace(/\bBeaute\b/g, "Beauté").replace(/\bbeaute\b/g, "beauté").replace(/\bKarfieguela\b/g, "Karfiguéla").replace(/\bFadedougou\b/g, "Fabédougou").replace(/\bTengrela\b/g, "Tengréla").replace(/\bBobo Dioulasso\b/g, "Bobo-Dioulasso"); return t; }
 function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, override){
   const m = (theme && theme.paletteName) ? theme : themeMeta(theme);
