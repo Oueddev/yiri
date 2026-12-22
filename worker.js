@@ -193,11 +193,12 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.30";
+const YIRI_VERSION = "0.9.31";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v39";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v40";
 const OPENAI_MODEL = "gpt-4o-mini";
+let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
 const CP1252_BYTES = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
 const MOJIBAKE_CONT = "\\u0080-\\u00BF\\u0152\\u0153\\u0160\\u0161\\u0178\\u017D\\u017E\\u0192\\u02C6\\u02DC\\u2013-\\u203A\\u20AC\\u2122";
@@ -437,11 +438,12 @@ async function streamModelText(model, env, messages, opts, onDelta) {
     let lastErr = "";
     const list = Array.isArray(model.providers) ? model.providers : [];
     for (const sub of list) {
-      try { return await streamModelText(sub, env, messages, opts, onDelta); }
+      try { const out = await streamModelText(sub, env, messages, opts, onDelta); YIRI_ENGINE = sub.label || sub.type || ""; return out; }
       catch (e) { lastErr = (e && e.message) ? e.message : String(e); try { if (sub && sub.type && sub.type !== "workers-ai") await env.YIRI_KV.put("cooldown:" + sub.type + ":" + (sub.model || "default"), String(Date.now()), { expirationTtl: 600 }); } catch (_) {} }
     }
     throw new Error("Routeur IA Yiri: " + lastErr);
   }
+  YIRI_ENGINE = model.label || model.type || "";
   if (model.type === "openrouter" || model.type === "zai" || model.type === "deepseek" || model.type === "openai" || model.type === "groq") {
     const endpoint = model.type === "zai" ? "https://api.z.ai/api/paas/v4/chat/completions" : model.type === "deepseek" ? "https://api.deepseek.com/chat/completions" : model.type === "openai" ? "https://api.openai.com/v1/chat/completions" : model.type === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
     const headers = { "content-type": "application/json", "authorization": "Bearer " + model.key };
@@ -582,6 +584,8 @@ function lockedBrief(prompt, kit, nameGuess, colorChoice) {
   if (obj.color) lines.push("- Couleur imposée : " + obj.color);
   if (obj.phone) lines.push("- Téléphone à afficher tel quel : " + obj.phone);
   if (obj.forbidden.length) lines.push("- Interdits absolus (ne jamais écrire ces mots ni ces sujets) : " + obj.forbidden.join(" ; "));
+  lines.push("- Les réponses du client après les questions de Naya font partie du cahier des charges : reprends leurs faits (ton, quartier, réseau social, horaires) en phrases naturelles et ne les recopie JAMAIS mot à mot.");
+  lines.push("- Si le client donne un quartier ou un réseau social, mentionne-les une fois dans un texte lisible du site.");
   lines.push("- Règle de périmètre : ne crée QUE ce qui est demandé. N'ajoute aucun service, produit, section, offre, prix ou sujet non demandé. N'invente rien. N'ajoute aucune idée personnelle.");
   lines.push("- Aucune note chiffrée, aucun score, aucune étoile avec un nombre, aucun nombre d'avis ni de clientes, aucun chiffre de statistique : ce serait inventé. Pas de « 5,0 », pas de « +100 clientes », pas de « 10 ans d'expérience ».");
   obj.text = lines.join("\n");
@@ -1516,7 +1520,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
         if (!/<meta[^>]+name=["']viewport["']/i.test(candidate)) candidate = candidate.replace(/<head([^>]*)>/i, '<head$1><meta name="viewport" content="width=device-width, initial-scale=1">');
         const issues = validateHtml(candidate);
         const safety = scanSafety(candidate);
-        if (issues.length === 0 && safety.length === 0) { html = candidate; engine = "modele"; modelLabel = model.label + (attempt ? " (2e essai)" : ""); usedAI = true; }
+        if (issues.length === 0 && safety.length === 0) { html = candidate; engine = "modele"; modelLabel = (YIRI_ENGINE || model.label) + (attempt ? " (2e essai)" : ""); usedAI = true; }
         else { aiProblem = issues.concat(safety).join(", "); }
         await mark("validation " + (usedAI ? "OK" : "echec: " + aiProblem.slice(0, 80)));
       } catch (e) { aiProblem = (e && e.message) ? e.message : String(e); await mark("erreur modele: " + aiProblem.slice(0, 100)); }
