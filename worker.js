@@ -1878,9 +1878,10 @@ var LIST=[
 {id:"gemini",name:"Google Gemini",tier:"g",role:"Plan gratuit : Gemini Flash texte. Abonnes : images Nano Banana",ph:"AIza..."},
 {id:"openai",name:"OpenAI",tier:"p",role:"Abonnes : GPT Image",ph:"sk-proj-..."},
 {id:"deepseek",name:"DeepSeek",tier:"p",role:"Abonnes : DeepSeek Flash",ph:"sk-..."},
-{id:"qwen",name:"Qwen (Alibaba Cloud)",tier:"p",role:"Abonnes : Qwen production",ph:"sk-..."}
+{id:"qwen",name:"Qwen (Alibaba Cloud)",tier:"p",role:"Abonnes : Qwen production",ph:"sk-..."},
+{id:"tavily",name:"Tavily Search",tier:"g",role:"Plan gratuit : 1 000 recherches par mois, sans carte",ph:"tvly-..."}
 ];
-if(ONLY){LIST=LIST.filter(function(x){return x.id===ONLY;});}
+if(ONLY){var FULL=LIST.slice();LIST=LIST.filter(function(x){return x.id===ONLY;});if(!LIST.length)LIST=FULL;}
 var cards=document.getElementById("cards");
 LIST.forEach(function(it){
   var d=document.createElement("div");d.className="card";d.id="card-"+it.id;
