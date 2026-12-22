@@ -193,10 +193,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.25";
+const YIRI_VERSION = "0.9.26";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v34";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v35";
 const CP1252_BYTES = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
 const MOJIBAKE_CONT = "\\u0080-\\u00BF\\u0152\\u0153\\u0160\\u0161\\u0178\\u017D\\u017E\\u0192\\u02C6\\u02DC\\u2013-\\u203A\\u20AC\\u2122";
 const MOJIBAKE_DETECT = new RegExp("[\\u00C2-\\u00C5\\u00E2\\u00F0][" + MOJIBAKE_CONT + "]");
@@ -1216,7 +1216,7 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   const svg = function(idx){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[Math.abs(idx) % ICONS.length] + '</svg>'; };
   const nameWords = name.split(/\s+/).filter(Boolean);
   const titleWords = nameWords.length ? nameWords : [name];
-  const titleHtml = titleWords.map(function(w, i){ return '<span class="word" style="--wi:' + i + '">' + (i === titleWords.length - 1 ? '<span class="grad">' + esc(w) + '</span>' : esc(w)) + '</span>'; }).join(" ") + '<span class="dot word" style="--wi:' + titleWords.length + '">.</span>';
+  const titleHtml = titleWords.map(function(w, i){ return '<span class="word" style="--wi:' + i + '">' + (i === titleWords.length - 1 ? '<span class="grad">' + esc(w) + '</span>' : esc(w)) + '</span>'; }).join(" ");
   const tagline = (C.tagline || kit.lead || "").slice(0, 240);
   const about = (C.about || kit.about || "").slice(0, 620);
   const values = (kit.values || []).slice(0, 4).map(function(v){ return '<li><span class="chk">' + svg(4) + '</span>' + esc(v) + '</li>'; }).join("");
@@ -1245,7 +1245,6 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
         '<div class="art-main"><img src="' + pic(0) + '" alt="' + esc(alt(0)) + '" fetchpriority="high" decoding="async" onerror="' + fb(0) + '"><span class="art-cap"><span class="live"></span>' + esc(kit.eyebrow || "L’univers") + '</span></div>' +
         '<div class="art-secondary"><img src="' + pic(6) + '" alt="' + esc(alt(6)) + '" decoding="async" onerror="' + fb(6) + '"></div>' +
         '<div class="art-badge"><span class="badge-ico">' + svg(10) + '</span><span><b>Fait avec soin</b><small>pour vous</small></span></div>' +
-        '<div class="art-rating"><span class="rate-ico">' + svg(0) + '</span><span><b>5,0</b><small>Une expérience qui inspire confiance</small></span></div>' +
         '<span class="ring r1"></span><span class="ring r2"></span>' +
       '</div>'
     : '<div class="hero-art abstract" data-reveal>' +
