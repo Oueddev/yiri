@@ -98,7 +98,7 @@ function requestedColor(prompt) {
   for (let i = 0; i < COLOR_STYLES.length; i++) { if (COLOR_STYLES[i].re.test(t)) return COLOR_STYLES[i]; }
   return null;
 }
-function auditGeneratedSite(html, kit, colorChoice, theme) {
+function auditGeneratedSite(html, kit, colorChoice, theme, locked) {
   const issues = [];
   if (!/<meta[^>]+name=["']viewport["']/i.test(html)) issues.push("viewport manquant");
   const ids = []; const re = /images\.unsplash\.com\/(photo-[A-Za-z0-9_-]+)/g; let m;
@@ -107,6 +107,11 @@ function auditGeneratedSite(html, kit, colorChoice, theme) {
   const foreign = ids.filter(function (id) { return !allowed.has(id); });
   if (foreign.length) issues.push("visuels hors métier : " + foreign.slice(0, 2).join(", "));
   if (colorChoice && theme && theme.accent) { const want = String(theme.accent).toLowerCase(); if (!String(html).toLowerCase().includes(want)) issues.push("couleur demandée non appliquée"); }
+  if (locked && Array.isArray(locked.forbidden) && locked.forbidden.length) {
+    const plain = String(html).replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").toLowerCase();
+    for (const w of locked.forbidden) { const t = String(w || "").toLowerCase(); if (t.length >= 3 && plain.indexOf(t) >= 0) issues.push("terme interdit présent : " + w); }
+  }
+  if (locked && locked.phone) { const digits = String(locked.phone).replace(/\D/g, ""); const htmlDigits = String(html).replace(/\D/g, ""); if (digits.length >= 8 && htmlDigits.indexOf(digits) < 0) issues.push("téléphone demandé absent : " + locked.phone); }
   return { ok: issues.length === 0, issues: issues, unsplashCount: ids.length, kitLabel: (kit && kit.eyebrow) ? kit.eyebrow : "général" };
 }
 
@@ -127,6 +132,8 @@ function inferName(prompt) {
   if (m) candidates.push(m[1]);
   m = p.match(/\b(?:s['’]appelle|nomm[ée]e?|appel[ée]e?)\s+([^.,;:!?]{3,80})/i);
   if (m) candidates.push(m[1]);
+  m = p.match(/\bnom\s+(?:du projet|du site|de l['’]entreprise|de la boutique)?\s*(?:est\s*)?[:—–-]?\s*([^.,;:!?\n]{3,60})/i);
+  if (m && !/^(?:du |de la |de l|des )/i.test(m[1].trim())) candidates.push(m[1]);
   m = p.match(/\b(?:pour|de)\s+(?:(?:mon|ma|mes|notre|nos|un|une|le|la|les|l['’])\s+)?([^.,;:!?]{3,78})/i);
   if (m) candidates.push(m[1]);
   m = p.match(/\b(?:crée|créer|fais|faire|construis|construire|veux|souhaite)\s+(?:un|une)?\s*(?:site(?: web| vitrine)?(?: [a-zà-ÿ]+){0,3}\s+)?([^.,;:!?]{3,78})/i);
@@ -186,8 +193,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.3";
-const YIRI_BUILD = "cles-multiples-v12";
+const YIRI_VERSION = "0.9.25";
+const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
+const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v34";
 const CP1252_BYTES = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
 const MOJIBAKE_CONT = "\\u0080-\\u00BF\\u0152\\u0153\\u0160\\u0161\\u0178\\u017D\\u017E\\u0192\\u02C6\\u02DC\\u2013-\\u203A\\u20AC\\u2122";
 const MOJIBAKE_DETECT = new RegExp("[\\u00C2-\\u00C5\\u00E2\\u00F0][" + MOJIBAKE_CONT + "]");
@@ -388,12 +397,20 @@ async function getModelFor(env, client) {
   const gks = await getVaultKeys(env, "gemini");
   gks.forEach(function (k, i) { providers.push({ type: "gemini", key: k, label: "Google Gemini Flash" + (i ? " (cle " + (i + 1) + ")" : ""), model: "gemini-flash-latest" }); });
   const oks = await getVaultKeys(env, "openrouter");
-  oks.forEach(function (k, i) { providers.push({ type: "openrouter", key: k, label: "OpenRouter Free" + (i ? " (cle " + (i + 1) + ")" : ""), model: "openrouter/free" }); });
+  oks.forEach(function (k, i) { providers.push({ type: "openrouter", key: k, label: "OpenRouter GLM-5.3" + (i ? " (cle " + (i + 1) + ")" : ""), model: OPENROUTER_MODEL }); providers.push({ type: "openrouter", key: k, label: "OpenRouter Nemotron" + (i ? " (cle " + (i + 1) + ")" : ""), model: OPENROUTER_FALLBACK }); });
   const rec = await env.YIRI_KV.get("cred:" + client + ":openrouter", "json");
-  if (rec) { try { const key = await decryptSecret(rec, env); if (key && oks.indexOf(key) < 0) providers.push({ type: "openrouter", key: key, label: "OpenRouter (compte client)", model: "openrouter/free" }); } catch (e) {} }
+  if (rec) { try { const key = await decryptSecret(rec, env); if (key && oks.indexOf(key) < 0) providers.push({ type: "openrouter", key: key, label: "OpenRouter (compte client)", model: OPENROUTER_MODEL }); } catch (e) {} }
   if (env.AI) providers.push({ type: "workers-ai", label: "Workers AI (gratuit)" });
-  if (providers.length > 1) return { type: "router", label: providers.map(function (p) { return p.label; }).join(" → "), providers: providers };
-  if (providers.length === 1) return providers[0];
+  const activeP = [];
+  for (const p of providers) {
+    if (p.type === "workers-ai") { activeP.push(p); continue; }
+    let cd = null;
+    try { cd = await env.YIRI_KV.get("cooldown:" + p.type + ":" + (p.model || "default")); } catch (e) {}
+    if (cd && Date.now() - Number(cd) < 600000) continue;
+    activeP.push(p);
+  }
+  if (activeP.length > 1) return { type: "router", label: activeP.map(function (p) { return p.label; }).join(" → "), providers: activeP };
+  if (activeP.length === 1) return activeP[0];
   return null;
 }
 async function getOpenAIKey(env, client) {
@@ -411,7 +428,7 @@ async function streamModelText(model, env, messages, opts, onDelta) {
     const list = Array.isArray(model.providers) ? model.providers : [];
     for (const sub of list) {
       try { return await streamModelText(sub, env, messages, opts, onDelta); }
-      catch (e) { lastErr = (e && e.message) ? e.message : String(e); }
+      catch (e) { lastErr = (e && e.message) ? e.message : String(e); try { if (sub && sub.type && sub.type !== "workers-ai") await env.YIRI_KV.put("cooldown:" + sub.type + ":" + (sub.model || "default"), String(Date.now()), { expirationTtl: 600 }); } catch (_) {} }
     }
     throw new Error("Routeur IA Yiri: " + lastErr);
   }
@@ -419,31 +436,58 @@ async function streamModelText(model, env, messages, opts, onDelta) {
     const endpoint = model.type === "zai" ? "https://api.z.ai/api/paas/v4/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
     const headers = { "content-type": "application/json", "authorization": "Bearer " + model.key };
     if (model.type === "openrouter") { headers["HTTP-Referer"] = APP_ORIGIN; headers["X-Title"] = "Yiri"; }
-    const r = await fetch(endpoint, {
-      method: "POST",
-      headers: headers,
-      body: JSON.stringify({ model: (opts && opts.model) || model.model || "openrouter/free", messages: messages, temperature: temp, max_tokens: maxTokens, stream: true })
-    });
-    if (!r.ok) { const t = await r.text().catch(() => ""); let msg = t; try { const j = JSON.parse(t); if (j.error && j.error.message) msg = j.error.message; } catch (e) {} throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + String(msg).slice(0, 220)); }
-    if (!r.body) throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + "flux indisponible");
-    const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let text = "";
-    while (true) {
-      const step = await reader.read(); if (step.done) break;
-      buf += dec.decode(step.value, { stream: true });
-      let idx;
-      while ((idx = buf.indexOf("\n")) >= 0) {
-        const line = buf.slice(0, idx).trim(); buf = buf.slice(idx + 1);
-        if (!line || line.indexOf("data:") !== 0) continue;
-        const payload = line.slice(5).trim();
-        if (!payload || payload === "[DONE]") continue;
-        try {
-          const j = JSON.parse(payload);
-          const ch = j.choices && j.choices[0];
-          const piece = ch && ch.delta && ch.delta.content ? ch.delta.content : "";
-          if (piece) { text += piece; if (onDelta) onDelta(text.length); }
-        } catch (e) {}
+    const ac = new AbortController();
+    let idleTimer = null;
+    const totalMs = (opts && opts.total_ms) || 45000;
+    const totalTimer = setTimeout(function () { try { ac.abort(); } catch (e) {} }, totalMs);
+    const arm = function () { if (idleTimer) clearTimeout(idleTimer); idleTimer = setTimeout(function () { try { ac.abort(); } catch (e) {} }, (opts && opts.idle_ms) || 30000); };
+    arm();
+    try {
+      const r = await fetch(endpoint, {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({ model: (opts && opts.model) || model.model || "openrouter/free", messages: messages, temperature: temp, max_tokens: maxTokens, stream: true }),
+        signal: ac.signal
+      });
+      if (!r.ok) { const t = await r.text().catch(() => ""); let msg = t; try { const j = JSON.parse(t); if (j.error && j.error.message) msg = j.error.message; } catch (e) {} throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + String(msg).slice(0, 220)); }
+      if (!r.body) throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + "flux indisponible");
+      arm();
+      const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let text = "";
+      while (true) {
+        const step = await reader.read(); if (step.done) break;
+        buf += dec.decode(step.value, { stream: true });
+        let idx;
+        while ((idx = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, idx).trim(); buf = buf.slice(idx + 1);
+          if (!line || line.indexOf("data:") !== 0) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === "[DONE]") continue;
+          try {
+            const j = JSON.parse(payload);
+            const ch = j.choices && j.choices[0];
+            const piece = ch && ch.delta && ch.delta.content ? ch.delta.content : "";
+            if (piece) { text += piece; arm(); if (onDelta) onDelta(text.length); }
+          } catch (e) {}
+        }
       }
-    }
+      if (!String(text).trim() && buf.trim()) {
+        try { const j2 = JSON.parse(buf.trim()); if (j2 && j2.error && j2.error.message) throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + String(j2.error.message).slice(0, 200)); const c2 = j2 && j2.choices && j2.choices[0]; const m2 = c2 && ((c2.message && c2.message.content) || (c2.delta && c2.delta.content)); if (m2) text = String(m2); } catch (e2) { if (e2 && /Z\.ai:|OpenRouter:/.test(String(e2.message))) throw e2; }
+      }
+      if (String(text).trim().length < Math.min(40, minLength)) throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + "réponse vide");
+      return text;
+    } catch (e) {
+      if (e && e.name === "AbortError") throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + "délai dépassé, aucune réponse");
+      throw e;
+    } finally { if (idleTimer) clearTimeout(idleTimer); clearTimeout(totalTimer); }
+  }
+  if (model.type === "workers-ai") {
+    if (!env.AI) throw new Error("Workers AI indisponible");
+    const sysMsg = messages.filter(function (m) { return m.role === "system"; }).map(function (m) { return String(m.content || ""); }).join("\n\n");
+    const chat = messages.filter(function (m) { return m.role !== "system"; }).map(function (m) { return { role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "") }; });
+    if (sysMsg) chat.unshift({ role: "system", content: sysMsg });
+    const out = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", { messages: chat, max_tokens: maxTokens, temperature: temp });
+    const text = (out && (out.response || out.result || out.text)) ? String(out.response || out.result || out.text) : "";
+    if (text.trim().length < Math.min(40, minLength)) throw new Error("Workers AI: réponse vide");
     return text;
   }
   if (model.type === "gemini") {
@@ -452,9 +496,11 @@ async function streamModelText(model, env, messages, opts, onDelta) {
     const body = { contents: contents, generationConfig: { temperature: temp, maxOutputTokens: maxTokens } };
     if (sys) body.systemInstruction = { parts: [{ text: sys }] };
     const modelId = model.model || "gemini-2.5-flash";
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelId) + ":generateContent", {
-      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": model.key }, body: JSON.stringify(body)
-    });
+    const acg = new AbortController(); const tg = setTimeout(function () { try { acg.abort(); } catch (e) {} }, (opts && opts.total_ms) || 90000);
+    let r;
+    try { r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelId) + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": model.key }, body: JSON.stringify(body), signal: acg.signal }); }
+    catch (e) { throw new Error("Gemini: " + ((e && e.name === "AbortError") ? "délai dépassé" : ((e && e.message) || String(e)))); }
+    finally { clearTimeout(tg); }
     if (!r.ok) { const t = await r.text().catch(() => ""); let msg = t; try { const j = JSON.parse(t); if (j.error && j.error.message) msg = j.error.message; } catch (e) {} throw new Error("Gemini: " + String(msg).slice(0, 220)); }
     const j = await r.json();
     const cand = j.candidates && j.candidates[0];
@@ -500,7 +546,39 @@ async function streamModelText(model, env, messages, opts, onDelta) {
   throw new Error("Workers AI: " + lastErr);
 }
 
-function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount) {
+function lockedBrief(prompt, kit, nameGuess, colorChoice) {
+  const raw = String(prompt || "").replace(/\s+/g, " ").trim();
+  const phoneM = raw.match(/\+?\d[\d\s.-]{7,}\d/);
+  const phone = phoneM ? phoneM[0].trim() : "";
+  const forbidden = [];
+  try {
+    const re = /(?:sans|pas de|aucune?|évite[rz]?|eviter|ne pas (?:mettre|mentionner|parler de|afficher|utiliser|inclure))\s+([^.,;\n!?]{2,60})/gi;
+    let m; while ((m = re.exec(raw))) {
+      const parts = m[1].trim().split(/\s+(?:ni|et|ou)\s+|,/i);
+      for (const part of parts) {
+        let w = part.trim().replace(/^(?:de |d'|du |des |la |le |les )/i, "").replace(/\s+(?:dans|sur|pour|au|aux|à)\s.*$/i, "").trim();
+        if (!w || w.length < 2) continue;
+        if (/^(?:photos?|images?|animations?|publicités?|commentaires?|réseaux sociaux|reseaux sociaux)$/i.test(w)) continue;
+        if (forbidden.indexOf(w) < 0) forbidden.push(w);
+      }
+    }
+  } catch (e) {}
+  const accent = colorChoice && colorChoice.palette ? colorChoice.palette[5] : "";
+  const obj = { prompt: raw.slice(0, 1000), name: (nameGuess && nameGuess !== "Nouveau projet") ? nameGuess : "", activity: (kit && kit.eyebrow) ? kit.eyebrow : "", color: colorChoice ? (colorChoice.label + " (" + accent + ")") : "", phone: phone, forbidden: forbidden.slice(0, 6).map(function (w) { return w.slice(0, 60); }) };
+  const lines = ["CAHIER DES CHARGES VERROUILLÉ (demande littérale du client, PRIORITAIRE sur toute autre règle ou suggestion) :"];
+  lines.push("- Demande complète du client : « " + obj.prompt + " »");
+  if (obj.name) lines.push("- Nom imposé : " + obj.name + " — écris-le exactement ainsi, sans point final ajouté ni espace avant la ponctuation.");
+  if (obj.activity) lines.push("- Activité : " + obj.activity);
+  if (obj.color) lines.push("- Couleur imposée : " + obj.color);
+  if (obj.phone) lines.push("- Téléphone à afficher tel quel : " + obj.phone);
+  if (obj.forbidden.length) lines.push("- Interdits absolus (ne jamais écrire ces mots ni ces sujets) : " + obj.forbidden.join(" ; "));
+  lines.push("- Règle de périmètre : ne crée QUE ce qui est demandé. N'ajoute aucun service, produit, section, offre, prix ou sujet non demandé. N'invente rien. N'ajoute aucune idée personnelle.");
+  lines.push("- Aucune note chiffrée, aucun score, aucune étoile avec un nombre, aucun nombre d'avis ni de clientes, aucun chiffre de statistique : ce serait inventé. Pas de « 5,0 », pas de « +100 clientes », pas de « 10 ans d'expérience ».");
+  obj.text = lines.join("\n");
+  return obj;
+}
+
+function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount, locked) {
   const m = themeMeta(theme);
   let imgs = "";
   if (imgMode === "ai") imgs += "- Photo principale du hero : utilise exactement src=\"__YIRI_MAIN__\" (une image unique générée pour ce site sera insérée à la place).\n";
@@ -527,7 +605,7 @@ function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount) {
     "- Design soigné et vivant : grands titres, beaucoup d'espace, cartes arrondies, animations discrètes, touches de couleur cohérentes.\n" +
     "- Contenu concret adapté à la demande, sans inventer de numéro de téléphone, d'adresse précise ni de prix.\n" +
     "- Sections : navigation avec nom du site, hero (titre + phrase + bouton), 3 ou 4 cartes de services, section histoire ou méthode, galerie, formulaire de contact avec validation JS et message de confirmation, footer avec l'année.\n" +
-    "- Sois concis : environ 6000 à 9000 caractères de code, propre et sans erreur JavaScript.\n\n" +
+    "- Sois concis : environ 4000 à 6000 caractères de code, propre et sans erreur JavaScript.\n\n" +
     "RÈGLES DE VÉRITÉ (obligatoires) :\n" +
     "- N'invente jamais un chiffre, un prix, un horaire, un numéro de téléphone, une adresse précise, une note, un avis ou une date.\n" +
     "- Ce que le client ou les FAITS RÉCOLTÉS confirment : tu peux l'écrire tel quel.\n" +
@@ -535,7 +613,7 @@ function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount) {
     "- N'écris jamais le mot « maquette ».\n" +
     "- Ajoute un petit pied de page discret : « Informations à confirmer auprès de l'établissement. »\n" +
     "- Rends le site utile : éléments interactifs simples en JS (filtre de cartes, questions fréquence, menu à onglets) si le métier s'y prête, toujours sans bibliothèque externe.\n\n" +
-    "IMAGES :\n" + imgs + rs + "\nDEMANDE DE L'UTILISATEUR :\n" + prompt;
+    "IMAGES :\n" + imgs + rs + "\nDEMANDE DE L'UTILISATEUR :\n" + prompt + (locked ? "\n\n" + locked : "");
 }
 
 function applyVisualTokens(html, aiPhoto, ownPhotos, kit) {
@@ -836,15 +914,20 @@ async function persistImages(env, html, photos) {
 function fallbackBrief(prompt) {
   const low = String(prompt || "").toLowerCase();
   const qs = [];
-  qs.push("Quel est le nom exact du projet ou de l'entreprise ?");
+  if (inferName(prompt) === "Nouveau projet") qs.push("Quel est le nom exact du projet ou de l'entreprise ?");
   if (/menuisi|m[eé]nusi|ebenist|[eé]b[eé]nist|charpent|meuble|placard|dressing|parquet|bois\s+(?:massif|pr[eé]cieux)|cuisines?\s+(?:sur\s+mesure|[eé]quip[eé]es?|am[eé]nag[eé]es?)/.test(low)) qs.push("Quels types de réalisations veux-tu mettre en avant (portes, meubles, cuisines, agencement), et quels sont tes horaires ?");
   else if (/restaurant|maquis|bar\b|caf[eé]|p[aâ]tisserie|boulangerie|traiteur|cuisine\s+(?:africaine|locale|traditionnelle|gastronomique|maison)/.test(low)) qs.push("Quels plats ou spécialités veux-tu mettre en avant, et quels sont tes horaires ?");
   else if (/école|ecole|école|formation|cours|université|universite/.test(low)) qs.push("Quelles classes, formations ou valeurs veux-tu présenter en priorité ?");
-  else if (/portfolio|photographe|artiste|créatif|creatif|designer/.test(low)) qs.push("Quels sont tes meilleurs projets ou réalisations à montrer, et comment te présentes-tu en une phrase ?");
+  else if (/portfolio|photographe|artiste|créatif|creatif|designer|maquill|coiff|esth[eé]tic/.test(low)) qs.push("Quelles prestations ou réalisations veux-tu mettre en avant, et quels sont tes horaires ?");
   else if (/boutique|magasin|vente|commerce|salon|coiffure|mode|couture/.test(low)) qs.push("Quels produits ou services veux-tu présenter, avec quels tarifs indicatifs ?");
   else qs.push("Quelles informations essentielles veux-tu présenter (services, histoire, horaires, tarifs, galerie) ?");
-  qs.push("Quel style préfères-tu (sobre et élégant, chaleureux et coloré, moderne) et as-tu des couleurs à imposer ?");
-  qs.push("Quel moyen de contact afficher (téléphone, WhatsApp, e-mail, adresse) et dans quelle ville es-tu situé ?");
+  if (!requestedColor(prompt)) qs.push("Quel style préfères-tu (sobre et élégant, chaleureux et coloré, moderne) et as-tu des couleurs à imposer ?");
+  else qs.push("Quel ton veux-tu pour les textes (sobre et élégant, chaleureux, moderne) ?");
+  const hasPhone = /\+?\d[\d\s.-]{7,}\d/.test(String(prompt || ""));
+  if (!hasPhone) qs.push("Quel moyen de contact afficher (téléphone, WhatsApp, e-mail, adresse) et dans quelle ville es-tu situé ?");
+  else if (/ouagadougou|bobo|banfora|koudougou|fada|dédougou|dedougou|kaya|tenkodogo|saaba/i.test(low)) qs.push("Dans quel quartier ou secteur te trouves-tu, et as-tu un réseau social (Facebook, Instagram) à relier ?");
+  else qs.push("Dans quelle ville ou quel quartier te trouves-tu, et as-tu un réseau social (Facebook, Instagram) à relier ?");
+  if (qs.length < 2) qs.push("Quelles informations essentielles veux-tu présenter (services, histoire, horaires, galerie) ?");
   return { intro: "Pour que le site te ressemble vraiment, réponds à ces quelques questions :", questions: qs.slice(0, 5) };
 }
 function parseBrief(raw, prompt) {
@@ -861,7 +944,22 @@ function parseBrief(raw, prompt) {
     const m = t.match(/"?questions"?\s*:\s*\[([\s\S]*?)\]/i);
     if (m) qs = m[1].split(/,\s*(?=["A-Z\u00C0\u00C2\u00C4\u00C7\u00C9\u00C8\u00CA\u00CB\u00CE\u00CF\u00D4\u00D6\u00D9\u00DB\u00DC])|",\s*"/).map(function (x) { return x.replace(/^[\s,"']+|[\s,"']+$/g, "").trim(); });
   }
-  qs = qs.map(function (q) { return String(q).replace(/^["'«\s]+|["'»\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 220); }).filter(function (q) { return q.length >= 5; }).slice(0, 5);
+  qs = qs.map(function (q) { return String(q).replace(/^["'«\s]+|["'»\s]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 220); }).filter(function (q) { return q.length >= 5; });
+  try {
+    const pLow = String(prompt || "").toLowerCase();
+    const hasPhone = /\+?\d[\d\s.-]{7,}\d/.test(pLow);
+    const nm = inferName(prompt);
+    const hasName = nm && nm !== "Nouveau projet";
+    const hasColor = !!requestedColor(prompt);
+    qs = qs.filter(function (q) {
+      const l = q.toLowerCase();
+      if (hasName && /\b(nom|comment (s'appelle|se nomme)|s'appelle|appelle)/.test(l)) return false;
+      if (hasColor && /(couleur|palette|coloris|style prefere)/.test(l)) return false;
+      if (hasPhone && /(telephone|téléphone|numero|numéro|contact|whatsapp)/.test(l) && !/adresse|ville|email|e-mail/.test(l)) return false;
+      return true;
+    });
+  } catch (e) {}
+  qs = qs.slice(0, 5);
   if (qs.length < 2) return fallbackBrief(prompt);
   let intro = "";
   if (obj && typeof obj.intro === "string") intro = obj.intro.trim();
@@ -1329,8 +1427,13 @@ function finalizeSignatureHtml(html) {
   return html;
 }
 
-async function generateProject(env, client, prompt, ownPhotos, emit, refMeta) {
+async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, opts) {
+  const fast = !!(opts && opts.fast);
   const id = crypto.randomUUID();
+  const steps = [];
+  const runKey = (opts && opts.run) ? "diag:run:" + opts.run : "";
+  const mark = async function (label) { try { steps.push(now().slice(11, 19) + " " + label); const payload = JSON.stringify(steps.slice(-40)); await env.YIRI_KV.put("diag:steps", payload); if (runKey) await env.YIRI_KV.put(runKey, payload); } catch (e) {} };
+  await mark("debut generation");
   const kit = pickSiteKit(prompt);
   const nameGuess = inferName(prompt);
   const seed = prompt + "|" + id + "|" + Date.now();
@@ -1350,7 +1453,8 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta) {
   emit({ type: "agent", agent: "naya", state: "thinking", text: "Je lis ta demande et je repère le type de projet." });
   const kindText = kit && kit.eyebrow ? kit.eyebrow : "projet";
   const facts = []; if (colorChoice) facts.push("couleur « " + colorChoice.label + " »"); if (ownPhotos.length) facts.push(ownPhotos.length + " photo(s) client"); const phoneM = prompt.match(/(?:\+?\d[\d\s.-]{7,}\d)/); if (phoneM) facts.push("téléphone " + phoneM[0].trim());
-  const naya = "Projet identifié : " + kindText + (nameGuess && nameGuess !== "Nouveau projet" ? " — « " + nameGuess + " »" : "") + (facts.length ? ". Faits extraits : " + facts.join(", ") : "") + ". Objectif : une page unique claire (présentation, services, galerie, contact).";
+  const locked = lockedBrief(prompt, kit, nameGuess, colorChoice);
+  const naya = "Projet identifié : " + kindText + (nameGuess && nameGuess !== "Nouveau projet" ? " — « " + nameGuess + " »" : "") + (facts.length ? ". Faits extraits : " + facts.join(", ") : "") + ". Cahier des charges verrouillé" + (locked.forbidden.length ? " : interdits « " + locked.forbidden.join(" », « ") + " »" : "") + (locked.phone ? ", téléphone " + locked.phone : "") + ". Tout agent qui contredit un point sera rejeté.";
   pushLog("naya", "Naya", "amber", naya);
   emit({ type: "agent", agent: "naya", state: "done", text: naya });
 
@@ -1361,18 +1465,18 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta) {
   pushLog("archi", "Architecte", "blue", archi);
   emit({ type: "agent", agent: "archi", state: "done", text: archi });
 
-  emit({ type: "agent", agent: "search", state: "thinking", text: "Je cherche des informations fiables et je prépare les visuels." });
-  const research = await researchWeb(prompt, env).catch(function () { return { summary: "", sources: [], query: "" }; });
-  let aiPhoto = null; let imageProvider = null;
+  emit({ type: "agent", agent: "search", state: "thinking", text: "Recherche web et génération du visuel avancent en parallèle." });
   const noPhotoAsked = /(?:sans\s+photos?|pas\s+de\s+photos?|aucune\s+photo|photos?\s*[:\-]?\s*non\b|\bnon\s+(?:pour\s+les\s+)?photos?)/i.test(prompt);
-  if (!ownPhotos.length && !noPhotoAsked) {
-    try {
-      const openaiKey = await getOpenAIKey(env, client);
-      const visual = await generateUniqueVisual(env, kit, prompt, nameGuess, openaiKey);
-      aiPhoto = visual && visual.image ? visual.image : null; imageProvider = visual ? visual.provider : null;
-    } catch (e) { aiPhoto = null; imageProvider = null; }
-  }
-  const ownStored = await persistImages(env, "", ownPhotos); const ownUrls = ownStored.photos;
+  const raceMax = function (p, ms, fb) { return Promise.race([p, new Promise(function (resolve) { setTimeout(function () { resolve(fb); }, ms); })]); };
+  const [research, visual, ownStored] = await Promise.all([
+    fast ? Promise.resolve({ summary: "", sources: [], query: "" }) : raceMax(researchWeb(prompt, env).catch(function () { return { summary: "", sources: [], query: "" }; }), 28000, { summary: "", sources: [], query: "" }),
+    (fast || ownPhotos.length || noPhotoAsked) ? Promise.resolve(null) : raceMax(getOpenAIKey(env, client).then(function (openaiKey) { return generateUniqueVisual(env, kit, prompt, nameGuess, openaiKey); }).catch(function () { return null; }), 40000, null),
+    persistImages(env, "", ownPhotos).catch(function () { return { photos: [] }; })
+  ]);
+  await mark("recherche+visuel termines sources=" + ((research && research.sources) ? research.sources.length : 0) + " image=" + (visual && visual.image ? "oui" : "non"));
+  const aiPhoto = visual && visual.image ? visual.image : null;
+  const imageProvider = visual ? (visual.provider || null) : null;
+  const ownUrls = (ownStored && ownStored.photos) ? ownStored.photos : [];
   let aiPhotoUrl = null; if (aiPhoto) { const aiStored = await persistImages(env, "", [aiPhoto]); aiPhotoUrl = aiStored.photos[0] || null; }
   const searchNote = research.sources.length ? (research.sources.length + " source(s) consultée(s) [" + (research.engine || "web") + "] : " + research.sources.slice(0, 4).map(function (s) { return s.title; }).join(" · ")) : "Aucune source web pertinente trouvée ; je m'appuie sur ta demande.";
   const imgNote = aiPhoto ? ("Image principale générée par " + (imageProvider === "openai" ? "GPT Image (OpenAI)" : "FLUX (gratuit, Cloudflare)")) : (ownPhotos.length ? (ownPhotos.length + " photo(s) du client intégrée(s)") : "Visuels libres de droits sélectionnés");
@@ -1386,20 +1490,28 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta) {
     emit({ type: "agent", agent: "redac", state: "working", text: "Je rédige les textes avec " + model.label + "." });
     emit({ type: "agent", agent: "front", state: "working", text: "Je génère le site avec " + model.label + "…" });
     const imgMode = ownPhotos.length ? "photos" : (aiPhoto ? "ai" : "stock");
-    const messages = [ { role: "system", content: siteSystemPrompt(theme, prompt, kit, research, imgMode, ownPhotos.length) }, { role: "user", content: prompt } ];
-    let lastEmit = 0;
-    try {
-      const raw = await streamModelText(model, env, messages, { max_tokens: 4096, temperature: 0.7 }, function (chars) {
-        const t = Date.now();
-        if (t - lastEmit > 600) { lastEmit = t; emit({ type: "progress", agent: "front", text: "J'écris le code du site… " + chars + " caractères reçus" }); }
-      });
-      let candidate = extractHtml(String(raw || ""));
-      candidate = applyVisualTokens(candidate, aiPhotoUrl, ownUrls, kit);
-      const issues = validateHtml(candidate);
-      const safety = scanSafety(candidate);
-      if (issues.length === 0 && safety.length === 0) { html = candidate; engine = "modele"; modelLabel = model.label; usedAI = true; }
-      else { aiProblem = issues.concat(safety).join(", "); }
-    } catch (e) { aiProblem = (e && e.message) ? e.message : String(e); }
+    const messages = [ { role: "system", content: siteSystemPrompt(theme, prompt, kit, research, imgMode, ownPhotos.length, locked) }, { role: "user", content: prompt } ];
+    await mark("appel modele: " + String(model && model.label).slice(0, 80));
+    for (let attempt = 0; attempt < 2 && !usedAI; attempt++) {
+      let lastEmit = 0;
+      await mark("essai " + (attempt + 1) + " envoi");
+      try {
+        const msgsTry = attempt === 0 ? messages : messages.concat([{ role: "user", content: "Ta réponse précédente était incomplète ou invalide (" + aiProblem + "). Réponds UNIQUEMENT par le document HTML complet, du <!DOCTYPE html> jusqu'à </html> inclus, sans le couper. Respecte le cahier des charges verrouillé." }]);
+        const raw = await streamModelText(model, env, msgsTry, { max_tokens: 6000, temperature: attempt === 0 ? 0.7 : 0.3, idle_ms: 20000, total_ms: attempt === 0 ? 30000 : 22000 }, function (chars) {
+          const t = Date.now();
+          if (t - lastEmit > 600) { lastEmit = t; emit({ type: "progress", agent: "front", text: "J'écris le code du site… " + chars + " caractères reçus" }); }
+        });
+        await mark("reponse recue " + String(raw || "").length + " car");
+        let candidate = extractHtml(String(raw || ""));
+        candidate = applyVisualTokens(candidate, aiPhotoUrl, ownUrls, kit);
+        if (!/<meta[^>]+name=["']viewport["']/i.test(candidate)) candidate = candidate.replace(/<head([^>]*)>/i, '<head$1><meta name="viewport" content="width=device-width, initial-scale=1">');
+        const issues = validateHtml(candidate);
+        const safety = scanSafety(candidate);
+        if (issues.length === 0 && safety.length === 0) { html = candidate; engine = "modele"; modelLabel = model.label + (attempt ? " (2e essai)" : ""); usedAI = true; }
+        else { aiProblem = issues.concat(safety).join(", "); }
+        await mark("validation " + (usedAI ? "OK" : "echec: " + aiProblem.slice(0, 80)));
+      } catch (e) { aiProblem = (e && e.message) ? e.message : String(e); await mark("erreur modele: " + aiProblem.slice(0, 100)); }
+    }
     if (usedAI) {
       emit({ type: "agent", agent: "redac", state: "done", text: "Textes rédigés par " + modelLabel + "." });
       pushLog("redac", "Rédacteur", "pink", "Textes rédigés par " + modelLabel);
@@ -1415,20 +1527,28 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta) {
     pushLog("redac", "Rédacteur", "pink", "Gabarit local (aucun modèle disponible)");
     pushLog("front", "Dév front", "violet", "Gabarit local construit");
   }
+  await mark("avant relecture");
   const photoUrls = aiPhotoUrl ? [aiPhotoUrl].concat(ownUrls) : ownUrls;
-  const sourceHtml = usedAI ? html : "";
+  let sourceHtml = usedAI ? html : "";
   const proof = await proofreadGeneratedCopy(usedAI ? model : null, env, sourceHtml, prompt, kit, nameGuess);
+  await mark("relecture finie");
   const copyOverride = proof.override || {}; const proofReport = proof.report || { applied: 0, remaining: 0, engine: "normalisation", fields: 0 };
-  if (usedAI && (proofReport.verified !== true || proofReport.remaining > 0)) throw new Error("Relecture orthographique automatique incomplète : génération interrompue pour ne pas produire un texte fautif.");
+  if (usedAI && (proofReport.verified !== true || proofReport.remaining > 0)) {
+    aiProblem = "relecture automatique incomplète (" + proofReport.remaining + " point(s) restant(s))";
+    usedAI = false; sourceHtml = "";
+    try { Object.keys(copyOverride).forEach(function (k) { delete copyOverride[k]; }); } catch (e) {}
+  }
   if (proofReport.applied > 0 || proofReport.engine === "LanguageTool") {
     const pm = "Relecture orthographique (" + proofReport.engine + ") : " + proofReport.applied + " correction(s), " + proofReport.remaining + " point(s) restant(s).";
     pushLog("redac", "Rédacteur", "pink", pm); emit({ type: "agent", agent: "redac", state: "done", text: pm });
   }
   let finalName = (copyOverride.name && String(copyOverride.name).trim()) ? String(copyOverride.name).trim() : nameGuess;
   if (!copyOverride.name) { const sourceTitle = String(sourceHtml || "").match(/<title[^>]*>([\s\S]{2,100}?)<\/title>/i); if (sourceTitle && sigClean(sourceTitle[1]) && sigClean(sourceTitle[1]).toLowerCase() !== "document") finalName = sigClean(sourceTitle[1]); }
+  await mark("finalisation");
   html = finalizeSignatureHtml(signatureHtml(theme, prompt, finalName, photoUrls, sourceHtml, usedAI ? modelLabel : "", copyOverride));
+  await mark("html final " + html.length);
   const prePublishGate = qualityGateHtml(html); if (!prePublishGate.ok) throw new Error("Contrôle d’encodage échoué avant enregistrement : " + prePublishGate.reason);
-  const audit = auditGeneratedSite(html, kit, colorChoice, meta);
+  const audit = auditGeneratedSite(html, kit, colorChoice, meta, locked);
   if (usedAI) {
     emit({ type: "agent", agent: "front", state: "done", text: "Design signature Yiri + textes rédigés par " + modelLabel + " (" + html.length + " caractères, icônes SVG et animations)." });
     pushLog("front", "Dév front", "violet", "Design signature généré (" + html.length + " caractères)");
@@ -1477,6 +1597,8 @@ async function handleGenerate(request, env, stream) {
   if (prompt.length < 8) return err("Décris ton projet en quelques mots de plus.");
   if (prompt.length > 2500) return err("La description est trop longue (2500 caractères max).");
   const brief = b.brief && typeof b.brief === "object" ? b.brief : null;
+  const fast = b.fast === true || b.fast === "1";
+  const runId = String(b.run || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24);
   const questions = brief && Array.isArray(brief.questions) ? brief.questions.map(function (x) { return String(x || "").trim().slice(0, 240); }).filter(Boolean).slice(0, 5) : [];
   if (!questions.length) return err("Réponds d'abord aux questions de Naya avant de générer le site.", 400);
   const answers = brief && Array.isArray(brief.answers) ? brief.answers : [];
@@ -1500,13 +1622,13 @@ async function handleGenerate(request, env, stream) {
   }
   if (!stream) {
     const events = [];
-    const project = await generateProject(env, client, fullPrompt, ownPhotos, function (ev) { events.push(ev); }, refMeta);
+    const project = await generateProject(env, client, fullPrompt, ownPhotos, function (ev) { events.push(ev); }, refMeta, { fast: fast, run: runId });
     await bumpQuota(env, client);
     const quota = await quotaInfo(env, client);
     return json({ ok: true, project: project, quota: quota });
   }
   return sseResponse(async function (send) {
-    const project = await generateProject(env, client, fullPrompt, ownPhotos, send, refMeta);
+    const project = await generateProject(env, client, fullPrompt, ownPhotos, send, refMeta, { fast: fast });
     await bumpQuota(env, client);
     const quota = await quotaInfo(env, client);
     return { project: project, quota: quota };
@@ -1960,6 +2082,10 @@ async function handleFetch(request, env, ctx) {
   const path = url.pathname;
   if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
+    if (path === "/lab" && request.method === "GET") {
+      const page = "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Banc d'essai Yiri</title><style>body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#1b1410;color:#f7efe7}h1{font-size:20px}button{background:#5B3423;color:#fff;border:0;padding:14px 22px;border-radius:10px;font-size:16px}pre{white-space:pre-wrap;background:#2a1f18;padding:16px;border-radius:10px;font-size:13px;line-height:1.45}</style></head><body><h1>Banc d'essai Yiri</h1><p>Essai complet : Awa Beauté, maquilleuse à Ouagadougou, couleur chocolat.</p><button id=\"go\">Lancer la generation</button><pre id=\"out\">Pret.</pre><script>var out=document.getElementById('out');document.getElementById('go').onclick=async function(){var t=Date.now();out.textContent='Generation en cours...';var payload={client:'lab-'+Date.now().toString(36),prompt:'Site pour maquilleuse professionnelle a Ouagadougou, nom Awa Beaute, couleur chocolat, sans chaussures ni montres, telephone +226 75 49 43 46, pas de prix.',run:'lab'+Date.now().toString(36),brief:{questions:['Quelles prestations ou realisations veux-tu mettre en avant, et quels sont tes horaires ?','Quel ton veux-tu pour les textes (sobre et elegant, chaleureux, moderne) ?','Dans quel quartier ou secteur te trouves-tu, et as-tu un reseau social (Facebook, Instagram) a relier ?'],answers:['Ouverture a confirmer','Maquillage mariage, ceremonie, quotidien et cours de maquillage. Horaires a confirmer.','Ton chaleureux et elegant','Quartier Gounghin, Ouagadougou. Instagram a relier.']}};try{var r=await fetch('/api/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});var j=await r.json();out.textContent=(Date.now()-t)+' ms\\n'+JSON.stringify(j,null,1).slice(0,6000);}catch(e){out.textContent='ERREUR '+e.message+' apres '+(Date.now()-t)+' ms';}};</script></body></html>";
+      return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
     if (path === "/api/health" && request.method === "GET") {
       return json({ ok: true, service: "yiri-mvp", version: YIRI_VERSION, build: YIRI_BUILD, aiBinding: !!env.AI, kv: !!env.YIRI_KV, proofing: "obligatoire", quality: "strict", gates: ["génération", "modification", "publication", "ajout de photos"], selftest: qualitySelfTest(), shapes: "squircle", designs: 8, time: now() });
     }
@@ -2127,9 +2253,54 @@ async function handleFetch(request, env, ctx) {
     if (path === "/" && request.method === "GET") {
       return json({ ok: true, name: "Yiri API", message: "API Yiri 0.2. Accueil : https://yiri-web.pages.dev", health: "/api/health" });
     }
+    if (path === "/api/modelcheck" && request.method === "GET") {
+      const tok = url.searchParams.get("token") || "";
+      if (!(await vaultTokenOk(tok))) return err("Lien invalide ou expire.", 403);
+      const maxTok = Math.max(20, Math.min(parseInt(url.searchParams.get("max") || "60", 10) || 60, 4096));
+      const promptText = String(url.searchParams.get("p") || "Réponds uniquement par le mot OK.").slice(0, 400);
+      const mOverride = String(url.searchParams.get("m") || "").slice(0, 120);
+      const checks = [];
+      const msgs = [{ role: "user", content: promptText }];
+      for (const p of ["zai", "gemini", "openrouter"]) {
+        const ks = await getVaultKeys(env, p);
+        for (let i = 0; i < ks.length; i++) {
+          const t0 = Date.now();
+          const sub = p === "zai" ? { type: "zai", key: ks[i], model: "glm-4.7-flash", label: "zai" } : p === "gemini" ? { type: "gemini", key: ks[i], model: "gemini-flash-latest", label: "gemini" } : { type: "openrouter", key: ks[i], model: mOverride || "openrouter/free", label: "openrouter" };
+          try { const out = await streamModelText(sub, env, msgs, { max_tokens: maxTok, temperature: 0.2, idle_ms: 20000, total_ms: 40000 }, null); checks.push({ p: p, i: i, ok: true, ms: Date.now() - t0, len: String(out || "").length, preview: String(out || "").slice(0, 120) }); }
+          catch (e) { checks.push({ p: p, i: i, ok: false, ms: Date.now() - t0, err: String((e && e.message) || e).slice(0, 200) }); }
+        }
+      }
+      if (url.searchParams.get("ai") === "1" && env.AI) {
+        const t0 = Date.now();
+        try { const out = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", { messages: [{ role: "user", content: promptText }], max_tokens: maxTok }); const tx = String((out && (out.response || out.result || out.text)) || ""); checks.push({ p: "workers-ai", ok: tx.trim().length > 0, ms: Date.now() - t0, len: tx.length, preview: tx.slice(0, 120) }); }
+        catch (e) { checks.push({ p: "workers-ai", ok: false, ms: Date.now() - t0, err: String((e && e.message) || e).slice(0, 200) }); }
+      }
+      return json({ ok: true, max: maxTok, checks: checks });
+    }
+    if (path === "/api/diag" && request.method === "GET") {
+      const runQ = String(url.searchParams.get("run") || "").replace(/[^a-zA-Z0-9_-]/g, "");
+      if (runQ) {
+        const tokR = url.searchParams.get("token") || "";
+        if (!(await vaultTokenOk(tokR))) return err("Lien invalide ou expire.", 403);
+        const rawR = await env.YIRI_KV.get("diag:run:" + runQ);
+        return json({ ok: true, run: runQ, steps: rawR ? JSON.parse(rawR) : null });
+      }
+      const tok = url.searchParams.get("token") || "";
+      if (!(await vaultTokenOk(tok))) return err("Lien invalide ou expire.", 403);
+      const d = await env.YIRI_KV.get("diag:last", "json");
+      const st = await env.YIRI_KV.get("diag:steps", "json");
+      return json({ ok: true, diag: Array.isArray(d) ? d : [], steps: Array.isArray(st) ? st : [] });
+    }
     return err("route introuvable", 404);
   } catch (e) {
-    return json({ ok: false, error: "Erreur interne : " + (e && e.message ? e.message : String(e)) }, 500);
+    const diagMsg = (e && e.message) ? e.message : String(e);
+    try {
+      const prev = await env.YIRI_KV.get("diag:last", "json");
+      const arr = Array.isArray(prev) ? prev : [];
+      arr.unshift({ t: now(), msg: diagMsg.slice(0, 500), stack: String((e && e.stack) || "").slice(0, 400) });
+      await env.YIRI_KV.put("diag:last", JSON.stringify(arr.slice(0, 8)));
+    } catch (e2) {}
+    return json({ ok: false, error: "Erreur interne : " + diagMsg }, 500);
   }
 }
 
@@ -2297,7 +2468,12 @@ async function researchWeb(prompt, env) {
   const prio = function (u) { var x = u.toLowerCase(); if (x.indexOf("facebook.com") >= 0 || x.indexOf("instagram.com") >= 0) return 0; if (x.indexOf("tripadvisor") >= 0 || x.indexOf("booking.com") >= 0) return 1; if (x.indexOf("wikipedia.org") >= 0) return 5; return 2; };
   merged.sort(function (a, b) { return prio(a.url) - prio(b.url); });
   const kept = merged.slice(0, 8);
-  const facts = await Promise.all(kept.map(function (s) { return pageFacts(s.url).catch(function () { return null; }); }));
+  const facts = [];
+  for (let fi = 0; fi < kept.length; fi += 2) {
+    const batch = kept.slice(fi, fi + 2);
+    const fr = await Promise.all(batch.map(function (s) { return pageFacts(s.url).catch(function () { return null; }); }));
+    for (let fj = 0; fj < fr.length; fj++) facts.push(fr[fj]);
+  }
   for (var k = 0; k < kept.length; k++) {
     var f = facts[k]; var s = kept[k];
     if (f) { if (f.title && f.title.length > (s.title || "").length) s.title = f.title.slice(0, 140); if (f.desc && (!s.snippet || f.desc.length > s.snippet.length)) s.snippet = f.desc.slice(0, 260); if (f.phones && f.phones.length) { for (var p = 0; p < f.phones.length; p++) { if (out.phones.indexOf(f.phones[p]) < 0) out.phones.push(f.phones[p]); } } }
@@ -2662,6 +2838,16 @@ function qualitySelfTest() {
   check("motion_reduced_respecte", motionSample.includes("prefers-reduced-motion:reduce") && motionSample.includes("translate:none!important") && motionSample.includes(".word{opacity:1!important"));
   check("motion_squircle", (motionSample.match(/corner-shape:squircle/g)||[]).length >= 50);
   check("motion_html_sain", motionSample.length > 10000 && qualityGateHtml(motionSample).ok === true);
+
+  try {
+    var lb = lockedBrief("Site pour une maquilleuse, couleur chocolat, sans chaussures ni montres, téléphone +226 75 49 43 46", { eyebrow: "Beauté & maquillage" }, "Awa Beauté", requestedColor("couleur chocolat"));
+    check("brief_verrou_telephone", lb.phone.indexOf("75 49 43 46") >= 0);
+    check("brief_verrou_interdits", lb.forbidden.join("|").toLowerCase().indexOf("chaussure") >= 0 && lb.forbidden.join("|").toLowerCase().indexOf("montre") >= 0);
+    check("brief_verrou_couleur", lb.color.toLowerCase().indexOf("chocolat") >= 0);
+    check("brief_verrou_texte", lb.text.indexOf("CAHIER DES CHARGES VERROUILLÉ") >= 0 && lb.text.indexOf("N'ajoute aucun service") >= 0);
+    var au1 = auditGeneratedSite("<meta name=viewport content=width=device-width><html><body>Prix 5000 F, chaussures</body></html>", { images: [], eyebrow: "Beauté" }, requestedColor("couleur chocolat"), { accent: "#5B3423" }, lb);
+    check("audit_interdit_detecte", au1.ok === false && au1.issues.join("|").indexOf("terme interdit") >= 0);
+  } catch (e) { check("brief_verrou_exec", false); }
   return { ok: results.every(function (r) { return r.ok; }), tests: results };
 }
 export { qualitySelfTest };
