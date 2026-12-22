@@ -193,10 +193,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.32";
+const YIRI_VERSION = "0.9.39";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v41";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v48";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -603,7 +603,8 @@ function expandYiriCommand(text) {
 }
 
 function lockedBrief(prompt, kit, nameGuess, colorChoice) {
-  const raw = String(prompt || "").replace(/\s+/g, " ").trim();
+  const basePrompt = String(prompt || "").split("\n\nCOMMANDE YIRI /")[0];
+  const raw = String(basePrompt || "").replace(/\s+/g, " ").trim();
   const phoneM = raw.match(/\+?\d[\d\s.-]{7,}\d/);
   const phone = phoneM ? phoneM[0].trim() : "";
   const forbidden = [];
@@ -636,7 +637,7 @@ function lockedBrief(prompt, kit, nameGuess, colorChoice) {
   return obj;
 }
 
-function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount, locked) {
+function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount, locked, webCount, genCount) {
   const m = themeMeta(theme);
   let imgs = "";
   if (imgMode === "ai") imgs += "- Photo principale du hero : utilise exactement src=\"__YIRI_MAIN__\" (une image unique générée pour ce site sera insérée à la place).\n";
@@ -645,6 +646,8 @@ function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount, loc
     for (let i = 2; i <= photoCount; i++) imgs += ", __YIRI_PHOTO_" + i + "__";
     imgs += " comme src d'images (elles seront remplacées par les vraies photos).\n";
   }
+  if (webCount > 0) imgs += "- " + webCount + " photo(s) reelle(s) trouvee(s) sur le web pour ce sujet : utilise OBLIGATOIREMENT les jetons __YIRI_WEB_1__ a __YIRI_WEB_" + webCount + "__ comme src d'image dans la galerie et les sections (au moins " + Math.min(4, webCount) + " d'entre eux), avec un texte alternatif descriptif.\n";
+  if (genCount > 0) imgs += "- " + genCount + " visuel(s) supplementaire(s) genere(s) pour ce projet : jetons __YIRI_GEN_1__ a __YIRI_GEN_" + genCount + "__.\n";
   imgs += "- Autres visuels : utilise uniquement ces jetons comme src d'image :";
   for (let i = 1; i <= 4; i++) imgs += " __YIRI_IMG_" + i + "__";
   imgs += " (photos réelles libres de droits, remplacées automatiquement).\n";
@@ -674,8 +677,29 @@ function siteSystemPrompt(theme, prompt, kit, research, imgMode, photoCount, loc
     "IMAGES :\n" + imgs + rs + "\nDEMANDE DE L'UTILISATEUR :\n" + prompt + (locked ? "\n\n" + locked : "");
 }
 
-function applyVisualTokens(html, aiPhoto, ownPhotos, kit) {
+function injectRealImages(html, webUrls, genUrls) {
   let out = String(html || "");
+  const pool = [].concat(Array.isArray(webUrls) ? webUrls : [], Array.isArray(genUrls) ? genUrls : []);
+  if (!pool.length) return out;
+  let k = 0; let pos = 0;
+  const marker = "https://images.unsplash.com/";
+  while (k < pool.length) {
+    const i = out.indexOf(marker, pos);
+    if (i < 0) break;
+    let j = i;
+    while (j < out.length) { const c = out.charCodeAt(j); if (c <= 32 || out[j] === '"' || out[j] === "'" || out[j] === ")" || out[j] === ">") break; j++; }
+    const rep = pool[k++];
+    out = out.slice(0, i) + rep + out.slice(j);
+    pos = i + rep.length;
+  }
+  return out;
+}
+function applyVisualTokens(html, aiPhoto, ownPhotos, kit, webPhotos, genPhotos) {
+  let out = String(html || "");
+  const webList = Array.isArray(webPhotos) ? webPhotos : [];
+  for (let i = 1; i <= 10; i++) { if (webList[i - 1]) out = out.split("__YIRI_WEB_" + i + "__").join(webList[i - 1]); }
+  const genList = Array.isArray(genPhotos) ? genPhotos : [];
+  for (let i = 1; i <= 4; i++) { if (genList[i - 1]) out = out.split("__YIRI_GEN_" + i + "__").join(genList[i - 1]); }
   const fallbackImg = function (i) { return "https://images.unsplash.com/" + kit.images[((i % kit.images.length) + kit.images.length) % kit.images.length] + "?auto=format&fit=crop&w=1400&q=80"; };
   if (aiPhoto) out = out.split("__YIRI_MAIN__").join(aiPhoto);
   for (let i = 1; i <= 8; i++) {
@@ -794,6 +818,16 @@ const SITE_KITS = {
     images: ["photo-1497366754035-f200968a6e72","photo-1517245386807-bb43f82c33c4","photo-1522202176988-66273c2fd55f","photo-1521737604893-d14cc237f11d","photo-1486406146926-c627a92ad1ab","photo-1503387762-592deb58ef4e"],
     captions: ["Le processus","L’atelier","Les idées","Le résultat"]
   },
+  tourisme: {
+    eyebrow: "Tourisme & découverte",
+    lead: "Des paysages à couper le souffle, une culture vivante et des rencontres qui donnent envie de revenir.",
+    cta: "Préparer votre visite",
+    services: [["Sites naturels","Cascades, reliefs et plans d’eau à découvrir au fil des saisons."],["Culture & histoire","Un patrimoine et des savoir-faire racontés avec respect."],["Conseils de visite","Quand venir, quoi prévoir et comment profiter pleinement de votre séjour."],["Accueil local","Des hébergements et des rencontres pour prolonger l’expérience."]],
+    about: "Entre nature généreuse et culture vivante, ce territoire se découvre pas à pas. Préparez votre visite sereinement et laissez-vous surprendre par ses paysages.",
+    values: ["Patrimoine préservé","Nature généreuse","Accueil chaleureux"],
+    images: ["photo-1501785888041-af3ef285b470","photo-1470770841072-f978cf4d019e","photo-1506744038136-46273834b3fb","photo-1433086966358-54859d0ed716","photo-1500534623283-312aade485b7","photo-1465101162946-4377e57745c3"],
+    captions: ["Les paysages","Les cascades","Les reliefs","La ville"]
+  },
   default: {
     eyebrow: "Une adresse à découvrir",
     lead: "Un projet clair, un accueil sincère et un savoir-faire qui met vraiment votre besoin au centre.",
@@ -813,7 +847,8 @@ function pickSiteKit(prompt){
   if (/restaurant|maquis|traiteur|p[aâ]tisserie|boulangerie|caf[eé]|bar\b|restauration\s+alimentaire|cuisine\s+(?:africaine|locale|traditionnelle|gastronomique|maison|du chef|rapide)|(?:plats?|repas|d[eé]jeuner|d[iî]ner)\s+(?:maison|du jour|chaud)|boissons?/.test(t)) return SITE_KITS.restaurant;
   if (/couture|mode\b|v[eê]tement|styliste|tailleur|fashion|linge|tissu/.test(t)) return SITE_KITS.couture;
   if (/maquill|beaut[eé]|cosm[eé]tique|maquilleuse|maquilleur|coiffure|coiffeur|coiffeuse|onglerie|ongles|est[hé]ticienne|[eé]pilation|soins? du visage/.test(t)) return SITE_KITS.beaute;
-  if (/[eé]cole|lyc[eé]e|coll[eè]ge|universit[eé]|formation|cours\b|institut|[eé]tudiant/.test(t)) return SITE_KITS.ecole;
+  if (/touris|voyage|patrimoine|cascades?|paysages?|randonn[eé]e|safari|excursion|commune de |ville de |region des |r[eé]gion des /.test(t)) return SITE_KITS.tourisme;
+  if (/[eé]cole|lyc[eé]e|coll[eè]ge|universit[eé]|(?:^|[^a-z])formations?[^a-z]|cours\b|institut|[eé]tudiant/.test(t)) return SITE_KITS.ecole;
   if (/clinique|cabinet|dentiste|m[eé]decin|pharmacie|sant[eé]|spa\b|bien-[eê]tre|th[eé]rapeute/.test(t)) return SITE_KITS.sante;
   if (/association|ong\b|humanitaire|communaut[eé]|solidarit[eé]|b[eé]n[eé]vole/.test(t)) return SITE_KITS.association;
   if (/portfolio|d[eé]veloppeur|graphiste|photographe|artiste|musicien|freelance|cr[eé]atif/.test(t)) return SITE_KITS.portfolio;
@@ -1525,19 +1560,24 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
   emit({ type: "agent", agent: "search", state: "thinking", text: "Recherche web et génération du visuel avancent en parallèle." });
   const noPhotoAsked = /(?:sans\s+photos?|pas\s+de\s+photos?|aucune\s+photo|photos?\s*[:\-]?\s*non\b|\bnon\s+(?:pour\s+les\s+)?photos?)/i.test(prompt);
   const raceMax = function (p, ms, fb) { return Promise.race([p, new Promise(function (resolve) { setTimeout(function () { resolve(fb); }, ms); })]); };
-  const [research, visual, ownStored] = await Promise.all([
+  const [research, visual, ownStored, webImgs, genImgs] = await Promise.all([
     fast ? Promise.resolve({ summary: "", sources: [], query: "" }) : raceMax(researchWeb(prompt, env).catch(function () { return { summary: "", sources: [], query: "" }; }), 28000, { summary: "", sources: [], query: "" }),
     (fast || ownPhotos.length || noPhotoAsked) ? Promise.resolve(null) : raceMax(getOpenAIKey(env, client).then(function (openaiKey) { return generateUniqueVisual(env, kit, prompt, nameGuess, openaiKey); }).catch(function () { return null; }), 40000, null),
-    persistImages(env, "", ownPhotos).catch(function () { return { photos: [] }; })
+    persistImages(env, "", ownPhotos).catch(function () { return { photos: [] }; }),
+    (fast || noPhotoAsked) ? Promise.resolve([]) : raceMax(collectWebImages(env, researchQueries(prompt), 8).catch(function () { return []; }), 25000, []),
+    (fast || ownPhotos.length || noPhotoAsked) ? Promise.resolve([]) : raceMax(generateExtraVisuals(env, kit, prompt, nameGuess).catch(function () { return []; }), 30000, [])
   ]);
-  await mark("recherche+visuel termines sources=" + ((research && research.sources) ? research.sources.length : 0) + " image=" + (visual && visual.image ? "oui" : "non"));
+  await mark("recherche+visuel termines sources=" + ((research && research.sources) ? research.sources.length : 0) + " image=" + (visual && visual.image ? "oui" : "non") + " web=" + (Array.isArray(webImgs) ? webImgs.length : 0) + " gen=" + (Array.isArray(genImgs) ? genImgs.length : 0));
   const aiPhoto = visual && visual.image ? visual.image : null;
   const imageProvider = visual ? (visual.provider || null) : null;
   const ownUrls = (ownStored && ownStored.photos) ? ownStored.photos : [];
+  const genStored = (genImgs && genImgs.length) ? await persistImages(env, "", genImgs) : { photos: [] };
+  const genUrls = genStored.photos || [];
+  const webUrls = Array.isArray(webImgs) ? webImgs : [];
   let aiPhotoUrl = null; if (aiPhoto) { const aiStored = await persistImages(env, "", [aiPhoto]); aiPhotoUrl = aiStored.photos[0] || null; }
   const searchNote = research.sources.length ? (research.sources.length + " source(s) consultée(s) [" + (research.engine || "web") + "] : " + research.sources.slice(0, 4).map(function (s) { return s.title; }).join(" · ")) : "Aucune source web pertinente trouvée ; je m'appuie sur ta demande.";
   const imgNote = aiPhoto ? ("Image principale générée par " + (imageProvider === "openai" ? "GPT Image (OpenAI)" : "FLUX (gratuit, Cloudflare)")) : (ownPhotos.length ? (ownPhotos.length + " photo(s) du client intégrée(s)") : "Visuels libres de droits sélectionnés");
-  const searchText = searchNote + ". " + imgNote + ".";
+  const searchText = searchNote + ". " + imgNote + "." + (webUrls.length ? (" " + webUrls.length + " photo(s) réelle(s) trouvée(s) sur le web.") : "") + (genUrls.length ? (" " + genUrls.length + " visuel(s) généré(s) en plus.") : "");
   pushLog("search", "Chercheur", "blue", searchText);
   emit({ type: "agent", agent: "search", state: "done", text: searchText });
 
@@ -1547,7 +1587,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
     emit({ type: "agent", agent: "redac", state: "working", text: "Je rédige les textes avec " + model.label + "." });
     emit({ type: "agent", agent: "front", state: "working", text: "Je génère le site avec " + model.label + "…" });
     const imgMode = ownPhotos.length ? "photos" : (aiPhoto ? "ai" : "stock");
-    const messages = [ { role: "system", content: siteSystemPrompt(theme, prompt, kit, research, imgMode, ownPhotos.length, locked) }, { role: "user", content: prompt } ];
+    const messages = [ { role: "system", content: siteSystemPrompt(theme, prompt, kit, research, imgMode, ownPhotos.length, locked, webUrls.length, genUrls.length) }, { role: "user", content: prompt } ];
     await mark("appel modele: " + String(model && model.label).slice(0, 80));
     for (let attempt = 0; attempt < 2 && !usedAI; attempt++) {
       let lastEmit = 0;
@@ -1560,7 +1600,8 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
         });
         await mark("reponse recue " + String(raw || "").length + " car");
         let candidate = extractHtml(String(raw || ""));
-        candidate = applyVisualTokens(candidate, aiPhotoUrl, ownUrls, kit);
+        candidate = applyVisualTokens(candidate, aiPhotoUrl, ownUrls, kit, webUrls, genUrls);
+        candidate = injectRealImages(candidate, webUrls, genUrls);
         if (!/<meta[^>]+name=["']viewport["']/i.test(candidate)) candidate = candidate.replace(/<head([^>]*)>/i, '<head$1><meta name="viewport" content="width=device-width, initial-scale=1">');
         const issues = validateHtml(candidate);
         const safety = scanSafety(candidate);
@@ -1585,7 +1626,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
     pushLog("front", "Dév front", "violet", "Gabarit local construit");
   }
   await mark("avant relecture");
-  const photoUrls = aiPhotoUrl ? [aiPhotoUrl].concat(ownUrls) : ownUrls;
+  const photoUrls = (aiPhotoUrl ? [aiPhotoUrl] : []).concat(webUrls, genUrls, ownUrls);
   let sourceHtml = usedAI ? html : "";
   const proof = await proofreadGeneratedCopy(usedAI ? model : null, env, sourceHtml, prompt, kit, nameGuess);
   await mark("relecture finie");
@@ -2642,6 +2683,73 @@ async function generateOpenAIVisual(apiKey, prompt) {
     return "data:image/jpeg;base64," + btoa(bin);
   }
   return null;
+}
+async function serperImages(env, q, limit) {
+  var keys = []; try { keys = await getVaultKeys(env, "serper"); } catch (e) { keys = []; }
+  if (!keys.length) return { urls: [], status: 0, err: "nokey" };
+  for (var ki = 0; ki < keys.length; ki++) {
+    try {
+      var r = await fetch("https://google.serper.dev/images", { method: "POST", headers: { "X-API-KEY": keys[ki], "content-type": "application/json" }, body: JSON.stringify({ q: q, num: Math.max(1, Math.min(limit || 10, 20)) }) });
+      if (!r.ok) continue;
+      var j = await r.json().catch(function () { return {}; });
+      var arr = (j.images || []).map(function (x) { return String((x && (x.imageUrl || x.thumbnailUrl)) || ""); }).filter(Boolean);
+      if (arr.length) return { urls: arr, status: 200, err: "" };
+    } catch (e) {}
+  }
+  return { urls: [], status: 0, err: "err" };
+}
+async function tavilyImages(env, q) {
+  var keys = []; try { keys = await getVaultKeys(env, "tavily"); } catch (e) { keys = []; }
+  if (!keys.length) return [];
+  for (var ki = 0; ki < keys.length; ki++) {
+    try {
+      var r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + keys[ki] }, body: JSON.stringify({ query: q, max_results: 3, search_depth: "basic", include_answer: false, include_images: true }) });
+      if (!r.ok) continue;
+      var j = await r.json().catch(function () { return {}; });
+      var arr = (j.images || []).map(function (x) { return typeof x === "string" ? x : String((x && x.url) || ""); }).filter(Boolean);
+      if (arr.length) return arr;
+    } catch (e) {}
+  }
+  return [];
+}
+async function collectWebImages(env, queries, maxN) {
+  const out = []; const seen = {};
+  const bad = /logo|favicon|sprite|avatar|pixel|banniere|placeholder|\.svg/i;
+  for (let qi = 0; qi < Math.min(3, queries.length) && out.length < maxN; qi++) {
+    let urls = [];
+    try { const r = await serperImages(env, queries[qi], 12); urls = r.urls || []; } catch (e) {}
+    if (!urls.length) { try { urls = await tavilyImages(env, queries[qi]); } catch (e) {} }
+    for (let ui = 0; ui < urls.length && out.length < maxN; ui++) {
+      const u = String(urls[ui] || "").split("#")[0];
+      if (!u || seen[u]) continue; seen[u] = 1;
+      if (bad.test(u) || !/^https:\/\//i.test(u)) continue;
+      try {
+        const rr = await fetch(u, { headers: { accept: "image/webp,image/jpeg,image/png,*/*" } });
+        if (!rr.ok) continue;
+        const ct = String(rr.headers.get("content-type") || "").toLowerCase();
+        if (!/^image\/(jpeg|jpg|png|webp)/.test(ct)) continue;
+        const ab = await rr.arrayBuffer();
+        if (ab.byteLength < 12000 || ab.byteLength > 1500000) continue;
+        const bytes = new Uint8Array(ab); let bin = "";
+        for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.slice(i, i + 8192));
+        const data = "data:" + ct.split(";")[0].trim() + ";base64," + btoa(bin);
+        const id = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+        await env.YIRI_KV.put("img:" + id, data);
+        out.push(API_ORIGIN + "/i/" + id);
+      } catch (e) {}
+    }
+  }
+  return out;
+}
+async function generateExtraVisuals(env, kit, prompt, name) {
+  if (!env || !env.AI) return [];
+  const base = "Photographie publicitaire haut de gamme pour " + name + ". " + String(prompt || "").slice(0, 170) + ". Univers : " + (kit && kit.eyebrow ? kit.eyebrow : "creation contemporaine") + ".";
+  const shots = ["Vue d'ensemble lumineuse et accueillante, ambiance du lieu.", "Gros plan soigne sur la matiere et le geste professionnel."];
+  const out = [];
+  for (const sh of shots) {
+    try { const r = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt: base + " " + sh + " Composition editoriale, lumiere naturelle, details nets, sans texte, sans logo, sans filigrane.", steps: 4 }); const im = normalizeAiImage(r); if (im) out.push(im); } catch (e) {}
+  }
+  return out;
 }
 async function generateUniqueVisual(env, kit, prompt, name, openaiKey) {
   const woodCraft = kit && /menuiserie/i.test(String(kit.eyebrow || ""));
