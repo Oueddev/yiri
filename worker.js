@@ -222,10 +222,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.64";
+const YIRI_VERSION = "0.9.65";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v73";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v74";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1337,9 +1337,20 @@ async function describePhotoCaptions(env, photos, prompt, kit) {
         const gkeys = await getVaultKeys(env, "gemini");
         if (gkeys && gkeys.length) {
           const body = JSON.stringify({ contents: [{ role: "user", parts: [{ text: ask }, { inline_data: { mime_type: dm[1], data: dm[2] } }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 60 } });
-          for (const gm of ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"]) {
+          for (const gm of ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-3-flash-preview"]) {
             const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + gm + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": gkeys[0] }, body: body });
-            if (r.ok) { const j = await r.json(); const tx = String((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts.map(function (p) { return p.text || ""; }).join("")) || "").trim(); if (tx) { txt = tx; break; } } else if (r.status !== 404) break;
+            if (r.ok) { const j = await r.json(); const tx = String((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts.map(function (p) { return p.text || ""; }).join("")) || "").trim(); if (tx) { txt = tx; break; } } else if (r.status !== 404 && r.status !== 429) break;
+          }
+        }
+      } catch (e) {}
+    }
+    if (!txt) {
+      try {
+        const qkeys = await getVaultKeys(env, "groq");
+        if (qkeys && qkeys.length) {
+          for (const qm of ["meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct"]) {
+            const r = await fetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST", headers: { "content-type": "application/json", "authorization": "Bearer " + qkeys[0] }, body: JSON.stringify({ model: qm, temperature: 0.1, max_tokens: 70, messages: [{ role: "user", content: [{ type: "text", text: ask }, { type: "image_url", image_url: { url: d } }] }] }) });
+            if (r.ok) { const j = await r.json(); const tx = String((j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "").trim(); if (tx) { txt = tx; break; } } else if (r.status !== 404 && r.status !== 400 && r.status !== 429) break;
           }
         }
       } catch (e) {}
