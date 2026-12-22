@@ -193,10 +193,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.31";
+const YIRI_VERSION = "0.9.32";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v40";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v41";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -556,6 +556,50 @@ async function streamModelText(model, env, messages, opts, onDelta) {
     } catch (e) { lastErr = e && e.message ? e.message : String(e); }
   }
   throw new Error("Workers AI: " + lastErr);
+}
+
+const YIRI_COMMANDS = {
+  debug: { cat: "Code & technique", name: "Debug", desc: "Trouve le bug et explique l'erreur.", dir: "Cherche le bug ou l'erreur dans la demande, le code produit et les textes, corrige-le, et explique la cause en une phrase simple." },
+  refactor: { cat: "Code & technique", name: "Refactor", desc: "Nettoie le code sans changer son comportement.", dir: "Nettoie le code (noms clairs, structure, doublons retires) sans changer son comportement ni l'apparence du site." },
+  shipit: { cat: "Code & technique", name: "Ship it", desc: "Passe un code brouillon en version production.", dir: "Passe le code brouillon en version de production : contenu complet, aucune mention de brouillon, aucun element factice." },
+  architect: { cat: "Code & technique", name: "Architect", desc: "Concoit la structure avant la premiere ligne.", dir: "Concois d'abord la structure du site (sections, ordre, arborescence) et respecte fidelement ce plan dans toute la page." },
+  convert: { cat: "Code & technique", name: "Convert", desc: "Reecrit le code dans un autre langage.", dir: "Reecris le code ou le contenu dans le langage ou format demande, sans perdre aucun contenu ni changer le sens." },
+  automate: { cat: "Code & technique", name: "Automate", desc: "Transforme une tache manuelle en script.", dir: "Transforme la tache manuelle decrite en automatisation ou script integre au site (formulaire, calcul, envoi, lien), en respectant les interdits." },
+  testit: { cat: "Code & technique", name: "Test it", desc: "Ecrit les tests qui prouvent que ca marche.", dir: "Ajoute des verifications automatiques qui prouvent que le site fonctionne (liens, boutons, affichage mobile) et signale le resultat." },
+  scaffold: { cat: "Code & technique", name: "Scaffold", desc: "Met en place toute l'arborescence du projet.", dir: "Mets en place toute l'arborescence du projet (structure, sections, navigation) avant de detailler le contenu." },
+  optimize: { cat: "Code & technique", name: "Optimize", desc: "Accelere le code sans rien casser.", dir: "Accelere et allege le code (CSS et JS inutiles retires, images legeres, rendu rapide) sans rien casser." },
+  apibuild: { cat: "Code & technique", name: "API build", desc: "Cree une API depuis une description simple.", dir: "Cree une API simple a partir de la description fournie (nom, routes, donnees lues et ecrites) et montre comment le site l'appelle." },
+  viral: { cat: "Creativite & contenu", name: "Viral", desc: "Reecrit pour maximiser le partage.", dir: "Reecris les textes pour maximiser le partage : titres courts, phrases marquantes, appels a partager." },
+  hooks10: { cat: "Creativite & contenu", name: "Hooks x10", desc: "Dix accroches d'ouverture sur un sujet.", dir: "Redige dix accroches d'ouverture differentes sur le sujet, montrees clairement, et garde la meilleure comme accroche principale, sans inventer de faits." },
+  storysell: { cat: "Creativite & contenu", name: "Story sell", desc: "Transforme un message plat en histoire.", dir: "Transforme le message principal en courte histoire (situation, difficulte, solution, resultat) sans inventer de fait." },
+  remix: { cat: "Creativite & contenu", name: "Remix", desc: "Fusionne deux idees qui n'ont rien a voir.", dir: "Fusionne les deux idees donnees, meme si elles n'ont rien a voir, en une proposition nouvelle et coherente." },
+  angles: { cat: "Creativite & contenu", name: "Angles", desc: "Dix facons differentes d'aborder le sujet.", dir: "Presente dix facons differentes d'aborder le sujet, puis developpe l'angle le plus fort pour le site." },
+  cliffhanger: { cat: "Creativite & contenu", name: "Cliffhanger", desc: "Une fin qui donne envie de la suite.", dir: "Termine la section principale par une phrase ou un bouton qui donne envie de decouvrir la suite ou de contacter." },
+  captionme: { cat: "Creativite & contenu", name: "Caption me", desc: "Des legendes qui font vraiment commenter.", dir: "Ecris des legendes courtes et engageantes pour les partages, avec une question qui donne envie de commenter." },
+  polarize: { cat: "Creativite & contenu", name: "Polarize", desc: "Rend ta prise de position assez tranchee.", dir: "Rends la prise de position du message assez tranchee pour etre remarquee, sans insulte ni fait invente." },
+  banger: { cat: "Creativite & contenu", name: "Banger", desc: "Transforme une phrase plate en punchline.", dir: "Transforme la phrase d'accroche plate en une punchline courte et memorable." },
+  thumbnail: { cat: "Creativite & contenu", name: "Thumbnail", desc: "Un titre pense pour declencher le clic.", dir: "Ecris un titre pense pour declencher le clic : court, lisible sur mobile, sans exageration mensongere." },
+  redteam: { cat: "Analyse & strategie", name: "Red team", desc: "Demonte ton idee pour trouver les failles.", dir: "Demonte l'idee pour trouver ses failles (arguments contraires, faiblesses du message, promesses risquant l'accusation de mensonge) puis corrige-les dans le site." },
+  pareto: { cat: "Analyse & strategie", name: "Pareto", desc: "Les 20 % d'actions qui font 80 % du resultat.", dir: "Applique la loi de Pareto : identifie les 20 % d'elements qui font 80 % du resultat et concentre le site dessus en retirant le superflu." },
+  swot: { cat: "Analyse & strategie", name: "SWOT", desc: "Forces, faiblesses, opportunites, menaces.", dir: "Ajoute une analyse SWOT lisible (forces, faiblesses, opportunites, menaces) et ajuste le message du site en consequence, sans inventer de faits." },
+  wargame: { cat: "Analyse & strategie", name: "War game", desc: "Simule la reaction de tes concurrents.", dir: "Simule la reaction des concurrents et adapte le positionnement du site pour se differencier, sans citer de concurrent reel ni inventer." },
+  premortem: { cat: "Analyse & strategie", name: "Pre mortem", desc: "Imagine l'echec et remonte aux causes.", dir: "Imagine que le projet a echoue et remonte aux causes probables, puis corrige des maintenant le site pour eviter ces pieges." },
+  leverage: { cat: "Analyse & strategie", name: "Leverage", desc: "Le seul mouvement qui change tout le reste.", dir: "Identifie le seul mouvement qui change tout le reste pour cette demande et fais-en l'element central du site." },
+  audit: { cat: "Analyse & strategie", name: "Audit", desc: "Passe ton travail au crible et signale tout.", dir: "Passe la demande et le site au crible (coherence, accessibilite, mobile, orthographe, securite) et signale clairement les problemes, sans rien inventer." },
+  bottleneck: { cat: "Analyse & strategie", name: "Bottleneck", desc: "Trouve ce qui ralentit tout le systeme.", dir: "Trouve ce qui ralentit ou bloque le parcours du visiteur et simplifie le site autour de ce point." },
+  scenario: { cat: "Analyse & strategie", name: "Scenario", desc: "Deroule plusieurs futurs possibles.", dir: "Deroule plusieurs futurs possibles pour ce projet et fais de la page une version qui reste utile dans chacun." },
+  tradeoff: { cat: "Analyse & strategie", name: "Trade off", desc: "Rend visible ce que chaque choix coute.", dir: "Rends visible ce que chaque choix coute en indiquant les arbitrages retenus, sans alourdir la page." }
+};
+function expandYiriCommand(text) {
+  const raw = String(text || "");
+  const m = raw.match(/^\s*\/([a-zA-Z0-9]+)\b\s*/);
+  if (!m) return { text: raw, cmd: "" };
+  const key = m[1].toLowerCase();
+  const c = YIRI_COMMANDS[key];
+  if (!c) return { text: raw, cmd: "" };
+  const rest = raw.replace(/^\s*\/[a-zA-Z0-9]+\b\s*/, "").trim();
+  if (!rest) return { text: raw, cmd: "" };
+  return { text: rest + "\n\nCOMMANDE YIRI /" + key + " (" + c.name + ") : " + c.dir + " Applique cette consigne a toute la demande, sans jamais contredire le cahier des charges (nom, couleur, telephone, interdits).", cmd: key };
 }
 
 function lockedBrief(prompt, kit, nameGuess, colorChoice) {
@@ -1003,7 +1047,7 @@ async function handleBrief(request, env) {
   if (prompt.length > 2500) return err("La description est trop longue (2500 caractères max).");
   const rawPhotos = (Array.isArray(b.photos) ? b.photos : []).filter(function (x) { return typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000; });
   if (rawPhotos.length > 30) return err("30 images maximum par projet.", 400);
-  const brief = await buildBrief(env, client, prompt, rawPhotos);
+  const brief = await buildBrief(env, client, expandYiriCommand(prompt).text, rawPhotos);
   return json({ ok: true, intro: brief.intro, questions: brief.questions, model: brief.model || "", attachmentInfo: brief.attachmentInfo || null });
 }
 
@@ -1616,7 +1660,7 @@ async function handleGenerate(request, env, stream) {
   if (!questions.length) return err("Réponds d'abord aux questions de Naya avant de générer le site.", 400);
   const answers = brief && Array.isArray(brief.answers) ? brief.answers : [];
   const qa = questions.map(function (q, i) { const ans = String(answers[i] || "").trim().slice(0, 600); return q + "\nRéponse : " + (ans || "Pas de précision, fais un choix professionnel."); }).join("\n");
-  let fullPrompt = prompt + "\n\nPRÉCISIONS DONNÉES PAR LE CLIENT APRÈS LES QUESTIONS DE NAYA :\n" + qa;
+  let fullPrompt = expandYiriCommand(prompt).text + "\n\nPRÉCISIONS DONNÉES PAR LE CLIENT APRÈS LES QUESTIONS DE NAYA :\n" + qa;
   const q = await quotaInfo(env, client);
   if (q.remaining <= 0) return err("Quota quotidien gratuit atteint (" + q.dailyLimit + "/" + q.dailyLimit + "). Ajoute ta clé OpenRouter dans Applications connectées ou reviens demain.", 429);
   const rawPhotos = (Array.isArray(b.photos) ? b.photos : []).filter(function (x) { return typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000; });
@@ -1806,12 +1850,12 @@ async function handleEdit(request, env, url, id) {
   const q = await quotaInfo(env, client);
   if (q.remaining <= 0) return err("Quota quotidien gratuit atteint. Réessaie demain ou connecte OpenRouter.", 429);
   if (!b.stream) {
-    const updated = await editProjectCore(env, client, p, instruction, function () {});
+    const updated = await editProjectCore(env, client, p, expandYiriCommand(instruction).text, function () {});
     const quota = await quotaInfo(env, client);
     return json({ ok: true, project: updated, quota: quota });
   }
   return sseResponse(async function (send) {
-    const updated = await editProjectCore(env, client, p, instruction, send);
+    const updated = await editProjectCore(env, client, p, expandYiriCommand(instruction).text, send);
     const quota = await quotaInfo(env, client);
     return { project: updated, quota: quota };
   });
@@ -2253,6 +2297,7 @@ async function handleFetch(request, env, ctx) {
       const idx = (await getIndex(env, client)).filter(function (x) { return x.id !== id; }); await putIndex(env, client, idx);
       return json({ ok: true });
     }
+    if (path === "/api/commands" && request.method === "GET") { const list = Object.keys(YIRI_COMMANDS).map(function (k) { const c = YIRI_COMMANDS[k]; return { cmd: k, cat: c.cat, name: c.name, desc: c.desc }; }); return json({ ok: true, commands: list }); }
     if (path === "/api/brief" && request.method === "POST") return await handleBrief(request, env);
     if (path === "/api/generate" && request.method === "POST") return await handleGenerate(request, env, false);
     if (path === "/api/generate/stream" && request.method === "POST") return await handleGenerate(request, env, true);
