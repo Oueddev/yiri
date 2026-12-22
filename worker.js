@@ -209,10 +209,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.51";
+const YIRI_VERSION = "0.9.52";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v60";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v61";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1806,7 +1806,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
   pushLog("assem", "Assembleur", "amber", assemText);
   emit({ type: "agent", agent: "assem", state: "done", text: assemText });
 
-  const previewUrl = API_ORIGIN + "/s/" + shortCode;
+  const previewUrl = "https://yiri-web.pages.dev/s/" + shortCode;
   await env.YIRI_KV.put("site:" + slug, html);
   await env.YIRI_KV.put("site:" + shortCode, html);
   emit({ type: "agent", agent: "deploy", state: "done", text: "Aperçu en ligne et partageable : " + previewUrl });
@@ -2019,10 +2019,10 @@ function newShortCode() {
   return o;
 }
 async function ensureShortCode(env, p) {
-  if (p.shortCode) { p.shortUrl = API_ORIGIN + "/s/" + p.shortCode; return p.shortCode; }
+  if (p.shortCode) { p.shortUrl = "https://yiri-web.pages.dev/s/" + p.shortCode; return p.shortCode; }
   let code = "";
   for (let i = 0; i < 8; i++) { code = newShortCode(); if (!(await env.YIRI_KV.get("site:" + code))) break; }
-  p.shortCode = code; p.shortUrl = API_ORIGIN + "/s/" + code;
+  p.shortCode = code; p.shortUrl = "https://yiri-web.pages.dev/s/" + code;
   if (p.html) await env.YIRI_KV.put("site:" + code, p.html);
   return code;
 }
@@ -2524,7 +2524,7 @@ async function handleFetch(request, env, ctx) {
       const id = path.split("/")[3]; const client = url.searchParams.get("client") || "";
       const p = await env.YIRI_KV.get("project:" + id, "json");
       if (!p || p.owner !== client) return err("projet introuvable", 404);
-      if (!p.shortCode) { await ensureShortCode(env, p); p.previewUrl = p.shortUrl; await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p)); }
+      if (!p.shortCode || String(p.shortUrl || "").indexOf("yiri-web.pages.dev/s/") < 0) { await ensureShortCode(env, p); p.previewUrl = p.shortUrl; await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p)); }
       return json({ ok: true, project: p });
     }
     if (path.startsWith("/api/projects/") && path.endsWith("/photos") && request.method === "POST") {
