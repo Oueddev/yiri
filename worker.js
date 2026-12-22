@@ -222,10 +222,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.61";
+const YIRI_VERSION = "0.9.62";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v70";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v71";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1320,6 +1320,7 @@ async function describePhotoCaptions(env, photos, prompt, kit) {
     const datas = await Promise.all(b.map(toDataUrl));
     const inlineImgs = b.map(function (u, i) { const d = datas[i]; if (!d) return null; const m = /^data:([^;]+);base64,(.*)$/i.exec(d); return m ? { mime: m[1], b64: m[2], url: d } : { mime: "image/jpeg", b64: d.split(",")[1] || "", url: d }; }).filter(Boolean);
     if (env.AI) {
+      try { if (!(await env.YIRI_KV.get("cfg:vision_agree"))) { await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { prompt: "agree" }); await env.YIRI_KV.put("cfg:vision_agree", "1"); } } catch (e) {}
       for (const modelName of models) {
         try { const content = [{ type: "text", text: sys }]; inlineImgs.forEach(function (im) { content.push({ type: "image_url", image_url: { url: im.url } }); }); if (content.length < 2) break; const r = await env.AI.run(modelName, { messages: [{ role: "user", content: content }], max_tokens: 220, temperature: 0.1 }); txt = cleanModelText(r).trim(); if (txt.length > 3) break; } catch (e) { txt = ""; }
       }
@@ -1330,7 +1331,7 @@ async function describePhotoCaptions(env, photos, prompt, kit) {
         if (gkeys && gkeys.length && inlineImgs.length) {
           const parts = [{ text: sys }].concat(inlineImgs.map(function (im) { return { inline_data: { mime_type: im.mime, data: im.b64 } }; }));
           const body = JSON.stringify({ contents: [{ role: "user", parts: parts }], generationConfig: { temperature: 0.1, maxOutputTokens: 220 } });
-          for (const gm of ["gemini-2.5-flash", "gemini-flash-latest"]) {
+          for (const gm of ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"]) {
             const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + gm + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": gkeys[0] }, body: body });
             if (r.ok) { const j = await r.json(); const tx = String((j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts.map(function (p) { return p.text || ""; }).join("")) || "").trim(); if (tx) { txt = tx; break; } } else if (r.status !== 404) break;
           }
@@ -2514,7 +2515,7 @@ async function handleFetch(request, env, ctx) {
       let d = null; try { const m = /\/i\/([a-z0-9]+)/i.exec(u); if (m) d = await env.YIRI_KV.get("img:" + m[1]); res.dl = d ? d.length : 0; res.prefix = d ? d.slice(0, 30) : ""; } catch (e) { res.kverr = String(e).slice(0, 200); }
       if (d) {
         const comma = d.indexOf(","); const mime = d.slice(5, comma); const b64 = d.slice(comma + 1);
-        try { const r = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { messages: [{ role: "user", content: [{ type: "text", text: "Décris cette image en 3 mots." }, { type: "image_url", image_url: { url: d } }] }], max_tokens: 40 }); res.ai = JSON.stringify(r).slice(0, 300); } catch (e) { res.aierr = String(e).slice(0, 300); }
+        try { await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { prompt: "agree" }); const r = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { messages: [{ role: "user", content: [{ type: "text", text: "Décris cette image en 3 mots." }, { type: "image_url", image_url: { url: d } }] }], max_tokens: 40 }); res.ai = JSON.stringify(r).slice(0, 300); } catch (e) { res.aierr = String(e).slice(0, 300); }
         try { const ks = await getVaultKeys(env, "gemini"); const gr = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": ks[0] }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Décris cette image en 3 mots." }, { inline_data: { mime_type: mime, data: b64 } }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 40 } }) }); res.gstatus = gr.status; const gt = await gr.text(); res.gtext = gt.slice(0, 500); } catch (e) { res.gerr = String(e).slice(0, 300); }
       }
       return json(res);
