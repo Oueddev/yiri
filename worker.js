@@ -209,10 +209,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.46";
+const YIRI_VERSION = "0.9.48";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v55";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v57";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1991,14 +1991,42 @@ async function editProjectCore(env, client, p, instruction, emit) {
   return await editLegacyCore(env, client, p, instruction, emit);
 }
 
+async function quickEditCore(env, p, f) {
+  const clean = {};
+  if (typeof f.name === "string" && f.name.trim()) clean.name = fixTyposFr(f.name.trim().slice(0, 90));
+  ["tagline", "about", "phone", "address", "hours", "cta", "eyebrow", "footer"].forEach(function (k) { if (typeof f[k] === "string") clean[k] = fixTyposFr(f[k].trim().slice(0, k === "about" ? 700 : 240)); });
+  if (Array.isArray(f.features)) { const arr = []; f.features.forEach(function (x) { if (Array.isArray(x) && String(x[0] || "").trim() && String(x[1] || "").trim()) arr.push([String(x[0]).trim().slice(0, 90), String(x[1]).trim().slice(0, 300)]); }); if (arr.length) clean.features = arr.slice(0, 4); }
+  if (typeof f.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(f.accent)) { clean.accent = f.accent; }
+  if (typeof f.accent2 === "string" && /^#[0-9a-fA-F]{6}$/.test(f.accent2)) { clean.accent2 = f.accent2; }
+  const nt = Object.assign({}, p.theme || {});
+  if (clean.accent) nt.accent = clean.accent;
+  if (clean.accent2) nt.accent2 = clean.accent2;
+  delete clean.accent; delete clean.accent2;
+  const newName = clean.name || p.name;
+  let newHtml = finalizeSignatureHtml(signatureHtml(nt, p.prompt, newName, p.photos || [], p.html || "", p.model || "", clean));
+  const q = qualityGateHtml(newHtml); if (!q.ok) throw new Error("Contrôle d’encodage échoué après modification : " + q.reason);
+  const issues = validateHtml(newHtml); const safety = scanSafety(newHtml);
+  if (issues.length || safety.length) throw new Error("La modification n'a pas produit un site valide.");
+  p.content = Object.assign({}, p.content || {}, clean);
+  p.html = newHtml; p.name = newName; p.theme = nt; p.updatedAt = now(); p.version = (p.version || 1) + 1;
+  p.proofing = { applied: 0, remaining: 0, engine: "normalisation", fields: Object.keys(clean).length, verified: true };
+  p.logs = [{ agent: "Naya", status: "Modification manuelle appliquée : " + (Object.keys(clean).join(", ") || "couleurs"), tone: "amber", agentId: "naya" }, { agent: "Dév front", status: "Site mis à jour, design et photos conservés", tone: "violet", agentId: "front" }, { agent: "Testeur", status: "HTML complet, viewport mobile et orthographe vérifiés", tone: "lime", agentId: "test" }];
+  await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p));
+  await env.YIRI_KV.put("site:" + p.slug, p.html);
+  p.preview = true; p.previewUrl = p.previewUrl || (API_ORIGIN + "/s/" + p.slug);
+  await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p));
+  return p;
+}
 async function handleEdit(request, env, url, id) {
   const b = await request.json().catch(function () { return {}; });
   const client = String(b.client || ""); const instruction = String(b.instruction || "").trim();
   if (!client) return err("identifiant client manquant");
-  if (instruction.length < 4) return err("Décris la modification en quelques mots.");
-  if (instruction.length > 1200) return err("Demande trop longue (1200 caractères max).");
+  const isQuick = !!(b.fields && typeof b.fields === "object");
+  if (!isQuick && instruction.length < 4) return err("Décris la modification en quelques mots.");
+  if (!isQuick && instruction.length > 1200) return err("Demande trop longue (1200 caractères max).");
   const p = await env.YIRI_KV.get("project:" + id, "json");
   if (!p || p.owner !== client) return err("projet introuvable", 404);
+  if (b.fields && typeof b.fields === "object") { const updated = await quickEditCore(env, p, b.fields); const quota = await quotaInfo(env, client); return json({ ok: true, project: updated, quota: quota }); }
   const q = await quotaInfo(env, client);
   if (q.remaining <= 0) return err("Quota quotidien gratuit atteint. Réessaie demain ou connecte OpenRouter.", 429);
   if (!b.stream) {
