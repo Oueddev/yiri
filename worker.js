@@ -209,10 +209,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.44";
+const YIRI_VERSION = "0.9.45";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v53";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v54";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1314,7 +1314,7 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   const own = Array.isArray(photos) ? photos.filter(function(x){ return typeof x === "string" && /^(https:\/\/|data:image\/(jpeg|jpg|png|webp);base64,)/i.test(x); }) : [];
   const noPhoto = /(?:sans\s+photos?|pas\s+de\s+photos?|aucune\s+photo|photos?\s*[:\-]?\s*non\b|\bnon\s+(?:pour\s+les\s+)?photos?)/i.test(String(prompt || ""));
   const allowPhotos = !noPhoto;
-  const pic = function(i){ return own[i] || ("https://images.unsplash.com/" + kit.images[i % kit.images.length] + "?auto=format&fit=crop&w=1600&q=82"); };
+  const pic = function(i){ return own[i] || (own.length ? own[i % own.length] : ("https://images.unsplash.com/" + kit.images[i % kit.images.length] + "?auto=format&fit=crop&w=1600&q=82")); };
   const alt = function(i){ return (kit.captions[i % kit.captions.length] || name) + " — " + name; };
   const fb = function(i){ return "this.onerror=null;this.src='https://picsum.photos/seed/" + slug + "-sig-" + i + "/1400/1000'"; };
   const features = C.features.slice(0, 4);
