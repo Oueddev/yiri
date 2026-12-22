@@ -186,8 +186,8 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.1";
-const YIRI_BUILD = "recherche-reelle-multi-sources-v10";
+const YIRI_VERSION = "0.9.2";
+const YIRI_BUILD = "serper-recherche-v11";
 const CP1252_BYTES = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
 const MOJIBAKE_CONT = "\\u0080-\\u00BF\\u0152\\u0153\\u0160\\u0161\\u0178\\u017D\\u017E\\u0192\\u02C6\\u02DC\\u2013-\\u203A\\u20AC\\u2122";
 const MOJIBAKE_DETECT = new RegExp("[\\u00C2-\\u00C5\\u00E2\\u00F0][" + MOJIBAKE_CONT + "]");
@@ -1746,7 +1746,7 @@ async function validateProvider(provider, key, email, authType) {
 }
 
 // --- coffre administrateur unique (cles fournisseurs chiffrees AES-GCM) ---
-const VAULT_PROVIDERS = ["zai", "openrouter", "gemini", "openai", "deepseek", "qwen", "tavily", "brave"];
+const VAULT_PROVIDERS = ["zai", "openrouter", "gemini", "openai", "deepseek", "qwen", "tavily", "brave", "serper"];
 const VAULT_TOKEN_SHA256 = "f736ba3ac73fef7872a3abccb8772ff18c77f8d519d5a9f953a8a0b9e367993c";
 async function vaultSha256Hex(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s)));
@@ -1784,6 +1784,13 @@ async function validateVaultKey(provider, key) {
       if (r.status === 401 || r.status === 403) return { error: "Cle Brave refusee (" + r.status + ")." };
       if (r.status === 429) return { error: "Brave : quota atteint (429)." };
       return { error: "Brave : reponse " + r.status + "." };
+    }
+    if (provider === "serper") {
+      const r = await fetch("https://google.serper.dev/search", { method: "POST", headers: { "X-API-KEY": k, "content-type": "application/json" }, body: JSON.stringify({ q: "test de connexion", num: 1 }) });
+      if (r.status === 200) return { ok: true, label: "Serper (Google)" };
+      if (r.status === 401 || r.status === 403) return { error: "Cle Serper refusee (" + r.status + ")." };
+      if (r.status === 429) return { error: "Serper : quota atteint (429)." };
+      return { error: "Serper : reponse " + r.status + "." };
     }
     if (provider === "tavily") {
       const r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + k }, body: JSON.stringify({ query: "test de connexion", max_results: 1 }) });
@@ -1887,7 +1894,8 @@ var LIST=[
 {id:"deepseek",name:"DeepSeek",tier:"p",role:"Abonnes : DeepSeek Flash",ph:"sk-..."},
 {id:"qwen",name:"Qwen (Alibaba Cloud)",tier:"p",role:"Abonnes : Qwen production",ph:"sk-..."},
 {id:"tavily",name:"Tavily Search",tier:"g",role:"Plan gratuit : 1 000 recherches par mois, sans carte",ph:"tvly-..."},
-{id:"brave",name:"Brave Search API",tier:"g",role:"Plan gratuit : 2 000 requetes par mois, 1 par seconde",ph:"BSA..."}
+{id:"brave",name:"Brave Search API",tier:"g",role:"Plan gratuit : 2 000 requetes par mois, 1 par seconde",ph:"BSA..."},
+{id:"serper",name:"Serper (Google)",tier:"g",role:"2 500 recherches offertes, r&eacute;sultats Google",ph:"Cle API Serper"}
 ];
 if(ONLY){var FULL=LIST.slice();LIST=LIST.filter(function(x){return x.id===ONLY;});if(!LIST.length)LIST=FULL;}
 var cards=document.getElementById("cards");
@@ -2184,6 +2192,20 @@ async function braveApiSearch(env, q, limit) {
     return { items: items, status: 200, err: "" };
   } catch (e) { return { items: [], status: 0, err: String(e && e.message || e).slice(0, 60) }; }
 }
+async function serperSearch(env, q, limit) {
+  try {
+    var key = "";
+    try { key = await getVaultKey(env, "serper"); } catch (e) { key = ""; }
+    if (!key) return { items: [], status: 0, err: "nokey" };
+    var sn = Math.max(1, Math.min(limit || 6, 10));
+    var sr = await fetch("https://google.serper.dev/search", { method: "POST", headers: { "X-API-KEY": key, "content-type": "application/json" }, body: JSON.stringify({ q: q, num: sn }) });
+    if (!sr.ok) return { items: [], status: sr.status, err: "http" };
+    var sj = await sr.json().catch(function () { return {}; });
+    var sl = sj.organic || [];
+    var sitems = sl.map(function (x) { return { title: String(x.title || "").slice(0, 140), snippet: String(x.snippet || "").slice(0, 400), url: String(x.link || "") }; }).filter(function (x) { return x.url; });
+    return { items: sitems, status: 200, err: "" };
+  } catch (e) { return { items: [], status: 0, err: String(e && e.message || e).slice(0, 60) }; }
+}
 async function tavilySearch(env, q, limit) {
   try {
     var key = "";
@@ -2208,6 +2230,7 @@ async function researchWeb(prompt, env) {
   const collect = async function (q) {
     var r = [];
     if (env) { try { var tv = await tavilySearch(env, q, 6); r = tv.items || []; diag.push("tavily:" + r.length + "@" + tv.status + (tv.err ? " " + tv.err : "")); if (r.length) engines.add("tavily"); } catch (e) { diag.push("tavily:err"); } }
+    if (!r.length && env) { try { var sv = await serperSearch(env, q, 6); r = sv.items || []; diag.push("serper:" + r.length + "@" + sv.status + (sv.err ? " " + sv.err : "")); if (r.length) engines.add("serper"); } catch (e) { diag.push("serper:err"); } }
     if (!r.length && env) { try { var bv = await braveApiSearch(env, q, 6); r = bv.items || []; diag.push("brave-api:" + r.length + "@" + bv.status + (bv.err ? " " + bv.err : "")); if (r.length) engines.add("brave-api"); } catch (e) { diag.push("brave-api:err"); } }
     if (!r.length) { r = await ddgSearch(q, 6).catch(function () { return []; }); diag.push("duckduckgo:" + r.length); if (r.length) engines.add("duckduckgo"); }
     if (!r.length) { var b = await bingRssSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = b.items || []; diag.push("bing-rss:" + r.length + "@" + b.status + " len" + b.len + " «" + (b.head||"").slice(0,70) + "» " + (b.err||"")); if (r.length) engines.add("bing"); }
