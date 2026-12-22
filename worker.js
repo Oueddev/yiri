@@ -193,12 +193,12 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.29";
+const YIRI_VERSION = "0.9.30";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v38";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v39";
 const OPENAI_MODEL = "gpt-4o-mini";
-const GROK_MODEL = "grok-4-fast-non-reasoning";
+const GROQ_MODEL = "llama-3.3-70b-versatile";
 const CP1252_BYTES = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
 const MOJIBAKE_CONT = "\\u0080-\\u00BF\\u0152\\u0153\\u0160\\u0161\\u0178\\u017D\\u017E\\u0192\\u02C6\\u02DC\\u2013-\\u203A\\u20AC\\u2122";
 const MOJIBAKE_DETECT = new RegExp("[\\u00C2-\\u00C5\\u00E2\\u00F0][" + MOJIBAKE_CONT + "]");
@@ -403,9 +403,9 @@ async function getModelFor(env, client) {
   const aks = await getVaultKeys(env, "openai");
   let oaModel = OPENAI_MODEL; try { const m = await env.YIRI_KV.get("cfg:openai_model"); if (m) oaModel = m; } catch (e) {}
   aks.forEach(function (k, i) { providers.push({ type: "openai", key: k, label: "OpenAI " + oaModel + (i ? " (cle " + (i + 1) + ")" : ""), model: oaModel }); });
-  const xks = await getVaultKeys(env, "grok");
-  let gkModel = GROK_MODEL; try { const m = await env.YIRI_KV.get("cfg:grok_model"); if (m) gkModel = m; } catch (e) {}
-  xks.forEach(function (k, i) { providers.push({ type: "grok", key: k, label: "Grok (xAI) " + gkModel + (i ? " (cle " + (i + 1) + ")" : ""), model: gkModel }); });
+  const xks = await getVaultKeys(env, "groq");
+  let gkModel = GROQ_MODEL; try { const m = await env.YIRI_KV.get("cfg:groq_model"); if (m) gkModel = m; } catch (e) {}
+  xks.forEach(function (k, i) { providers.push({ type: "groq", key: k, label: "Groq " + gkModel + (i ? " (cle " + (i + 1) + ")" : ""), model: gkModel }); });
   const oks = await getVaultKeys(env, "openrouter");
   oks.forEach(function (k, i) { providers.push({ type: "openrouter", key: k, label: "OpenRouter GLM-5.3" + (i ? " (cle " + (i + 1) + ")" : ""), model: OPENROUTER_MODEL }); providers.push({ type: "openrouter", key: k, label: "OpenRouter Nemotron" + (i ? " (cle " + (i + 1) + ")" : ""), model: OPENROUTER_FALLBACK }); });
   const rec = await env.YIRI_KV.get("cred:" + client + ":openrouter", "json");
@@ -442,8 +442,8 @@ async function streamModelText(model, env, messages, opts, onDelta) {
     }
     throw new Error("Routeur IA Yiri: " + lastErr);
   }
-  if (model.type === "openrouter" || model.type === "zai" || model.type === "deepseek" || model.type === "openai" || model.type === "grok") {
-    const endpoint = model.type === "zai" ? "https://api.z.ai/api/paas/v4/chat/completions" : model.type === "deepseek" ? "https://api.deepseek.com/chat/completions" : model.type === "openai" ? "https://api.openai.com/v1/chat/completions" : model.type === "grok" ? "https://api.x.ai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
+  if (model.type === "openrouter" || model.type === "zai" || model.type === "deepseek" || model.type === "openai" || model.type === "groq") {
+    const endpoint = model.type === "zai" ? "https://api.z.ai/api/paas/v4/chat/completions" : model.type === "deepseek" ? "https://api.deepseek.com/chat/completions" : model.type === "openai" ? "https://api.openai.com/v1/chat/completions" : model.type === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
     const headers = { "content-type": "application/json", "authorization": "Bearer " + model.key };
     if (model.type === "openrouter") { headers["HTTP-Referer"] = APP_ORIGIN; headers["X-Title"] = "Yiri"; }
     const ac = new AbortController();
@@ -459,8 +459,8 @@ async function streamModelText(model, env, messages, opts, onDelta) {
         body: JSON.stringify({ model: (opts && opts.model) || model.model || "openrouter/free", messages: messages, temperature: temp, max_tokens: maxTokens, stream: true }),
         signal: ac.signal
       });
-      if (!r.ok) { const t = await r.text().catch(() => ""); let msg = t; try { const j = JSON.parse(t); if (j.error && j.error.message) msg = j.error.message; } catch (e) {} throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : model.type === "openai" ? "OpenAI: " : model.type === "grok" ? "Grok: " : "OpenRouter: ") + String(msg).slice(0, 220)); }
-      if (!r.body) throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : model.type === "openai" ? "OpenAI: " : model.type === "grok" ? "Grok: " : "OpenRouter: ") + "flux indisponible");
+      if (!r.ok) { const t = await r.text().catch(() => ""); let msg = t; try { const j = JSON.parse(t); if (j.error && j.error.message) msg = j.error.message; } catch (e) {} throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : model.type === "openai" ? "OpenAI: " : model.type === "groq" ? "Groq: " : "OpenRouter: ") + String(msg).slice(0, 220)); }
+      if (!r.body) throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : model.type === "openai" ? "OpenAI: " : model.type === "groq" ? "Groq: " : "OpenRouter: ") + "flux indisponible");
       arm();
       const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let text = "";
       while (true) {
@@ -481,12 +481,12 @@ async function streamModelText(model, env, messages, opts, onDelta) {
         }
       }
       if (!String(text).trim() && buf.trim()) {
-        try { const j2 = JSON.parse(buf.trim()); if (j2 && j2.error && j2.error.message) throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : model.type === "openai" ? "OpenAI: " : model.type === "grok" ? "Grok: " : "OpenRouter: ") + String(j2.error.message).slice(0, 200)); const c2 = j2 && j2.choices && j2.choices[0]; const m2 = c2 && ((c2.message && c2.message.content) || (c2.delta && c2.delta.content)); if (m2) text = String(m2); } catch (e2) { if (e2 && /Z\.ai:|OpenRouter:|OpenAI:|Grok:|DeepSeek:/.test(String(e2.message))) throw e2; }
+        try { const j2 = JSON.parse(buf.trim()); if (j2 && j2.error && j2.error.message) throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : model.type === "openai" ? "OpenAI: " : model.type === "groq" ? "Groq: " : "OpenRouter: ") + String(j2.error.message).slice(0, 200)); const c2 = j2 && j2.choices && j2.choices[0]; const m2 = c2 && ((c2.message && c2.message.content) || (c2.delta && c2.delta.content)); if (m2) text = String(m2); } catch (e2) { if (e2 && /Z\.ai:|OpenRouter:|OpenAI:|Groq:|DeepSeek:/.test(String(e2.message))) throw e2; }
       }
-      if (String(text).trim().length < Math.min(40, minLength)) throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : model.type === "openai" ? "OpenAI: " : model.type === "grok" ? "Grok: " : "OpenRouter: ") + "réponse vide");
+      if (String(text).trim().length < Math.min(40, minLength)) throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : model.type === "openai" ? "OpenAI: " : model.type === "groq" ? "Groq: " : "OpenRouter: ") + "réponse vide");
       return text;
     } catch (e) {
-      if (e && e.name === "AbortError") throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : model.type === "openai" ? "OpenAI: " : model.type === "grok" ? "Grok: " : "OpenRouter: ") + "délai dépassé, aucune réponse");
+      if (e && e.name === "AbortError") throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : model.type === "openai" ? "OpenAI: " : model.type === "groq" ? "Groq: " : "OpenRouter: ") + "délai dépassé, aucune réponse");
       throw e;
     } finally { if (idleTimer) clearTimeout(idleTimer); clearTimeout(totalTimer); }
   }
@@ -1892,7 +1892,7 @@ async function validateProvider(provider, key, email, authType) {
 }
 
 // --- coffre administrateur unique (cles fournisseurs chiffrees AES-GCM) ---
-const VAULT_PROVIDERS = ["zai", "openrouter", "gemini", "openai", "deepseek", "qwen", "grok", "tavily", "brave", "serper"];
+const VAULT_PROVIDERS = ["zai", "openrouter", "gemini", "openai", "deepseek", "qwen", "groq", "tavily", "brave", "serper"];
 const VAULT_TOKEN_SHA256 = "f736ba3ac73fef7872a3abccb8772ff18c77f8d519d5a9f953a8a0b9e367993c";
 async function vaultSha256Hex(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s)));
@@ -1938,12 +1938,12 @@ async function validateVaultKey(provider, key) {
       if (r.status === 429) return { error: "Serper : quota atteint (429)." };
       return { error: "Serper : reponse " + r.status + "." };
     }
-    if (provider === "grok") {
-      const r = await fetch("https://api.x.ai/v1/models", { headers: { authorization: "Bearer " + k } });
-      if (r.status === 200) return { ok: true, label: "Grok (xAI)" };
-      if (r.status === 401 || r.status === 403) return { error: "Cle Grok refusee (" + r.status + "). Verifie la cle sur console.x.ai." };
-      if (r.status === 429) return { error: "Grok : quota atteint (429)." };
-      return { error: "Grok : reponse " + r.status + "." };
+    if (provider === "groq") {
+      const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { authorization: "Bearer " + k } });
+      if (r.status === 200) return { ok: true, label: "Groq" };
+      if (r.status === 401 || r.status === 403) return { error: "Cle Groq refusee (" + r.status + "). Verifie la cle sur console.groq.com." };
+      if (r.status === 429) return { error: "Groq : quota atteint (429)." };
+      return { error: "Groq : reponse " + r.status + "." };
     }
     if (provider === "tavily") {
       const r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + k }, body: JSON.stringify({ query: "test de connexion", max_results: 1 }) });
@@ -2045,7 +2045,7 @@ var LIST=[
 {id:"gemini",name:"Google Gemini",tier:"g",role:"Plan gratuit : Gemini Flash texte. Abonnes : images Nano Banana",ph:"AIza..."},
 {id:"openai",name:"OpenAI",tier:"p",role:"Abonnes : GPT Image",ph:"sk-proj-..."},
 {id:"deepseek",name:"DeepSeek",tier:"p",role:"Abonnes : DeepSeek Flash",ph:"sk-..."},
-{id:"grok",name:"Grok (xAI)",tier:"p",role:"Abonnes : Grok texte",ph:"xai-..."},
+{id:"groq",name:"Groq",tier:"p",role:"Abonnes : Llama, Kimi, GPT-OSS (cles gsk_)",ph:"gsk_..."},
 {id:"qwen",name:"Qwen (Alibaba Cloud)",tier:"p",role:"Abonnes : Qwen production",ph:"sk-..."},
 {id:"tavily",name:"Tavily Search",tier:"g",role:"Plan gratuit : 1 000 recherches par mois, sans carte",ph:"tvly-..."},
 {id:"brave",name:"Brave Search API",tier:"g",role:"Plan gratuit : 2 000 requetes par mois, 1 par seconde",ph:"BSA..."},
@@ -2307,25 +2307,25 @@ async function handleFetch(request, env, ctx) {
           checks.push(out);
         } catch (e) { checks.push({ p: "openai", ok: false, ms: Date.now() - t0o, err: String((e && e.message) || e).slice(0, 200) }); }
       }
-      if (url.searchParams.get("grok") === "1") {
+      if (url.searchParams.get("groq") === "1") {
         const t0g = Date.now();
         try {
-          const gk = await getVaultKey(env, "grok"); if (!gk) throw new Error("aucune cle Grok");
-          const gr = await fetch("https://api.x.ai/v1/models", { headers: { authorization: "Bearer " + gk } });
+          const gk = await getVaultKey(env, "groq"); if (!gk) throw new Error("aucune cle Groq");
+          const gr = await fetch("https://api.groq.com/openai/v1/models", { headers: { authorization: "Bearer " + gk } });
           if (!gr.ok) { const gt = await gr.text().catch(() => ""); throw new Error("HTTP " + gr.status + " " + gt.slice(0, 160)); }
           const gj = await gr.json(); const gids = (gj.data || []).map(function (m) { return m.id; });
-          const gc = ["grok-4-fast-non-reasoning", "grok-4-1-fast-non-reasoning", "grok-3-mini", "grok-4-fast-reasoning", "grok-4", "grok-3"];
-          const gp = gc.filter(function (c) { return gids.indexOf(c) >= 0; })[0] || gids.filter(function (x) { return !/image|vision|audio|tts/i.test(x); })[0] || "";
-          if (gp) { try { await env.YIRI_KV.put("cfg:grok_model", gp); } catch (e) {} }
-          const gout = { p: "grok", ok: true, ms: Date.now() - t0g, models: gids.length, ids: gids.slice(0, 40).join(","), picked: gp };
+          const gc = ["moonshotai/kimi-k2-instruct", "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "qwen/qwen3-32b", "openai/gpt-oss-20b", "llama-3.1-8b-instant"];
+          const gp = gc.filter(function (c) { return gids.indexOf(c) >= 0; })[0] || gids.filter(function (x) { return !/whisper|tts|guard|embed|vision|audio|realtime/i.test(x); })[0] || "";
+          if (gp) { try { await env.YIRI_KV.put("cfg:groq_model", gp); } catch (e) {} }
+          const gout = { p: "groq", ok: true, ms: Date.now() - t0g, models: gids.length, ids: gids.slice(0, 40).join(","), picked: gp };
           if (gp) {
             const t1g = Date.now();
-            const gcr = await fetch("https://api.x.ai/v1/chat/completions", { method: "POST", headers: { authorization: "Bearer " + gk, "content-type": "application/json" }, body: JSON.stringify({ model: gp, messages: [{ role: "user", content: "Reponds exactement : OK" }], max_tokens: 8 }) });
+            const gcr = await fetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST", headers: { authorization: "Bearer " + gk, "content-type": "application/json" }, body: JSON.stringify({ model: gp, messages: [{ role: "user", content: "Reponds exactement : OK" }], max_tokens: 8 }) });
             const gct = await gcr.text(); gout.chatMs = Date.now() - t1g;
             if (gcr.ok) { let gpv = ""; try { const gcj = JSON.parse(gct); gpv = (gcj.choices && gcj.choices[0] && gcj.choices[0].message && gcj.choices[0].message.content) || ""; } catch (e) {} gout.chat = String(gpv).slice(0, 40); } else { gout.chatErr = ("HTTP " + gcr.status + " " + gct).slice(0, 240); }
           }
           checks.push(gout);
-        } catch (e) { checks.push({ p: "grok", ok: false, ms: Date.now() - t0g, err: String((e && e.message) || e).slice(0, 200) }); }
+        } catch (e) { checks.push({ p: "groq", ok: false, ms: Date.now() - t0g, err: String((e && e.message) || e).slice(0, 200) }); }
       }
       if (url.searchParams.get("ai") === "1" && env.AI) {
         const t0 = Date.now();
