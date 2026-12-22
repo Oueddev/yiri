@@ -209,10 +209,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.50";
+const YIRI_VERSION = "0.9.51";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v59";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v60";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -2049,12 +2049,13 @@ async function quickEditCore(env, p, f, skipUndo) {
   if (clean.accent2) nt.accent2 = clean.accent2;
   delete clean.accent; delete clean.accent2;
   const newName = clean.name || p.name;
-  const newHtml = finalizeSignatureHtml(signatureHtml(nt, p.prompt, newName, p.photos || [], p.html || "", p.model || "", clean));
+  const mergedContent = Object.assign({}, p.content || {}, clean);
+  const newHtml = finalizeSignatureHtml(signatureHtml(nt, p.prompt, newName, p.photos || [], p.html || "", p.model || "", mergedContent));
   const q = qualityGateHtml(newHtml); if (!q.ok) throw new Error("Contrôle d’encodage échoué après modification : " + q.reason);
   const issues = validateHtml(newHtml); const safety = scanSafety(newHtml);
   if (issues.length || safety.length) throw new Error("La modification n'a pas produit un site valide.");
   if (!skipUndo) p.undo = (Array.isArray(p.undo) ? p.undo : []).concat([snapshotOf(p)]).slice(-5);
-  p.content = Object.assign({}, p.content || {}, clean);
+  p.content = mergedContent;
   p.html = newHtml; p.name = newName; p.theme = nt; p.updatedAt = now(); p.version = (p.version || 1) + 1;
   p.proofing = { applied: 0, remaining: 0, engine: "normalisation", fields: Object.keys(clean).length, verified: true };
   p.logs = [{ agent: "Naya", status: "Modification manuelle appliquée : " + (Object.keys(clean).join(", ") || "couleurs"), tone: "amber", agentId: "naya" }, { agent: "Dév front", status: "Site mis à jour, design et photos conservés", tone: "violet", agentId: "front" }, { agent: "Testeur", status: "HTML complet, viewport mobile et orthographe vérifiés", tone: "lime", agentId: "test" }];
