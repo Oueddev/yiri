@@ -193,10 +193,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.26";
+const YIRI_VERSION = "0.9.28";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v35";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v37";
 const CP1252_BYTES = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
 const MOJIBAKE_CONT = "\\u0080-\\u00BF\\u0152\\u0153\\u0160\\u0161\\u0178\\u017D\\u017E\\u0192\\u02C6\\u02DC\\u2013-\\u203A\\u20AC\\u2122";
 const MOJIBAKE_DETECT = new RegExp("[\\u00C2-\\u00C5\\u00E2\\u00F0][" + MOJIBAKE_CONT + "]");
@@ -396,6 +396,8 @@ async function getModelFor(env, client) {
   zks.forEach(function (k, i) { providers.push({ type: "zai", key: k, label: "Z.ai GLM-4.7-Flash" + (i ? " (cle " + (i + 1) + ")" : ""), model: "glm-4.7-flash" }); });
   const gks = await getVaultKeys(env, "gemini");
   gks.forEach(function (k, i) { providers.push({ type: "gemini", key: k, label: "Google Gemini Flash" + (i ? " (cle " + (i + 1) + ")" : ""), model: "gemini-flash-latest" }); });
+  const dks = await getVaultKeys(env, "deepseek");
+  dks.forEach(function (k, i) { providers.push({ type: "deepseek", key: k, label: "DeepSeek Chat" + (i ? " (cle " + (i + 1) + ")" : ""), model: "deepseek-chat" }); });
   const oks = await getVaultKeys(env, "openrouter");
   oks.forEach(function (k, i) { providers.push({ type: "openrouter", key: k, label: "OpenRouter GLM-5.3" + (i ? " (cle " + (i + 1) + ")" : ""), model: OPENROUTER_MODEL }); providers.push({ type: "openrouter", key: k, label: "OpenRouter Nemotron" + (i ? " (cle " + (i + 1) + ")" : ""), model: OPENROUTER_FALLBACK }); });
   const rec = await env.YIRI_KV.get("cred:" + client + ":openrouter", "json");
@@ -432,8 +434,8 @@ async function streamModelText(model, env, messages, opts, onDelta) {
     }
     throw new Error("Routeur IA Yiri: " + lastErr);
   }
-  if (model.type === "openrouter" || model.type === "zai") {
-    const endpoint = model.type === "zai" ? "https://api.z.ai/api/paas/v4/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
+  if (model.type === "openrouter" || model.type === "zai" || model.type === "deepseek") {
+    const endpoint = model.type === "zai" ? "https://api.z.ai/api/paas/v4/chat/completions" : model.type === "deepseek" ? "https://api.deepseek.com/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
     const headers = { "content-type": "application/json", "authorization": "Bearer " + model.key };
     if (model.type === "openrouter") { headers["HTTP-Referer"] = APP_ORIGIN; headers["X-Title"] = "Yiri"; }
     const ac = new AbortController();
@@ -449,8 +451,8 @@ async function streamModelText(model, env, messages, opts, onDelta) {
         body: JSON.stringify({ model: (opts && opts.model) || model.model || "openrouter/free", messages: messages, temperature: temp, max_tokens: maxTokens, stream: true }),
         signal: ac.signal
       });
-      if (!r.ok) { const t = await r.text().catch(() => ""); let msg = t; try { const j = JSON.parse(t); if (j.error && j.error.message) msg = j.error.message; } catch (e) {} throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + String(msg).slice(0, 220)); }
-      if (!r.body) throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + "flux indisponible");
+      if (!r.ok) { const t = await r.text().catch(() => ""); let msg = t; try { const j = JSON.parse(t); if (j.error && j.error.message) msg = j.error.message; } catch (e) {} throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : "OpenRouter: ") + String(msg).slice(0, 220)); }
+      if (!r.body) throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : "OpenRouter: ") + "flux indisponible");
       arm();
       const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let text = "";
       while (true) {
@@ -471,12 +473,12 @@ async function streamModelText(model, env, messages, opts, onDelta) {
         }
       }
       if (!String(text).trim() && buf.trim()) {
-        try { const j2 = JSON.parse(buf.trim()); if (j2 && j2.error && j2.error.message) throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + String(j2.error.message).slice(0, 200)); const c2 = j2 && j2.choices && j2.choices[0]; const m2 = c2 && ((c2.message && c2.message.content) || (c2.delta && c2.delta.content)); if (m2) text = String(m2); } catch (e2) { if (e2 && /Z\.ai:|OpenRouter:/.test(String(e2.message))) throw e2; }
+        try { const j2 = JSON.parse(buf.trim()); if (j2 && j2.error && j2.error.message) throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : "OpenRouter: ") + String(j2.error.message).slice(0, 200)); const c2 = j2 && j2.choices && j2.choices[0]; const m2 = c2 && ((c2.message && c2.message.content) || (c2.delta && c2.delta.content)); if (m2) text = String(m2); } catch (e2) { if (e2 && /Z\.ai:|OpenRouter:/.test(String(e2.message))) throw e2; }
       }
-      if (String(text).trim().length < Math.min(40, minLength)) throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + "réponse vide");
+      if (String(text).trim().length < Math.min(40, minLength)) throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : "OpenRouter: ") + "réponse vide");
       return text;
     } catch (e) {
-      if (e && e.name === "AbortError") throw new Error((model.type === "zai" ? "Z.ai: " : "OpenRouter: ") + "délai dépassé, aucune réponse");
+      if (e && e.name === "AbortError") throw new Error((model.type === "zai" ? "Z.ai: " : model.type === "deepseek" ? "DeepSeek: " : "OpenRouter: ") + "délai dépassé, aucune réponse");
       throw e;
     } finally { if (idleTimer) clearTimeout(idleTimer); clearTimeout(totalTimer); }
   }
@@ -2260,14 +2262,19 @@ async function handleFetch(request, env, ctx) {
       const mOverride = String(url.searchParams.get("m") || "").slice(0, 120);
       const checks = [];
       const msgs = [{ role: "user", content: promptText }];
-      for (const p of ["zai", "gemini", "openrouter"]) {
+      for (const p of ["zai", "gemini", "deepseek", "openrouter"]) {
         const ks = await getVaultKeys(env, p);
         for (let i = 0; i < ks.length; i++) {
           const t0 = Date.now();
-          const sub = p === "zai" ? { type: "zai", key: ks[i], model: "glm-4.7-flash", label: "zai" } : p === "gemini" ? { type: "gemini", key: ks[i], model: "gemini-flash-latest", label: "gemini" } : { type: "openrouter", key: ks[i], model: mOverride || "openrouter/free", label: "openrouter" };
+          const sub = p === "zai" ? { type: "zai", key: ks[i], model: "glm-4.7-flash", label: "zai" } : p === "gemini" ? { type: "gemini", key: ks[i], model: "gemini-flash-latest", label: "gemini" } : p === "deepseek" ? { type: "deepseek", key: ks[i], model: "deepseek-chat", label: "deepseek" } : { type: "openrouter", key: ks[i], model: mOverride || "openrouter/free", label: "openrouter" };
           try { const out = await streamModelText(sub, env, msgs, { max_tokens: maxTok, temperature: 0.2, idle_ms: 20000, total_ms: 40000 }, null); checks.push({ p: p, i: i, ok: true, ms: Date.now() - t0, len: String(out || "").length, preview: String(out || "").slice(0, 120) }); }
           catch (e) { checks.push({ p: p, i: i, ok: false, ms: Date.now() - t0, err: String((e && e.message) || e).slice(0, 200) }); }
         }
+      }
+      if (url.searchParams.get("openai") === "1") {
+        const t0o = Date.now();
+        try { const ok = await getOpenAIKey(env, "diag-openai-check"); if (!ok) throw new Error("aucune clé OpenAI"); const rr = await fetch("https://api.openai.com/v1/models", { headers: { authorization: "Bearer " + ok } }); if (!rr.ok) { const tt = await rr.text().catch(() => ""); throw new Error("HTTP " + rr.status + " " + tt.slice(0, 160)); } const jj = await rr.json(); checks.push({ p: "openai", ok: true, ms: Date.now() - t0o, models: (jj.data || []).length }); }
+        catch (e) { checks.push({ p: "openai", ok: false, ms: Date.now() - t0o, err: String((e && e.message) || e).slice(0, 200) }); }
       }
       if (url.searchParams.get("ai") === "1" && env.AI) {
         const t0 = Date.now();
