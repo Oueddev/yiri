@@ -1746,7 +1746,7 @@ async function validateProvider(provider, key, email, authType) {
 }
 
 // --- coffre administrateur unique (cles fournisseurs chiffrees AES-GCM) ---
-const VAULT_PROVIDERS = ["zai", "openrouter", "gemini", "openai", "deepseek", "qwen", "tavily"];
+const VAULT_PROVIDERS = ["zai", "openrouter", "gemini", "openai", "deepseek", "qwen", "tavily", "brave"];
 const VAULT_TOKEN_SHA256 = "f736ba3ac73fef7872a3abccb8772ff18c77f8d519d5a9f953a8a0b9e367993c";
 async function vaultSha256Hex(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s)));
@@ -1777,6 +1777,13 @@ async function validateVaultKey(provider, key) {
       if (r.status === 200) return { ok: true, label: "Google Gemini" };
       if (r.status === 400 || r.status === 401 || r.status === 403) return { error: "Cle Gemini refusee (" + r.status + ")." };
       return { error: "Gemini : reponse " + r.status + "." };
+    }
+    if (provider === "brave") {
+      const r = await fetch("https://api.search.brave.com/res/v1/web/search?q=test&count=1", { headers: { "x-subscription-token": k, accept: "application/json" } });
+      if (r.status === 200) return { ok: true, label: "Brave Search API" };
+      if (r.status === 401 || r.status === 403) return { error: "Cle Brave refusee (" + r.status + ")." };
+      if (r.status === 429) return { error: "Brave : quota atteint (429)." };
+      return { error: "Brave : reponse " + r.status + "." };
     }
     if (provider === "tavily") {
       const r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + k }, body: JSON.stringify({ query: "test de connexion", max_results: 1 }) });
@@ -1879,7 +1886,8 @@ var LIST=[
 {id:"openai",name:"OpenAI",tier:"p",role:"Abonnes : GPT Image",ph:"sk-proj-..."},
 {id:"deepseek",name:"DeepSeek",tier:"p",role:"Abonnes : DeepSeek Flash",ph:"sk-..."},
 {id:"qwen",name:"Qwen (Alibaba Cloud)",tier:"p",role:"Abonnes : Qwen production",ph:"sk-..."},
-{id:"tavily",name:"Tavily Search",tier:"g",role:"Plan gratuit : 1 000 recherches par mois, sans carte",ph:"tvly-..."}
+{id:"tavily",name:"Tavily Search",tier:"g",role:"Plan gratuit : 1 000 recherches par mois, sans carte",ph:"tvly-..."},
+{id:"brave",name:"Brave Search API",tier:"g",role:"Plan gratuit : 2 000 requetes par mois, 1 par seconde",ph:"BSA..."}
 ];
 if(ONLY){var FULL=LIST.slice();LIST=LIST.filter(function(x){return x.id===ONLY;});if(!LIST.length)LIST=FULL;}
 var cards=document.getElementById("cards");
@@ -2162,6 +2170,20 @@ async function geminiGroundedResearch(env, prompt, queries) {
   out.note = "ok " + (out.sources.length) + " sources, " + out.summary.length + " car.";
   return out;
 }
+async function braveApiSearch(env, q, limit) {
+  try {
+    var key = "";
+    try { key = await getVaultKey(env, "brave"); } catch (e) { key = ""; }
+    if (!key) return { items: [], status: 0, err: "nokey" };
+    var n = Math.max(1, Math.min(limit || 6, 10));
+    var r = await fetch("https://api.search.brave.com/res/v1/web/search?q=" + encodeURIComponent(q) + "&count=" + n, { headers: { "x-subscription-token": key, accept: "application/json" } });
+    if (!r.ok) return { items: [], status: r.status, err: "http" };
+    var j = await r.json().catch(function () { return {}; });
+    var list = (j.web && j.web.results) || [];
+    var items = list.map(function (x) { return { title: String(x.title || "").slice(0, 140), snippet: String(x.description || "").slice(0, 400), url: String(x.url || "") }; }).filter(function (x) { return x.url; });
+    return { items: items, status: 200, err: "" };
+  } catch (e) { return { items: [], status: 0, err: String(e && e.message || e).slice(0, 60) }; }
+}
 async function tavilySearch(env, q, limit) {
   try {
     var key = "";
@@ -2186,6 +2208,7 @@ async function researchWeb(prompt, env) {
   const collect = async function (q) {
     var r = [];
     if (env) { try { var tv = await tavilySearch(env, q, 6); r = tv.items || []; diag.push("tavily:" + r.length + "@" + tv.status + (tv.err ? " " + tv.err : "")); if (r.length) engines.add("tavily"); } catch (e) { diag.push("tavily:err"); } }
+    if (!r.length && env) { try { var bv = await braveApiSearch(env, q, 6); r = bv.items || []; diag.push("brave-api:" + r.length + "@" + bv.status + (bv.err ? " " + bv.err : "")); if (r.length) engines.add("brave-api"); } catch (e) { diag.push("brave-api:err"); } }
     if (!r.length) { r = await ddgSearch(q, 6).catch(function () { return []; }); diag.push("duckduckgo:" + r.length); if (r.length) engines.add("duckduckgo"); }
     if (!r.length) { var b = await bingRssSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = b.items || []; diag.push("bing-rss:" + r.length + "@" + b.status + " len" + b.len + " «" + (b.head||"").slice(0,70) + "» " + (b.err||"")); if (r.length) engines.add("bing"); }
     if (!r.length) { var c2 = await mojeekSearch(q, 6).catch(function () { return { items: [], status: 0 }; }); r = c2.items || []; diag.push("mojeek:" + r.length + "@" + c2.status); if (r.length) engines.add("mojeek"); }
