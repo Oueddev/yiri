@@ -209,10 +209,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.42";
+const YIRI_VERSION = "0.9.43";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v51";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v52";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -2709,7 +2709,7 @@ async function researchWeb(prompt, env) {
   for (var i = 0; i < sets.length; i++) { for (var j = 0; j < sets[i].length; j++) { var it = sets[i][j]; var key = it.url.replace(/[#?].*$/, ""); if (seen[key]) continue; seen[key] = 1; it.from = topQ[i]; merged.push(it); } }
   const prio = function (u) { var x = u.toLowerCase(); if (x.indexOf("facebook.com") >= 0 || x.indexOf("instagram.com") >= 0) return 0; if (x.indexOf("tripadvisor") >= 0 || x.indexOf("booking.com") >= 0) return 1; if (x.indexOf("wikipedia.org") >= 0) return 5; return 2; };
   merged.sort(function (a, b) { return prio(a.url) - prio(b.url); });
-  const kept = merged.slice(0, 8);
+  const kept = merged.slice(0, 5);
   const facts = [];
   for (let fi = 0; fi < kept.length; fi += 2) {
     const batch = kept.slice(fi, fi + 2);
@@ -2808,16 +2808,17 @@ async function tavilyImages(env, q) {
   return [];
 }
 async function collectWebImages(env, queries, maxN) {
-  const out = []; const seen = {};
+  const out = []; const seen = {}; let tries = 0;
   const bad = /logo|favicon|sprite|avatar|pixel|banniere|placeholder|\.svg/i;
-  for (let qi = 0; qi < Math.min(3, queries.length) && out.length < maxN; qi++) {
+  for (let qi = 0; qi < Math.min(2, queries.length) && out.length < maxN && tries < 14; qi++) {
     let urls = [];
     try { const r = await serperImages(env, queries[qi], 12); urls = r.urls || []; } catch (e) {}
     if (!urls.length) { try { urls = await tavilyImages(env, queries[qi]); } catch (e) {} }
-    for (let ui = 0; ui < urls.length && out.length < maxN; ui++) {
+    for (let ui = 0; ui < urls.length && out.length < maxN && tries < 14; ui++) {
       const u = String(urls[ui] || "").split("#")[0];
       if (!u || seen[u]) continue; seen[u] = 1;
       if (bad.test(u) || !/^https:\/\//i.test(u)) continue;
+      tries++;
       try {
         const rr = await fetch(u, { headers: { accept: "image/webp,image/jpeg,image/png,*/*" } });
         if (!rr.ok) continue;
