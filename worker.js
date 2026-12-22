@@ -222,10 +222,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.60";
+const YIRI_VERSION = "0.9.61";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v69";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v70";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -2506,6 +2506,18 @@ async function handleFetch(request, env, ctx) {
     }
     if (path === "/api/health" && request.method === "GET") {
       return json({ ok: true, service: "yiri-mvp", version: YIRI_VERSION, build: YIRI_BUILD, aiBinding: !!env.AI, kv: !!env.YIRI_KV, proofing: "obligatoire", quality: "strict", gates: ["génération", "modification", "publication", "ajout de photos"], selftest: qualitySelfTest(), shapes: "squircle", designs: 8, time: now() });
+    }
+    if (path === "/api/capdebug" && request.method === "GET") {
+      const res = {};
+      try { const ks = await getVaultKeys(env, "gemini"); res.gk = ks.length; } catch (e) { res.gkerr = String(e).slice(0, 200); }
+      const u = url.searchParams.get("u") || "https://yiri-api.ous-ouedraogo2.workers.dev/i/02add7ed7ca34c5f";
+      let d = null; try { const m = /\/i\/([a-z0-9]+)/i.exec(u); if (m) d = await env.YIRI_KV.get("img:" + m[1]); res.dl = d ? d.length : 0; res.prefix = d ? d.slice(0, 30) : ""; } catch (e) { res.kverr = String(e).slice(0, 200); }
+      if (d) {
+        const comma = d.indexOf(","); const mime = d.slice(5, comma); const b64 = d.slice(comma + 1);
+        try { const r = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { messages: [{ role: "user", content: [{ type: "text", text: "Décris cette image en 3 mots." }, { type: "image_url", image_url: { url: d } }] }], max_tokens: 40 }); res.ai = JSON.stringify(r).slice(0, 300); } catch (e) { res.aierr = String(e).slice(0, 300); }
+        try { const ks = await getVaultKeys(env, "gemini"); const gr = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": ks[0] }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Décris cette image en 3 mots." }, { inline_data: { mime_type: mime, data: b64 } }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 40 } }) }); res.gstatus = gr.status; const gt = await gr.text(); res.gtext = gt.slice(0, 500); } catch (e) { res.gerr = String(e).slice(0, 300); }
+      }
+      return json(res);
     }
     if (path === "/api/relecture" && request.method === "POST") {
       const b = await request.json().catch(function () { return {}; }); const text = String(b.text || ""); if (!text.trim()) return err("texte manquant"); if (text.length > 16000) return err("texte trop long pour le contrôle (16000 caractères max).");
