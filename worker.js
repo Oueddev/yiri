@@ -209,10 +209,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.48";
+const YIRI_VERSION = "0.9.49";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v57";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v58";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1298,6 +1298,9 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
     if (Array.isArray(O.values) && O.values.length) kit = Object.assign({}, kit, { values: O.values.map(String).map(function(x){return x.trim();}).filter(Boolean).slice(0, 4) });
     if (typeof O.cta === "string" && O.cta.trim()) kit = Object.assign({}, kit, { cta: O.cta.trim() });
     if (typeof O.eyebrow === "string" && O.eyebrow.trim()) kit = Object.assign({}, kit, { eyebrow: O.eyebrow.trim() });
+    if (O.links && typeof O.links === "object") { C.links = {}; ["whatsapp","facebook","instagram","tiktok","maps"].forEach(function(k){ if (typeof O.links[k] === "string" && O.links[k].trim()) C.links[k] = O.links[k].trim().slice(0, 300); }); }
+    if (O.extraSection && typeof O.extraSection === "object" && O.extraSection.title && O.extraSection.text) C.extraSection = { title: String(O.extraSection.title).trim().slice(0, 120), text: String(O.extraSection.text).trim().slice(0, 700) };
+    if (Array.isArray(O.hideSections)) C.hideSections = O.hideSections.map(String).slice(0, 6);
   }
   let name = fixTyposFr(String((O && O.name) || nameHint || C.title || inferName(prompt) || "Nouveau projet").replace(/[<>]/g, "").trim());
   if (!name || name.toLowerCase() === "document") name = "Nouveau projet";
@@ -1383,15 +1386,26 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   const storyVisual = allowPhotos
     ? '<div class="story-visual" data-reveal><div class="story-img"><img src="' + pic(7) + '" alt="' + esc(alt(7)) + '" loading="lazy" onerror="' + fb(7) + '"></div><div class="story-badge"><span class="badge-ico">' + svg(4) + '</span><span><b>' + esc(kit.values && kit.values[0] ? kit.values[0] : "Qualité") + '</b><small>au quotidien</small></span></div></div>'
     : '<div class="story-visual abstract-mini" data-reveal><span class="big-ico">' + svg(9) + '</span><b>' + esc(name) + '</b><small>Une approche simple, juste, humaine.</small></div>';
+  const waDigits = String((C.links && C.links.whatsapp) || "").replace(/[^0-9]/g, "");
+  const waHref = waDigits ? ("https://wa.me/" + waDigits + "?text=" + encodeURIComponent("Bonjour " + name + ", je vous contacte depuis votre site.")) : "";
+  const mapHref = C.address ? ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(C.address + " " + name)) : "";
   const contactRows = [];
   if (C.phone) contactRows.push('<a class="contact-row" href="tel:' + esc(C.phone.replace(/[^+0-9]/g, "")) + '"><span>' + svg(7) + '</span><span><small>Téléphone</small><b>' + esc(C.phone) + '</b></span></a>');
-  if (C.address) contactRows.push('<div class="contact-row"><span>' + svg(5) + '</span><span><small>Adresse</small><b>' + esc(C.address) + '</b></span></div>');
+  if (waHref) contactRows.push('<a class="contact-row" href="' + waHref + '" target="_blank" rel="noopener"><span>' + svg(7) + '</span><span><small>WhatsApp</small><b>Écrire maintenant</b></span></a>');
+  if (C.address && mapHref) contactRows.push('<a class="contact-row" href="' + mapHref + '" target="_blank" rel="noopener"><span>' + svg(5) + '</span><span><small>Adresse · itinéraire</small><b>' + esc(C.address) + '</b></span></a>');
+  if (C.links && C.links.facebook) contactRows.push('<a class="contact-row" href="' + esc(C.links.facebook) + '" target="_blank" rel="noopener"><span>' + svg(8) + '</span><span><small>Facebook</small><b>Voir la page</b></span></a>');
+  if (C.links && C.links.instagram) contactRows.push('<a class="contact-row" href="' + esc(C.links.instagram) + '" target="_blank" rel="noopener"><span>' + svg(8) + '</span><span><small>Instagram</small><b>Voir le compte</b></span></a>');
   if (C.hours) contactRows.push('<div class="contact-row"><span>' + svg(3) + '</span><span><small>Horaires</small><b>' + esc(C.hours) + '</b></span></div>');
   if (!contactRows.length) contactRows.push('<div class="contact-row"><span>' + svg(8) + '</span><span><small>Écrivez-nous</small><b>Le formulaire est à votre écoute</b></span></div>');
   const fontHref = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&family=Space+Grotesk:wght@500;600;700&family=Sora:wght@500;600;700&family=Fraunces:wght@600;700&family=Bricolage+Grotesque:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Libre+Baskerville:wght@400;700&family=Syne:wght@600;700&family=Lora:wght@600;700&family=Outfit:wght@500;600;700&family=Instrument+Serif&family=Urbanist:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Montserrat:wght@500;600;700&family=Work+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap";
   const H = [];
   H.push('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">');
   H.push('<title>' + esc(name) + '</title><meta name="yiri-engine" content="signature"><meta name="description" content="' + esc(tagline) + '">');
+  const ogImg = (own.find(function(u){ return /^https:\/\//.test(u); })) || ("https://images.unsplash.com/" + kit.images[0] + "?auto=format&fit=crop&w=1200&q=80");
+  H.push('<meta property="og:title" content="' + esc(name) + '"><meta property="og:description" content="' + esc(tagline) + '"><meta property="og:type" content="website"><meta property="og:image" content="' + esc(ogImg) + '"><meta name="twitter:card" content="summary_large_image">');
+  const ld = { "@context": "https://schema.org", "@type": "LocalBusiness", "name": name, "description": tagline };
+  if (C.phone) ld.telephone = C.phone; if (C.address) ld.address = C.address;
+  H.push('<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, "\\u003c") + '<\/script>');
   H.push('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="' + fontHref + '" rel="stylesheet">');
   H.push('<style>');
   H.push(':root{--bg:' + m.bg + ';--surface:' + m.surface + ';--ink:' + m.ink + ';--muted:' + m.muted + ';--accent:' + m.accent + ';--accent2:' + m.accent2 + ';--display:' + m.display + ';--body:' + m.body + ';--on:' + onAccent + ';--soft:' + soft + ';--neon:' + __nx.neon + ';--neon2:' + __nx.neon2 + ';--accent3:' + __nx.accent3 + ';--accent4:' + __nx.accent4 + '}');
@@ -1438,19 +1452,23 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   const heroSectionOpen = heroMode === "full" ? '<section class="wrap hero hero-full">' : (heroMode === "poster" ? '<section class="wrap hero hero-poster">' : '<section class="wrap hero">');
   const heroCopyOpen = heroMode === "full" ? '<div class="hero-copy hero-panel">' : '<div class="hero-copy">';
   const heroAfterCopy = heroMode === "full" ? '<div class="hero-full-media">' + heroArt + '</div>' : (heroMode === "poster" ? "" : heroArt);
-  H.push(heroSectionOpen + heroCopyOpen + '<span class="eyebrow"><span class="live"></span>' + esc(kit.eyebrow || "Expérience sur mesure") + '</span><h1>' + titleHtml + '</h1><p class="lead">' + esc(tagline) + '</p><div class="actions"><a class="btn primary" href="#contact">' + esc(kit.cta || "Démarrer") + ' ' + svg(6) + '</a><a class="btn ghost" href="#services">Voir l’univers ' + svg(6) + '</a></div><div class="proof">' + proof + '</div></div>' + heroAfterCopy + '</section>');
+  H.push(heroSectionOpen + heroCopyOpen + '<span class="eyebrow"><span class="live"></span>' + esc(kit.eyebrow || "Expérience sur mesure") + '</span><h1>' + titleHtml + '</h1><p class="lead">' + esc(tagline) + '</p><div class="actions"><a class="btn primary" href="#contact">' + esc(kit.cta || "Démarrer") + ' ' + svg(6) + '</a><a class="btn ghost" href="#services">Voir l’univers ' + svg(6) + '</a>' + (waHref ? '<a class="btn ghost" href="' + waHref + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div><div class="proof">' + proof + '</div></div>' + heroAfterCopy + '</section>');
   const marqueeWords = (kit.values && kit.values.length ? kit.values : ["Sur mesure", "Avec soin", "Pour durer"]).concat([name]).map(function(w){ return '<span><b>✦</b>' + esc(w) + '</span>'; }).join("");
   H.push('<div class="marquee-band"><div class="marquee-track">' + marqueeWords + marqueeWords + '</div></div>');
   const secServices = '<section class="wrap sec" id="services"><div class="sec-head"><div><span class="kicker">' + esc(kit.eyebrow || "Ce que nous faisons") + '</span><h2 class="h2">' + (kit.servicesTitle || 'L’essentiel,<br><span class="grad">bien fait.</span>') + '</h2></div><p>' + esc(kit.servicesLead || 'Une expérience pensée pour aller à l’essentiel sans sacrifier la qualité, avec une attention sincère portée à chaque étape.') + '</p></div><div class="bento">' + featureCards + ctaTile + quoteTile + '</div></section>';
   const secGalerie = allowPhotos ? '<section class="wrap sec" id="galerie"><div class="sec-head"><div><span class="kicker">En images</span><h2 class="h2">' + (kit.galleryTitle || 'L’atmosphère,<br><span class="grad">en un regard.</span>') + '</h2></div><p>' + (manyGallery ? esc(own.length + " photos sélectionnées, à découvrir en plein écran.") : esc(kit.galleryLead || 'Quelques aperçus de l’univers et du soin apporté au cadre.')) + '</p></div><div class="gallery-grid' + (manyGallery ? ' many' : '') + '">' + galleryImgs + '</div></section>' : "";
   const secHistoire = '<section class="wrap sec story" id="histoire">' + storyVisual + '<div class="story-copy"><span class="kicker">Notre approche</span><h2 class="h2">' + (kit.aboutTitle || 'Simple, juste,<br><span class="grad">humain.</span>') + '</h2><p>' + esc(about) + '</p><ul class="values">' + values + '</ul></div></section>';
   const secContact = '<section class="wrap sec" id="contact"><div class="cta-box"><div><span class="kicker">Contact</span><h2 class="h2">Parlons de votre projet.</h2><p>Laissez-nous un message. Nous vous répondrons avec attention.</p><div class="contact-list">' + contactRows.join("") + '</div></div><form id="contactForm" class="form-card"><div class="form-grid"><input aria-label="Votre nom" placeholder="Votre nom" required><input aria-label="Votre e-mail" type="email" placeholder="Votre e-mail" required><textarea aria-label="Votre message" placeholder="Dites-nous ce que vous souhaitez…" required></textarea><button class="btn" type="submit">Envoyer le message ' + svg(6) + '</button></div><div class="ok" id="ok">Merci ! Votre message a bien été enregistré. Nous revenons vers vous rapidement.</div></form></div></section>';
+  const secExtra = (C.extraSection && C.extraSection.title && C.extraSection.text) ? '<section class="wrap sec" id="plus"><div class="sec-head"><div><span class="kicker">À découvrir</span><h2 class="h2">' + esc(C.extraSection.title) + '</h2></div><p>' + esc(C.extraSection.text) + '</p></div></section>' : "";
   const secMap = { services: secServices, galerie: secGalerie, histoire: secHistoire, contact: secContact };
+  const hiddenSecs = Array.isArray(C.hideSections) ? C.hideSections : [];
   const secBanner = heroMode === "poster" ? '<section class="wrap sec"><div class="banner-wide" data-reveal="media">' + heroArt + '</div></section>' : "";
-  sectionOrder.forEach(function (id) { if (secMap[id]) H.push(secMap[id]); if (id === "services" && secBanner) H.push(secBanner); });
+  sectionOrder.forEach(function (id) { if (hiddenSecs.indexOf(id) >= 0) return; if (secMap[id]) H.push(secMap[id]); if (id === "services" && secBanner) H.push(secBanner); });
+  if (secExtra) H.push(secExtra);
   H.push('</main><footer class="wrap"><span class="foot-brand"><span class="brand-mark">' + esc(name.charAt(0).toUpperCase()) + '</span><b>' + esc(name) + '</b></span><span>© ' + new Date().getFullYear() + ' ' + esc(name) + ' — Tous droits réservés</span><span>' + esc(C.footer || ('Design signature par Yiri' + (aiLabel ? ' · textes assistés par IA' : ''))) + '</span></footer>');
   H.push('<div class="lightbox" id="lightbox" hidden><button class="lb-close" id="lbClose" aria-label="Fermer">×</button><img id="lbImg" alt=""><div class="lb-cap" id="lbCap"></div></div>');
   H.push('<script>(function(){var f=document.getElementById("contactForm");if(f){f.addEventListener("submit",function(e){e.preventDefault();if(!f.reportValidity())return;var ok=document.getElementById("ok");if(ok)ok.classList.add("show");f.reset();});}var lb=document.getElementById("lightbox"),li=document.getElementById("lbImg"),lc=document.getElementById("lbCap");if(lb&&li){document.querySelectorAll("[data-lb]").forEach(function(fig){fig.addEventListener("click",function(){var im=fig.querySelector("img"),cp=fig.querySelector("figcaption");if(!im)return;li.src=im.src;li.alt=im.alt;if(lc)lc.textContent=cp?cp.textContent:"";lb.hidden=false;});});var cl=document.getElementById("lbClose");if(cl)cl.addEventListener("click",function(){lb.hidden=true;});lb.addEventListener("click",function(e){if(e.target===lb)lb.hidden=true;});document.addEventListener("keydown",function(e){if(e.key==="Escape")lb.hidden=true;});}})();</script>');
+  H.push('<script>(function(){if("scrollRestoration" in history)history.scrollRestoration="manual";function top(){window.scrollTo(0,0);}window.addEventListener("load",top);window.addEventListener("pageshow",top);setTimeout(top,0);var wa="' + waDigits + '";var nm=' + JSON.stringify(name) + ';document.addEventListener("submit",function(e){var f=e.target;if(!f||f.id!=="contactForm")return;e.preventDefault();e.stopImmediatePropagation();if(!f.reportValidity())return;var q=f.querySelectorAll("input,textarea");var ok=document.getElementById("ok");if(ok){ok.textContent=wa?"Merci ! Votre message est prêt sur WhatsApp.":"Merci ! Votre message a bien été enregistré.";ok.classList.add("show");}if(wa){window.open("https://wa.me/"+wa+"?text="+encodeURIComponent("Bonjour "+nm+" — Nom : "+(q[0]?q[0].value:"")+" — E-mail : "+(q[1]?q[1].value:"")+" — "+(q[2]?q[2].value:"")),"_blank","noopener");}f.reset();},true);})();</script>');
   H.push(MOTION_JS);
   H.push('</body></html>');
   return H.join("");
@@ -1782,17 +1800,20 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
   const baseSlug = slugify(name);
   let slug = baseSlug;
   if (await env.YIRI_KV.get("site:" + slug)) slug = baseSlug + "-" + id.slice(0, 4);
+  let shortCode = "";
+  for (let sc = 0; sc < 8; sc++) { shortCode = newShortCode(); if (!(await env.YIRI_KV.get("site:" + shortCode))) break; }
   const assemText = "Titre « " + name + " », adresse publique /s/" + slug + ", thème harmonisé.";
   pushLog("assem", "Assembleur", "amber", assemText);
   emit({ type: "agent", agent: "assem", state: "done", text: assemText });
 
-  const previewUrl = API_ORIGIN + "/s/" + slug;
+  const previewUrl = API_ORIGIN + "/s/" + shortCode;
   await env.YIRI_KV.put("site:" + slug, html);
+  await env.YIRI_KV.put("site:" + shortCode, html);
   emit({ type: "agent", agent: "deploy", state: "done", text: "Aperçu en ligne et partageable : " + previewUrl });
   pushLog("deploy", "Déployeur", "emerald", "Aperçu en ligne, lien partageable");
 
   const excerpt = prompt.length > 140 ? prompt.slice(0, 137).trimEnd() + "…" : prompt;
-  const project = { id: id, owner: client, name: name, slug: slug, prompt: prompt, html: html, photos: photoUrls, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, content: copyOverride, proofing: proofReport, proofGate: "strict", references: refMeta || null, createdAt: now(), updatedAt: now(), published: false, url: null, preview: true, previewUrl: previewUrl, engine: engine, model: modelLabel, logs: logs, excerpt: excerpt, version: 1, history: [] };
+  const project = { id: id, owner: client, name: name, slug: slug, shortCode: shortCode, shortUrl: previewUrl, prompt: prompt, html: html, photos: photoUrls, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, content: copyOverride, proofing: proofReport, proofGate: "strict", references: refMeta || null, createdAt: now(), updatedAt: now(), published: false, url: null, preview: true, previewUrl: previewUrl, engine: engine, model: modelLabel, logs: logs, excerpt: excerpt, version: 1, history: [] };
   await env.YIRI_KV.put("project:" + id, JSON.stringify(project));
   const idx = await getIndex(env, client); idx.unshift(metaOf(project)); await putIndex(env, client, idx);
   try { const reg = Array.isArray(recentDesigns) ? recentDesigns.slice(0, 29) : []; reg.unshift({ palette: meta.paletteName, font: theme.fonts[0], layout: meta.layout, dark: isDark(meta.bg), at: now() }); await env.YIRI_KV.put("design:registry", JSON.stringify(reg.slice(0, 30))); await env.YIRI_KV.put("design:recent", JSON.stringify(reg.map(function (x) { return x.palette; }).slice(0, 14))); } catch (e) {}
@@ -1878,10 +1899,10 @@ async function editLegacyCore(env, client, p, instruction, emit) {
   p.html = newHtml; p.proofing = Object.assign({}, legacyProof.report, { at: now(), stage: "modification", gate: "strict" }); p.proofGate = "strict"; p.updatedAt = now(); p.version = (p.version || 1) + 1; p.engine = "modele"; p.model = model.label;
   p.history = (Array.isArray(p.history) ? p.history : []).concat([{ at: now(), instruction: instructionShort, model: model.label }]).slice(-10);
   p.logs = logs;
-  await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p));
+  await ensureShortCode(env, p);
   if (p.published || p.preview || p.previewUrl) {
-    await env.YIRI_KV.put("site:" + p.slug, p.html);
-    p.preview = true; if (!p.previewUrl) p.previewUrl = API_ORIGIN + "/s/" + p.slug;
+    await saveSitePages(env, p);
+    p.preview = true; p.previewUrl = p.shortUrl;
     const editDeployMsg = p.published ? "Site publié mis à jour à la même adresse." : "Aperçu partagé mis à jour à la même adresse.";
     emit({ type: "agent", agent: "deploy", state: "done", text: editDeployMsg });
     logs.push({ agent: "Déployeur", status: editDeployMsg, tone: "emerald", agentId: "deploy" });
@@ -1971,6 +1992,7 @@ async function editSignatureCore(env, client, p, instruction, emit) {
     { agent: "Testeur", status: "HTML complet, viewport mobile et orthographe vérifiés", tone: "lime", agentId: "test" },
     { agent: "Sentinelle", status: "Aucun script hostile détecté", tone: "steel", agentId: "sent" }
   ];
+  p.undo = (Array.isArray(p.undo) ? p.undo : []).concat([snapshotOf(p)]).slice(-5);
   p.html = newHtml; p.name = newName; p.theme = newTheme; p.proofing = proofReport; p.updatedAt = now(); p.version = (p.version || 1) + 1; p.engine = "modele"; p.model = model.label;
   p.history = (Array.isArray(p.history) ? p.history : []).concat([{ at: now(), instruction: instructionShort, model: model.label }]).slice(-10);
   p.logs = logs;
@@ -1991,30 +2013,67 @@ async function editProjectCore(env, client, p, instruction, emit) {
   return await editLegacyCore(env, client, p, instruction, emit);
 }
 
-async function quickEditCore(env, p, f) {
+function newShortCode() {
+  const al = "abcdefghjkmnpqrstuvwxyz23456789"; const a = crypto.getRandomValues(new Uint8Array(5)); let o = "";
+  for (let i = 0; i < 5; i++) o += al[a[i] % al.length];
+  return o;
+}
+async function ensureShortCode(env, p) {
+  if (p.shortCode) { p.shortUrl = API_ORIGIN + "/s/" + p.shortCode; return p.shortCode; }
+  let code = "";
+  for (let i = 0; i < 8; i++) { code = newShortCode(); if (!(await env.YIRI_KV.get("site:" + code))) break; }
+  p.shortCode = code; p.shortUrl = API_ORIGIN + "/s/" + code;
+  if (p.html) await env.YIRI_KV.put("site:" + code, p.html);
+  return code;
+}
+function snapshotOf(p) {
+  return { at: now(), html: p.html || "", name: p.name || "", theme: JSON.parse(JSON.stringify(p.theme || {})), content: JSON.parse(JSON.stringify(p.content || {})), photos: Array.isArray(p.photos) ? p.photos.slice() : [], version: p.version || 1 };
+}
+async function saveSitePages(env, p) {
+  if (!p.slug) return;
+  await env.YIRI_KV.put("site:" + p.slug, p.html);
+  if (p.shortCode) await env.YIRI_KV.put("site:" + p.shortCode, p.html);
+}
+async function quickEditCore(env, p, f, skipUndo) {
   const clean = {};
   if (typeof f.name === "string" && f.name.trim()) clean.name = fixTyposFr(f.name.trim().slice(0, 90));
   ["tagline", "about", "phone", "address", "hours", "cta", "eyebrow", "footer"].forEach(function (k) { if (typeof f[k] === "string") clean[k] = fixTyposFr(f[k].trim().slice(0, k === "about" ? 700 : 240)); });
   if (Array.isArray(f.features)) { const arr = []; f.features.forEach(function (x) { if (Array.isArray(x) && String(x[0] || "").trim() && String(x[1] || "").trim()) arr.push([String(x[0]).trim().slice(0, 90), String(x[1]).trim().slice(0, 300)]); }); if (arr.length) clean.features = arr.slice(0, 4); }
-  if (typeof f.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(f.accent)) { clean.accent = f.accent; }
-  if (typeof f.accent2 === "string" && /^#[0-9a-fA-F]{6}$/.test(f.accent2)) { clean.accent2 = f.accent2; }
+  if (f.links && typeof f.links === "object") { const lk = {}; ["whatsapp", "facebook", "instagram", "tiktok", "maps"].forEach(function (k) { if (typeof f.links[k] === "string" && f.links[k].trim()) lk[k] = f.links[k].trim().slice(0, 300); }); clean.links = lk; }
+  if (f.extraSection && typeof f.extraSection === "object") { const t = String(f.extraSection.title || "").trim(), tx = String(f.extraSection.text || "").trim(); clean.extraSection = (t || tx) ? { title: fixTyposFr(t.slice(0, 120)), text: fixTyposFr(tx.slice(0, 700)) } : {}; }
+  if (Array.isArray(f.hideSections)) clean.hideSections = f.hideSections.map(String).filter(function (x) { return ["services", "galerie", "histoire", "contact"].indexOf(x) >= 0; }).slice(0, 4);
+  if (typeof f.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(f.accent)) clean.accent = f.accent;
+  if (typeof f.accent2 === "string" && /^#[0-9a-fA-F]{6}$/.test(f.accent2)) clean.accent2 = f.accent2;
   const nt = Object.assign({}, p.theme || {});
   if (clean.accent) nt.accent = clean.accent;
   if (clean.accent2) nt.accent2 = clean.accent2;
   delete clean.accent; delete clean.accent2;
   const newName = clean.name || p.name;
-  let newHtml = finalizeSignatureHtml(signatureHtml(nt, p.prompt, newName, p.photos || [], p.html || "", p.model || "", clean));
+  const newHtml = finalizeSignatureHtml(signatureHtml(nt, p.prompt, newName, p.photos || [], p.html || "", p.model || "", clean));
   const q = qualityGateHtml(newHtml); if (!q.ok) throw new Error("Contrôle d’encodage échoué après modification : " + q.reason);
   const issues = validateHtml(newHtml); const safety = scanSafety(newHtml);
   if (issues.length || safety.length) throw new Error("La modification n'a pas produit un site valide.");
+  if (!skipUndo) p.undo = (Array.isArray(p.undo) ? p.undo : []).concat([snapshotOf(p)]).slice(-5);
   p.content = Object.assign({}, p.content || {}, clean);
   p.html = newHtml; p.name = newName; p.theme = nt; p.updatedAt = now(); p.version = (p.version || 1) + 1;
   p.proofing = { applied: 0, remaining: 0, engine: "normalisation", fields: Object.keys(clean).length, verified: true };
   p.logs = [{ agent: "Naya", status: "Modification manuelle appliquée : " + (Object.keys(clean).join(", ") || "couleurs"), tone: "amber", agentId: "naya" }, { agent: "Dév front", status: "Site mis à jour, design et photos conservés", tone: "violet", agentId: "front" }, { agent: "Testeur", status: "HTML complet, viewport mobile et orthographe vérifiés", tone: "lime", agentId: "test" }];
+  await ensureShortCode(env, p);
+  p.preview = true; p.previewUrl = p.shortUrl;
   await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p));
-  await env.YIRI_KV.put("site:" + p.slug, p.html);
-  p.preview = true; p.previewUrl = p.previewUrl || (API_ORIGIN + "/s/" + p.slug);
+  await saveSitePages(env, p);
+  return p;
+}
+async function undoLastEdit(env, p) {
+  if (!Array.isArray(p.undo) || !p.undo.length) throw new Error("Aucune modification à annuler.");
+  const snap = p.undo[p.undo.length - 1]; p.undo = p.undo.slice(0, -1);
+  p.html = snap.html; p.name = snap.name; p.theme = snap.theme; p.content = snap.content; p.photos = snap.photos;
+  p.updatedAt = now(); p.version = (p.version || 1) + 1;
+  p.proofing = { applied: 0, remaining: 0, engine: "normalisation", fields: 0, verified: true };
+  await ensureShortCode(env, p);
+  p.preview = true; p.previewUrl = p.shortUrl;
   await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p));
+  await saveSitePages(env, p);
   return p;
 }
 async function handleEdit(request, env, url, id) {
@@ -2076,9 +2135,10 @@ async function handlePublish(request, env, url) {
   if (!p || p.owner !== client) return err("projet introuvable", 404);
   try { await enforceProjectQuality(env, client, p); } catch (e) { return err("Publication bloquée par le contrôle qualité automatique : " + (e && e.message ? e.message : String(e)), 422); }
   p.published = true; if (!p.publishedAt) p.publishedAt = now(); p.updatedAt = now();
-  p.yiriUrl = url.origin + "/s/" + p.slug;
+  await ensureShortCode(env, p);
+  p.yiriUrl = p.shortUrl || (url.origin + "/s/" + p.shortCode);
   p.url = p.yiriUrl;
-  await env.YIRI_KV.put("site:" + p.slug, p.html);
+  await saveSitePages(env, p);
   let msg = "Site publié à l'adresse " + p.yiriUrl + ".";
   try {
     const gh = await githubSync(env, client, p);
@@ -2443,10 +2503,27 @@ async function handleFetch(request, env, ctx) {
       const id = path.split("/")[3];
       return await handleEdit(request, env, url, id);
     }
+    if (path.startsWith("/api/projects/") && path.endsWith("/undo") && request.method === "POST") {
+      const id = path.split("/")[3]; const b = await request.json().catch(function () { return {}; });
+      const p = await env.YIRI_KV.get("project:" + id, "json");
+      if (!p || p.owner !== String(b.client || "")) return err("projet introuvable", 404);
+      try { const updated = await undoLastEdit(env, p); const idx = await getIndex(env, p.owner); const i = idx.findIndex(function (x) { return x.id === id; }); if (i >= 0) { idx[i] = metaOf(updated); await putIndex(env, p.owner, idx); } return json({ ok: true, project: updated }); } catch (e) { return err(e && e.message ? e.message : String(e), 400); }
+    }
+    if (path.startsWith("/api/projects/") && path.endsWith("/photos/delete") && request.method === "POST") {
+      const id = path.split("/")[3]; const b = await request.json().catch(function () { return {}; });
+      const p = await env.YIRI_KV.get("project:" + id, "json");
+      if (!p || p.owner !== String(b.client || "")) return err("projet introuvable", 404);
+      const idx = Number(b.index); const photos = Array.isArray(p.photos) ? p.photos.slice() : [];
+      if (!Number.isInteger(idx) || idx < 0 || idx >= photos.length) return err("photo introuvable", 404);
+      p.undo = (Array.isArray(p.undo) ? p.undo : []).concat([snapshotOf(p)]).slice(-5);
+      photos.splice(idx, 1); p.photos = photos;
+      try { const updated = await quickEditCore(env, p, {}, true); const list = await getIndex(env, p.owner); const i = list.findIndex(function (x) { return x.id === id; }); if (i >= 0) { list[i] = metaOf(updated); await putIndex(env, p.owner, list); } return json({ ok: true, project: updated }); } catch (e) { return err(e && e.message ? e.message : String(e), 422); }
+    }
     if (path.startsWith("/api/projects/") && request.method === "GET") {
       const id = path.split("/")[3]; const client = url.searchParams.get("client") || "";
       const p = await env.YIRI_KV.get("project:" + id, "json");
       if (!p || p.owner !== client) return err("projet introuvable", 404);
+      if (!p.shortCode) { await ensureShortCode(env, p); p.previewUrl = p.shortUrl; await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p)); }
       return json({ ok: true, project: p });
     }
     if (path.startsWith("/api/projects/") && path.endsWith("/photos") && request.method === "POST") {
@@ -2457,14 +2534,16 @@ async function handleFetch(request, env, ctx) {
       if (!incoming.length) return err("aucune photo valide");
       const existingPhotos = Array.isArray(p.photos) ? p.photos : [];
       if (existingPhotos.length + incoming.length > 30) return err("Ce site peut contenir 30 photos maximum.", 400);
+      p.undo = (Array.isArray(p.undo) ? p.undo : []).concat([snapshotOf(p)]).slice(-5);
       p.photos = existingPhotos.concat(incoming);
       const upPhotos = await persistImages(env, "", p.photos); p.photos = upPhotos.photos;
       const sourceHtml = p.html || "";
       p.html = finalizeSignatureHtml(signatureHtml(p.theme, p.prompt, p.name, p.photos, sourceHtml, p.model || "", p.content || null));
       try { await enforceProjectQuality(env, client, p); } catch (e) { return err("Ajout bloqué par le contrôle qualité automatique : " + (e && e.message ? e.message : String(e)), 422); }
       p.updatedAt = now(); p.version = (p.version || 1) + 1;
+      await ensureShortCode(env, p); p.preview = true; p.previewUrl = p.shortUrl;
       await env.YIRI_KV.put("project:" + id, JSON.stringify(p));
-      if ((p.published || p.preview) && p.slug) await env.YIRI_KV.put("site:" + p.slug, p.html);
+      await saveSitePages(env, p);
       const idx = await getIndex(env, client); const i = idx.findIndex(function (x) { return x.id === id; }); if (i >= 0) { idx[i] = metaOf(p); await putIndex(env, client, idx); }
       return json({ ok: true, project: p });
     }
@@ -2474,6 +2553,7 @@ async function handleFetch(request, env, ctx) {
       if (!p || p.owner !== client) return err("projet introuvable", 404);
       await env.YIRI_KV.delete("project:" + id);
       if (p.slug) await env.YIRI_KV.delete("site:" + p.slug);
+      if (p.shortCode) await env.YIRI_KV.delete("site:" + p.shortCode);
       const idx = (await getIndex(env, client)).filter(function (x) { return x.id !== id; }); await putIndex(env, client, idx);
       return json({ ok: true });
     }
@@ -2482,6 +2562,16 @@ async function handleFetch(request, env, ctx) {
     if (path === "/api/generate" && request.method === "POST") return await handleGenerate(request, env, false);
     if (path === "/api/generate/stream" && request.method === "POST") return await handleGenerate(request, env, true);
     if (path === "/api/publish" && request.method === "POST") return await handlePublish(request, env, url);
+    if (path === "/api/unpublish" && request.method === "POST") {
+      const b = await request.json().catch(function () { return {}; }); const p = await env.YIRI_KV.get("project:" + String(b.id || ""), "json");
+      if (!p || p.owner !== String(b.client || "")) return err("projet introuvable", 404);
+      p.published = false; p.preview = false; p.url = null; p.unpublishedAt = now(); p.updatedAt = now();
+      if (p.slug) await env.YIRI_KV.delete("site:" + p.slug);
+      if (p.shortCode) await env.YIRI_KV.delete("site:" + p.shortCode);
+      await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p));
+      const list = await getIndex(env, p.owner); const i = list.findIndex(function (x) { return x.id === p.id; }); if (i >= 0) { list[i] = metaOf(p); await putIndex(env, p.owner, list); }
+      return json({ ok: true, project: p, message: "Site dépublié. Tu peux le republier à tout moment." });
+    }
     if (path.startsWith("/i/") && request.method === "GET") {
       const imgId = path.slice(3).replace(/[^a-z0-9]/g, "");
       const du = imgId ? await env.YIRI_KV.get("img:" + imgId) : null;
@@ -3185,7 +3275,7 @@ function qualitySelfTest() {
   check("motion_choregraphe", MOTION_JS.includes("--reveal-delay") && MOTION_JS.includes("md-scrolled") && MOTION_CSS.includes("md-down"));
   check("design_hero_plein_ecran", (function(){ try { var h = finalizeSignatureHtml(signatureHtml({paletteName:"A",bg:"#ffffff",surface:"#ffffff",ink:"#111111",muted:"#555555",accent:"#3355ff",accent2:"#ff5533",display:"Manrope",body:"DM Sans",layout:"immersion plein écran",iconFamily:"star"}, "Boulangerie artisanale", "Un", [], "", "", null)); return h.indexOf('class="variant-6"') > 0 && h.indexOf("hero-full-media") > 0 && h.indexOf("hero-panel") > 0; } catch (e) { return false; } })());
   check("design_affiche_typographique", (function(){ try { var h = finalizeSignatureHtml(signatureHtml({paletteName:"B",bg:"#111111",surface:"#161616",ink:"#ffffff",muted:"#999999",accent:"#ff5533",accent2:"#3355ff",display:"Manrope",body:"DM Sans",layout:"portrait typographique",iconFamily:"star"}, "Boulangerie artisanale", "Deux", [], "", "", null)); return h.indexOf('class="variant-7"') > 0 && h.indexOf("banner-wide") > 0 && h.indexOf("hero-poster") > 0; } catch (e) { return false; } })());
-  check("design_ordre_sections_varie", signatureHtml.toString().indexOf('["galerie", "services", "histoire", "contact"]') > 0 && signatureHtml.toString().indexOf("sectionOrder.forEach") > 0);
+  check("design_ordre_sections_varie", (function(){ var src = signatureHtml.toString(); return src.indexOf("\"galerie\"") > 0 && src.indexOf("\"services\"") > 0 && src.indexOf("sectionOrder.forEach") > 0 && src.indexOf("ORDER_BY_VARIANT") > 0; })());
   var motionSample = "";
   try { motionSample = finalizeSignatureHtml(signatureHtml({paletteName:"Test",bg:"#ffffff",surface:"#ffffff",ink:"#111111",muted:"#555555",accent:"#3355ff",accent2:"#ff5533",display:"Manrope",body:"DM Sans",layout:"hero-left",iconFamily:"star"}, "Boulangerie artisanale", "Test", [], "", "", null)); } catch (e) { YIRI_SAMPLE_ERROR = String((e && e.message) || e) + " | " + String((e && e.stack) || "").slice(0,240); }
   check("motion_rendu_present", motionSample.includes('class="motion-progress"') && motionSample.includes('class="motion-grid"') && motionSample.includes("mdWordIn") && motionSample.includes("IntersectionObserver"));
