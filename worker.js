@@ -222,10 +222,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.59";
+const YIRI_VERSION = "0.9.60";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v68";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v69";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1309,11 +1309,11 @@ async function describePhotoCaptions(env, photos, prompt, kit) {
   const out = new Array(photos.length).fill("");
   const models = ["@cf/meta/llama-3.2-11b-vision-instruct", "@cf/meta/llama-4-scout-17b-16e-instruct"];
   const sys = "Tu prépares les légendes d'un site vitrine. Pour chaque image, dans l'ordre, écris un titre très court en français (2 à 5 mots) décrivant uniquement ce qui est réellement visible. Si tu n'es pas sûr d'un lieu précis, décris simplement le sujet visible (par exemple « Cascade naturelle », « Rochers sculptés », « Vue de paysage »). N'invente aucun nom de lieu. Réponds uniquement par une liste numérotée, une ligne par image, sans texte autour : 1. ... 2. ...";
-  function toDataUrl(url) {
-    return new Promise(function (resolve) {
-      if (/^data:image\//i.test(url)) { resolve(url); return; }
-      fetch(url).then(function (r) { if (!r.ok) throw new Error("img"); return r.arrayBuffer().then(function (ab) { if (ab.byteLength > 1800000) throw new Error("big"); var u8 = new Uint8Array(ab); var bin = ""; for (var i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.slice(i, i + 8192)); var ct = String(r.headers.get("content-type") || "image/jpeg").split(";")[0]; resolve("data:" + ct + ";base64," + btoa(bin)); }); }).catch(function () { resolve(null); });
-    });
+  async function toDataUrl(url) {
+    if (/^data:image\//i.test(url)) return url;
+    const mm = /\/i\/([a-z0-9]+)/i.exec(url);
+    if (mm) { try { const du = await env.YIRI_KV.get("img:" + mm[1]); if (du && du.indexOf("data:image/") === 0) return du; } catch (e) {} }
+    try { const r = await fetch(url); if (!r.ok) return null; const ab = await r.arrayBuffer(); if (ab.byteLength > 3500000) return null; var u8 = new Uint8Array(ab); var bin = ""; for (var i = 0; i < u8.length; i += 8192) bin += String.fromCharCode.apply(null, u8.slice(i, i + 8192)); var ct = String(r.headers.get("content-type") || "image/jpeg").split(";")[0]; return "data:" + ct + ";base64," + btoa(bin); } catch (e) { return null; }
   }
   async function batch(start) {
     const b = urls.slice(start, start + 3); if (!b.length) return; let txt = "";
@@ -1395,7 +1395,7 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   const noPhoto = /(?:sans\s+photos?|pas\s+de\s+photos?|aucune\s+photo|photos?\s*[:\-]?\s*non\b|\bnon\s+(?:pour\s+les\s+)?photos?)/i.test(String(prompt || ""));
   const allowPhotos = !noPhoto;
   const pic = function(i){ return own[i] || (own.length ? own[i % own.length] : ("https://images.unsplash.com/" + kit.images[i % kit.images.length] + "?auto=format&fit=crop&w=1600&q=82")); };
-  const photoCap = function(i){ const cp = (C && Array.isArray(C.photoCaptions) && C.photoCaptions[i]) ? String(C.photoCaptions[i]).trim() : ""; if (cp) return fixTyposFr(cp.slice(0, 60)); return (kit.captions && kit.captions[i % kit.captions.length]) || ("Photo " + (i + 1)); };
+  const photoCap = function(i){ const cp = (C && Array.isArray(C.photoCaptions) && C.photoCaptions[i]) ? String(C.photoCaptions[i]).trim() : ""; if (cp) return fixTyposFr(cp.slice(0, 60)); return "Photo " + (i + 1); };
   const alt = function(i){ return photoCap(i) + " — " + name; };
   const fb = function(i){ return "this.onerror=null;this.src='https://picsum.photos/seed/" + slug + "-sig-" + i + "/1400/1000'"; };
   const features = C.features.slice(0, 4);
