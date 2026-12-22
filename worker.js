@@ -222,10 +222,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.63";
+const YIRI_VERSION = "0.9.64";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v72";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v73";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -2518,7 +2518,7 @@ async function handleFetch(request, env, ctx) {
       if (d) {
         const comma = d.indexOf(","); const mime = d.slice(5, comma); const b64 = d.slice(comma + 1);
         try { await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { prompt: "agree" }); const r = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", { messages: [{ role: "user", content: [{ type: "text", text: "Décris cette image en 3 mots." }, { type: "image_url", image_url: { url: d } }] }], max_tokens: 40 }); res.ai = JSON.stringify(r).slice(0, 300); } catch (e) { res.aierr = String(e).slice(0, 300); }
-        try { const ks = await getVaultKeys(env, "gemini"); const gr = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": ks[0] }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Décris cette image en 3 mots." }, { inline_data: { mime_type: mime, data: b64 } }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 40 } }) }); res.gstatus = gr.status; const gt = await gr.text(); res.gtext = gt.slice(0, 500); } catch (e) { res.gerr = String(e).slice(0, 300); }
+        try { const ks = await getVaultKeys(env, "gemini"); const gr = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": ks[0] }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Décris cette image en 3 mots." }, { inline_data: { mime_type: mime, data: b64 } }] }], generationConfig: { temperature: 0.1, maxOutputTokens: 40 } }) }); res.gstatus = gr.status; const gt = await gr.text(); res.gtext = gt.slice(0, 500); } catch (e) { res.gerr = String(e).slice(0, 300); }
       }
       return json(res);
     }
@@ -3280,6 +3280,11 @@ body.variant-4 .art-badge,body.variant-4 .art-rating{animation-duration:8.4s}
 .chk{translate:calc(var(--spi,0)*7px) 0;transition:translate .45s var(--ease-expo)}
 .contact-row>span:first-child{translate:calc(var(--spi,0)*6px) 0}
 .md-spot{position:fixed;left:0;top:0;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;pointer-events:none;z-index:1;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 22%,transparent) 0%,transparent 66%);filter:blur(18px);opacity:.65;mix-blend-mode:soft-light;will-change:transform}
+.hero-art{transform:perspective(1200px) rotateX(var(--hrx,0deg)) rotateY(var(--hry,0deg));transition:transform .55s var(--ease-expo),translate .12s linear,scale .12s linear;will-change:transform}
+@media(hover:hover) and (pointer:fine){.btn{translate:var(--mx,0) var(--my,0);transition:translate .22s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,background .3s ease,color .3s ease}.feat:hover{box-shadow:0 34px 72px -38px color-mix(in srgb,var(--accent) 62%,transparent),0 10px 26px -18px color-mix(in srgb,var(--ink) 38%,transparent)}}
+.g figcaption{opacity:.82}
+.g.in figcaption{animation:mdCapIn .85s var(--ease-expo) both;animation-delay:calc(var(--cap-i,0)*70ms)}
+@keyframes mdCapIn{from{opacity:0;translate:0 14px;letter-spacing:.12em}to{opacity:.92;translate:0 0;letter-spacing:.01em}}
 @media(hover:none),(pointer:coarse){.md-spot{display:none}.md-beam{opacity:.16}.md-ribbon{opacity:.065}}
 `;
 const MOTION_JS = `<script>(function(){
@@ -3432,6 +3437,17 @@ function frame(){
 function kick(){if(!running){running=true;requestAnimationFrame(frame);}}
 window.addEventListener("scroll",kick,{passive:true});
 window.addEventListener("resize",function(){kick();},{passive:true});
+qsa(".g").forEach(function(el,i){el.style.setProperty("--cap-i",String(i%6));});
+if(fine){
+ qsa(".btn").forEach(function(el){
+  el.addEventListener("pointermove",function(e){var r=el.getBoundingClientRect();var dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;el.style.setProperty("--mx",(dx*.12).toFixed(1)+"px");el.style.setProperty("--my",(dy*.22).toFixed(1)+"px");});
+  el.addEventListener("pointerleave",function(){el.style.setProperty("--mx","0px");el.style.setProperty("--my","0px");});
+ });
+ qsa(".hero-art").forEach(function(el){
+  el.addEventListener("pointermove",function(e){var r=el.getBoundingClientRect();var px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;el.style.setProperty("--hrx",(-py*5.5).toFixed(2)+"deg");el.style.setProperty("--hry",(px*6.5).toFixed(2)+"deg");});
+  el.addEventListener("pointerleave",function(){el.style.setProperty("--hrx","0deg");el.style.setProperty("--hry","0deg");});
+ });
+}
 kick();
 })();</script>`;
 
