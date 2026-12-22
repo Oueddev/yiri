@@ -209,10 +209,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.54";
+const YIRI_VERSION = "0.9.55";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v63";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v64";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1440,7 +1440,7 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   H.push('@media(max-width:640px){body{font-size:16px}.nav-shell{padding:8px 9px 8px 11px;gap:10px}.brand-name{max-width:150px}.nav-shell>.btn{display:none}.hero{padding:36px 0 56px}.hero-art{min-height:440px}.art-main{width:88%;height:84%;border-radius:34px}.art-secondary{width:48%;height:34%;border-radius:25px;border-width:4px}.art-badge{padding:8px 10px;border-radius:17px;left:0;top:2%}.art-badge .badge-ico{width:32px;height:32px;flex-basis:32px;border-radius:11px}.art-rating{padding:9px 11px;border-radius:17px;max-width:190px}.ring.r1{width:100px;height:100px;right:-18px;top:-14px}.actions .btn{flex:1 1 auto}.bento .feat,.feat:nth-child(1),.feat:nth-child(2),.feat-quote.wide{grid-column:span 12;min-height:auto}.feat-quote.wide{flex-direction:column;align-items:flex-start;gap:14px}.gallery-grid{grid-template-columns:1fr;grid-template-rows:auto}.g{height:225px;grid-column:auto!important;grid-row:auto!important}.story-img,.story-img img{min-height:320px;border-radius:34px}.cta-box{border-radius:34px}.form-grid{grid-template-columns:1fr}.form-grid textarea{grid-column:auto}.contact-row{width:100%}.h2{font-size:clamp(2.2rem,11vw,3.2rem)}h1{font-size:clamp(2.95rem,14vw,4.5rem)}.sec{padding:62px 0}.marquee-track span{font-size:.82rem}}');
   H.push('@media(max-width:640px){.gallery-grid.many{grid-template-columns:1fr 1fr;grid-auto-rows:155px}.gallery-grid.many .g{height:auto!important}.gallery-grid.many .g:nth-child(8n+1){grid-column:span 2!important;grid-row:span 2!important}.gallery-grid.many .g:nth-child(8n+5){grid-column:auto!important;grid-row:auto!important}}');
   H.push(MOTION_CSS);
-  H.push('@media print{.motion-progress,.motion-grid{display:none!important}[data-reveal]{animation:none!important;opacity:1!important;transform:none!important;filter:none!important}body{background-attachment:scroll!important}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;translate:none!important;rotate:none!important;scale:none!important}[data-reveal],.word{opacity:1!important;transform:none!important;filter:none!important;translate:none!important;rotate:none!important;scale:none!important}.motion-progress{display:none!important}}');
+  H.push('@media print{.motion-progress,.motion-grid{display:none!important}[data-reveal]{animation:none!important;opacity:1!important;transform:none!important;filter:none!important}body{background-attachment:scroll!important}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;translate:none!important;rotate:none!important;scale:none!important}[data-reveal],.word{opacity:1!important;transform:none!important;filter:none!important;translate:none!important;rotate:none!important;scale:none!important}.motion-progress,.md-ribbon,.md-beam,.md-spot{display:none!important}}');
   H.push('</style></head><body class="variant-' + variant + '">');
   H.push('<div class="motion-progress" aria-hidden="true"></div><div class="motion-grid" aria-hidden="true"></div>');
   H.push('<div class="amb a"></div><div class="amb b"></div><div class="amb c"></div>');
@@ -3165,7 +3165,6 @@ body.variant-4 .art-badge,body.variant-4 .art-rating{animation-duration:8.4s}
 .contact-row>span:first-child{translate:calc(var(--spi,0)*6px) 0}
 .md-spot{position:fixed;left:0;top:0;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;pointer-events:none;z-index:1;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 22%,transparent) 0%,transparent 66%);filter:blur(18px);opacity:.65;mix-blend-mode:soft-light;will-change:transform}
 @media(hover:none),(pointer:coarse){.md-spot{display:none}.md-beam{opacity:.16}.md-ribbon{opacity:.065}}
-@media(prefers-reduced-motion:reduce){.md-ribbon,.md-beam,.md-spot{display:none!important}.hero-art:after{animation:none!important}}
 `;
 const MOTION_JS = `<script>(function(){
 var root=document.documentElement;root.classList.add("md-js");
