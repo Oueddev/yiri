@@ -52,7 +52,7 @@ const PALETTES = [
   ["Graphite et lime", "#EEF5E8", "#F8FCF4", "#1F2A18", "#617054", "#4D7C0F", "#A16207"],
   ["Chocolat et caramel", "#F7EDE3", "#FFF8F1", "#332015", "#755B47", "#B45309", "#92400E"],
   ["Lilas et pétrole", "#F7F4FB", "#FFFFFF", "#231B33", "#7D7192", "#6D28D9", "#0F766E"],
-  ["Aurore boréale", "#E9FAF3", "#F6FFFB", "#12352F", "#517873", "#047857", "#7C3AED"]
+  ["Aurore boréale", "#E9FAF3", "#F6FFFB", "#12352F", "#517873", "#047857", "#7C3AED"],
   ["Nuit cuivre", "#12100F", "#1C1917", "#FAF5EF", "#B8A99A", "#D97757", "#E8B44A"],
   ["Abysse émeraude", "#071A17", "#0E2A25", "#ECFDF5", "#9CC5B8", "#34D399", "#F59E0B"],
   ["Bordeaux nuit", "#1A0B12", "#2A121C", "#FDF2F6", "#C9A0AE", "#FB7185", "#F0B45A"],
@@ -222,10 +222,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.57";
+const YIRI_VERSION = "0.9.58";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v66";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v67";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -2131,7 +2131,7 @@ async function quickEditCore(env, p, f, skipUndo) {
   if (typeof f.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(f.accent)) clean.accent = f.accent;
   if (typeof f.accent2 === "string" && /^#[0-9a-fA-F]{6}$/.test(f.accent2)) clean.accent2 = f.accent2;
   const nt = Object.assign({}, p.theme || {});
-  if (typeof f.paletteName === "string") { const pal = PALETTES.filter(function (x) { return x[0] === f.paletteName; })[0]; if (pal) { nt.paletteName = pal[0]; nt.bg = pal[1]; nt.surface = pal[2]; nt.ink = pal[3]; nt.muted = pal[4]; nt.accent = pal[5]; nt.accent2 = pal[6]; } }
+  if (typeof f.paletteName === "string") { const pal = PALETTES.filter(function (x) { return x && x[0] === f.paletteName; })[0]; if (pal) { nt.paletteName = pal[0]; nt.bg = pal[1]; nt.surface = pal[2]; nt.ink = pal[3]; nt.muted = pal[4]; nt.accent = pal[5]; nt.accent2 = pal[6]; } }
   if (clean.accent) nt.accent = clean.accent;
   if (clean.accent2) nt.accent2 = clean.accent2;
   delete clean.accent; delete clean.accent2;
