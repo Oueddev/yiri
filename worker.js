@@ -209,10 +209,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.49";
+const YIRI_VERSION = "0.9.50";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v58";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v59";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1179,7 +1179,7 @@ async function proofreadGeneratedCopy(model, env, sourceHtml, prompt, kit, nameF
 async function proofreadEditedCopy(model, env, out) {
   const fixed = JSON.parse(JSON.stringify(out && typeof out === "object" ? out : {}));
   const texts = []; const apply = [];
-  ["name", "tagline", "about", "phone", "address", "hours", "cta", "eyebrow", "footer"].forEach(function (k) {
+  ["name", "tagline", "about", "cta", "eyebrow", "footer"].forEach(function (k) {
     if (typeof fixed[k] === "string" && fixed[k]) { const key = k; apply.push(function (v) { fixed[key] = v; }); texts.push(fixed[key]); }
   });
   if (Array.isArray(fixed.values)) fixed.values.forEach(function (v, i) { const idx = i; apply.push(function (nv) { fixed.values[idx] = nv; }); texts.push(typeof v === "string" ? v : ""); });
