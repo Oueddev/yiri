@@ -180,7 +180,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.035em;margin:0}h1{font-size
 @keyframes pulseDot{0%,100%{transform:scale(.82);opacity:.72}50%{transform:scale(1.18);opacity:1}}
 @media (max-width:640px){#workPanel{padding:15px 13px 13px;border-radius:23px}#workPanel .work-head{gap:10px}.work-orb{width:36px;height:36px;border-radius:14px}.work-title{font-size:16.5px}.work-sub{font-size:11.5px}#workPanel .work-elapsed,#editWork .work-elapsed{padding:4px 7px;font-size:11px}.wstep{grid-template-columns:12px 32px minmax(0,1fr) 18px;gap:8px;padding:9px}.wstep .wavatar{width:31px;height:33px}.wstep .wavatar img.mascot{width:28px;height:31px}.wstep .wrole{display:none}}
 @media (prefers-reduced-motion:reduce){#workPanel::before,.work-progress span,.work-kicker i,.wstep .wdot{animation:none!important}.wstep{transition:none!important}}
-</style>
+.quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:4px 0 14px}.quick-grid label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#AEB9D6;font-weight:600}.quick-grid input,.quick-grid textarea{width:100%;padding:12px 14px;border-radius:14px;background:rgba(5,9,23,.65);border:1px solid var(--line2);color:#fff;font:inherit;outline:none}.quick-grid input:focus,.quick-grid textarea:focus{border-color:#7C5CFF}.quick-grid input[type=color]{padding:4px;height:44px}.quick-full{grid-column:1/-1}</style>
 <style id="yiriCmdStyle">
 .cmd-box{margin:8px 0 4px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:6px;background:rgba(10,15,32,.72)}
 .cmd-cat{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:8px 8px 4px}
@@ -553,6 +553,22 @@ function renderProject(){
       <div><button class="crumb" id="backProjects">← Mes projets</button><div class="project-title-row"><h1>${esc(p.name)}</h1><span class="pill ${(p.published||p.preview)?'on':'off'}" id="statusPill">${p.published?'En ligne':(p.preview?'Aperçu en ligne':'Brouillon')}</span></div></div>
       <div class="project-actions"><button class="btn btn-primary" id="publishBtn">${icon('cloud',19)} <span>${p.published?'Voir le site':'Publier'}</span></button><button class="btn btn-ghost" id="previewBtn">${icon('eye',18)} Ouvrir l'aperçu</button><button class="btn btn-ghost" id="downloadBtn">${icon('download',18)} Télécharger</button><label class="btn btn-ghost" for="projPhotoInput" style="cursor:pointer">＋ Ajouter mes photos</label><input type="file" id="projPhotoInput" accept="image/*" multiple hidden></div>
     </div>
+    <section class="glass squircle edit-zone" id="quickEdit">
+      <div class="edit-head"><div><h2>Modifier facilement</h2><p>Change les textes, le téléphone, les horaires ou les deux couleurs. Le design, les photos et le lien restent les mêmes.</p></div></div>
+      <div class="quick-grid">
+        <label>Nom du site<input id="qeName" value="${esc(p.name||'')}"></label>
+        <label>Slogan<input id="qeTagline" value="${esc((p.content&&p.content.tagline)||'')}"></label>
+        <label>Téléphone<input id="qePhone" value="${esc((p.content&&p.content.phone)||'')}"></label>
+        <label>Adresse<input id="qeAddress" value="${esc((p.content&&p.content.address)||'')}"></label>
+        <label>Horaires<input id="qeHours" value="${esc((p.content&&p.content.hours)||'')}"></label>
+        <label>Bouton principal<input id="qeCta" value="${esc((p.content&&p.content.cta)||'')}"></label>
+        <label>Couleur principale<input type="color" id="qeAccent" value="${esc((p.theme&&p.theme.accent)||'#7C3AED')}"></label>
+        <label>Couleur secondaire<input type="color" id="qeAccent2" value="${esc((p.theme&&p.theme.accent2)||'#EC4899')}"></label>
+        <label class="quick-full">Présentation<textarea id="qeAbout" rows="3">${esc((p.content&&p.content.about)||'')}</textarea></label>
+      </div>
+      <button class="btn btn-primary" id="qeSave" type="button">Enregistrer les modifications</button>
+      <div id="qeMsg" class="hint" style="margin-top:8px"></div>
+    </section>
     <div class="project-grid">
       <div class="preview-shell glass external-preview" id="previewShell">
         <div class="browser-bar"><div class="traffic"><i></i><i></i><i></i></div><div class="url-pill" id="previewUrlText">${icon('shield',14)} ${esc(previewUrl.replace(/^https?:\/\//,''))}</div></div>
@@ -602,6 +618,13 @@ function renderProject(){
   $('#deleteBtn').onclick=async()=>{ if(!confirm('Supprimer définitivement ce projet ?')) return; try{ await api('/api/projects/'+p.id+'?client='+encodeURIComponent(state.client),{method:'DELETE'}); state.projects=state.projects.filter(x=>x.id!==p.id); renderRecent(); toast('Projet supprimé.'); location.hash='#/projets'; }catch(e){ toast(e.message||'Suppression impossible','error'); } };
   const editInput=$('#editInput');
   if(editInput){ editInput.addEventListener('input',()=>{ editInput.style.height='auto'; editInput.style.height=Math.min(editInput.scrollHeight,240)+'px'; }); }
+  const qeSave=$('#qeSave');
+  if(qeSave) qeSave.onclick=async()=>{
+    const f={name:$('#qeName').value,tagline:$('#qeTagline').value,about:$('#qeAbout').value,phone:$('#qePhone').value,address:$('#qeAddress').value,hours:$('#qeHours').value,cta:$('#qeCta').value,accent:$('#qeAccent').value,accent2:$('#qeAccent2').value};
+    qeSave.disabled=true; const qm=$('#qeMsg'); if(qm) qm.textContent='Enregistrement en cours…';
+    try{ const res=await api('/api/projects/'+encodeURIComponent(p.id)+'/edit',{method:'POST',body:JSON.stringify({client:state.client,fields:f})}); state.current=res.project; if(res.quota) state.quota=res.quota; updateQuotaUI(); toast('Modifications enregistrées. Le lien ne change pas.', '', 5000); renderProject(); }
+    catch(err){ qeSave.disabled=false; if(qm) qm.textContent=err.message||'Modification impossible'; toast(err.message||'Modification impossible','error',7000); }
+  };
   const editForm=$('#editForm');
   if(editForm) editForm.onsubmit=async e=>{ e.preventDefault(); const ins=(editInput.value||'').trim(); if(ins.length<4){ toast('Décris la modification en quelques mots.'); return; } const host=$('#editWork'); ensureWorkPanel(host); const wt=host.querySelector('.work-title'); if(wt) wt.textContent='Yiri modifie le site…'; const eb=$('#editSend'); if(eb) eb.disabled=true; try{ const res=await streamCall('/api/projects/'+p.id+'/edit',{client:state.client,instruction:ins,stream:true},(ev)=>{ workEvent(host,ev); }); stopWork(host,'Site modifié','done'); state.current=res.project; if(res.quota) state.quota=res.quota; updateQuotaUI(); const ix=state.projects.find(x=>x.id===p.id); if(ix){ ix.updatedAt=res.project.updatedAt; ix.engine=res.project.engine; ix.name=res.project.name; } toast(res.project.published?'Site modifié et republié à la même adresse.':'Aperçu mis à jour à la même adresse partageable.', '', 6000); setTimeout(()=>renderProject(),700); }catch(err){ stopWork(host,'Modification échouée','error'); if(eb) eb.disabled=false; toast(err.message||'Modification impossible','error',8000); } };
 
