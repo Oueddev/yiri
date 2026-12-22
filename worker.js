@@ -53,6 +53,22 @@ const PALETTES = [
   ["Chocolat et caramel", "#F7EDE3", "#FFF8F1", "#332015", "#755B47", "#B45309", "#92400E"],
   ["Lilas et pétrole", "#F7F4FB", "#FFFFFF", "#231B33", "#7D7192", "#6D28D9", "#0F766E"],
   ["Aurore boréale", "#E9FAF3", "#F6FFFB", "#12352F", "#517873", "#047857", "#7C3AED"]
+  ["Nuit cuivre", "#12100F", "#1C1917", "#FAF5EF", "#B8A99A", "#D97757", "#E8B44A"],
+  ["Abysse émeraude", "#071A17", "#0E2A25", "#ECFDF5", "#9CC5B8", "#34D399", "#F59E0B"],
+  ["Bordeaux nuit", "#1A0B12", "#2A121C", "#FDF2F6", "#C9A0AE", "#FB7185", "#F0B45A"],
+  ["Bleu électrique nuit", "#0A1026", "#131B3A", "#EEF3FF", "#9BA9D6", "#60A5FA", "#A78BFA"],
+  ["Forêt carbonisée", "#0F1410", "#1A221A", "#F3F7EF", "#A8B5A0", "#A3E635", "#FBBF24"],
+  ["Violet profond", "#140B22", "#211536", "#F5F0FF", "#B5A6D4", "#C084FC", "#F472B6"],
+  ["Nocturne sable", "#14110C", "#221C13", "#FBF6EA", "#C2B49A", "#E0A84E", "#7DD3FC"],
+  ["Encre et néon", "#0B0F14", "#141B24", "#F0F6FC", "#93A4B8", "#22D3EE", "#F0ABFC"],
+  ["Coquelicot et blé", "#FDF5EC", "#FFFBF5", "#2E1A12", "#8A6A57", "#B91C1C", "#D97706"],
+  ["Amande et prune", "#F7F3EC", "#FFFCF7", "#2A1B2E", "#7C6A80", "#7E22CE", "#4D7C0F"],
+  ["Céladon et brique", "#EEF7F2", "#F8FDFA", "#16302A", "#5E8278", "#0F766E", "#B45309"],
+  ["Pêche et encre", "#FFF3EA", "#FFFBF6", "#26161A", "#936C65", "#EA580C", "#1E40AF"],
+  ["Pervenche et corail", "#EEF1FF", "#FAFBFF", "#171C3A", "#6D74A3", "#4F46E5", "#F97316"],
+  ["Champagne et ébène", "#F8F1E2", "#FFFBF0", "#231A10", "#89735B", "#8A6A2F", "#0F766E"],
+  ["Menthe et cacao", "#ECFBF4", "#F8FFFB", "#152E25", "#5A8574", "#10B981", "#92400E"],
+  ["Acier et magenta", "#F1F3F6", "#FBFCFE", "#151A22", "#667085", "#DB2777", "#0E7490"],
 ];
 const FONTS = [
   ["'Playfair Display', Georgia, serif", "'DM Sans', system-ui, sans-serif", "élégant éditorial"],
@@ -193,10 +209,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.39";
+const YIRI_VERSION = "0.9.42";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v48";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v51";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -394,6 +410,19 @@ async function getVaultKey(env, provider) {
   return ks[0] || "";
 }
 async function getModelFor(env, client) {
+  try {
+    const pref = await env.YIRI_KV.get("cfg:last_model", "json");
+    if (pref && pref.type && pref.type !== "workers-ai") {
+      const cd = await env.YIRI_KV.get("cooldown:" + pref.type + ":" + (pref.model || "default"));
+      if (!cd) {
+        const ks = await getVaultKeys(env, pref.type);
+        if (Array.isArray(ks) && ks.length) {
+          const lbl = pref.type === "groq" ? ("Groq " + (pref.model || GROQ_MODEL)) : pref.type === "openai" ? ("OpenAI " + (pref.model || OPENAI_MODEL)) : pref.type === "zai" ? "Z.ai GLM-4.7-Flash" : pref.type === "gemini" ? "Google Gemini Flash" : pref.type === "deepseek" ? "DeepSeek Chat" : pref.type === "openrouter" ? ("OpenRouter " + (pref.model || OPENROUTER_MODEL)) : pref.type;
+          return { type: pref.type, key: ks[0], label: lbl, model: pref.model || undefined };
+        }
+      }
+    }
+  } catch (e) {}
   const providers = [];
   const zks = await getVaultKeys(env, "zai");
   zks.forEach(function (k, i) { providers.push({ type: "zai", key: k, label: "Z.ai GLM-4.7-Flash" + (i ? " (cle " + (i + 1) + ")" : ""), model: "glm-4.7-flash" }); });
@@ -420,6 +449,7 @@ async function getModelFor(env, client) {
     if (cd && Date.now() - Number(cd) < 600000) continue;
     activeP.push(p);
   }
+  try { const pref = await env.YIRI_KV.get("cfg:last_model", "json"); if (pref && pref.type) { activeP.sort(function (a, b) { const am = (a.type === pref.type && (!pref.model || a.model === pref.model)) ? 0 : 1; const bm = (b.type === pref.type && (!pref.model || b.model === pref.model)) ? 0 : 1; return am - bm; }); } } catch (e) {}
   if (activeP.length > 1) return { type: "router", label: activeP.map(function (p) { return p.label; }).join(" → "), providers: activeP };
   if (activeP.length === 1) return activeP[0];
   return null;
@@ -438,8 +468,8 @@ async function streamModelText(model, env, messages, opts, onDelta) {
     let lastErr = "";
     const list = Array.isArray(model.providers) ? model.providers : [];
     for (const sub of list) {
-      try { const out = await streamModelText(sub, env, messages, opts, onDelta); YIRI_ENGINE = sub.label || sub.type || ""; return out; }
-      catch (e) { lastErr = (e && e.message) ? e.message : String(e); try { if (sub && sub.type && sub.type !== "workers-ai") await env.YIRI_KV.put("cooldown:" + sub.type + ":" + (sub.model || "default"), String(Date.now()), { expirationTtl: 600 }); } catch (_) {} }
+      try { const out = await streamModelText(sub, env, messages, opts, onDelta); YIRI_ENGINE = sub.label || sub.type || ""; try { await env.YIRI_KV.put("cfg:last_model", JSON.stringify({ type: sub.type, model: sub.model || "" })); } catch (_) {} return out; }
+      catch (e) { lastErr = (e && e.message) ? e.message : String(e); if (/Too many subrequests/i.test(lastErr)) { break; } try { if (sub && sub.type && sub.type !== "workers-ai") await env.YIRI_KV.put("cooldown:" + sub.type + ":" + (sub.model || "default"), String(Date.now()), { expirationTtl: 600 }); } catch (_) {} }
     }
     throw new Error("Routeur IA Yiri: " + lastErr);
   }
@@ -864,9 +894,8 @@ function studioHtml(theme, prompt, name, photos = []){
   const onAccent = isDark(m.accent) ? "#FFFFFF" : "#101018";
   const seed = hashStr(prompt + "|" + name);
   const slug = slugify(name);
-  const LAYOUT_VARIANTS = { "split éditorial": 0, "manifeste centré": 4, "immersion plein écran": 6, "grille suisse": 5, "carte postale": 3, "magazine": 1, "produit": 0, "portrait typographique": 7, "vitrine chaleureuse": 3, "galerie cinétique": 2 };
+  const LAYOUT_VARIANTS = { "split éditorial": 0, "magazine": 1, "manifeste centré": 2, "vitrine chaleureuse": 3, "grille suisse": 4, "galerie cinétique": 5, "immersion plein écran": 6, "portrait typographique": 7, "produit": 8, "carte postale": 9 };
   let variant = Object.prototype.hasOwnProperty.call(LAYOUT_VARIANTS, m.layout) ? LAYOUT_VARIANTS[m.layout] : (seed % 6);
-  variant = (variant + (seed % 2)) % 6;
   const pic = (i) => own[i] || `https://images.unsplash.com/${kit.images[i % kit.images.length]}?auto=format&fit=crop&w=1500&q=82`;
   const alt = (i) => `${kit.captions[i % kit.captions.length]} — ${name}`;
   const fallback = (i) => `this.onerror=null;this.src='https://picsum.photos/seed/${slug}-${variant}-${i}/1200/900'`;
@@ -1267,12 +1296,11 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   let name = String((O && O.name) || nameHint || C.title || inferName(prompt) || "Nouveau projet").replace(/[<>]/g, "").trim();
   if (!name || name.toLowerCase() === "document") name = "Nouveau projet";
   const seed = hashStr(prompt + "|" + name);
-  const LAYOUT_VARIANTS = { "split éditorial": 0, "manifeste centré": 4, "immersion plein écran": 6, "grille suisse": 5, "carte postale": 3, "magazine": 1, "produit": 0, "portrait typographique": 7, "vitrine chaleureuse": 3, "galerie cinétique": 2 };
-  let variant = Object.prototype.hasOwnProperty.call(LAYOUT_VARIANTS, m.layout) ? LAYOUT_VARIANTS[m.layout] : (seed % 6);
-  const lockedVariant = variant >= 6;
-  variant = lockedVariant ? variant : (variant + (seed % 2)) % 6;
+  const LAYOUT_VARIANTS = { "split éditorial": 0, "magazine": 1, "manifeste centré": 2, "vitrine chaleureuse": 3, "grille suisse": 4, "galerie cinétique": 5, "immersion plein écran": 6, "portrait typographique": 7, "produit": 8, "carte postale": 9 };
+  let variant = Object.prototype.hasOwnProperty.call(LAYOUT_VARIANTS, m.layout) ? LAYOUT_VARIANTS[m.layout] : (seed % 10);
   const heroMode = variant === 6 ? "full" : (variant === 7 ? "poster" : "split");
-  const sectionOrder = variant === 6 ? ["galerie", "services", "histoire", "contact"] : (variant === 7 ? ["histoire", "services", "galerie", "contact"] : (variant === 4 ? ["services", "histoire", "galerie", "contact"] : ["services", "galerie", "histoire", "contact"]));
+  const ORDER_BY_VARIANT = { 0: ["services","galerie","histoire","contact"], 1: ["galerie","services","histoire","contact"], 2: ["histoire","services","galerie","contact"], 3: ["histoire","galerie","services","contact"], 4: ["services","histoire","galerie","contact"], 5: ["galerie","histoire","services","contact"], 6: ["galerie","services","histoire","contact"], 7: ["histoire","services","galerie","contact"], 8: ["services","galerie","histoire","contact"], 9: ["galerie","histoire","services","contact"] };
+  const sectionOrder = ORDER_BY_VARIANT[variant] || ORDER_BY_VARIANT[0];
   const dark = isDark(m.bg);
   const onAccent = isDark(m.accent) ? "#FFFFFF" : "#17101C";
   const slug = slugify(name);
@@ -1459,16 +1487,20 @@ function skinOverrides(v) {
   ].join('\n');
   if (v === 4) return [
     'body.variant-4{background-image:none!important}',
-    'body.variant-4 .amb{display:none}',
+    'body.variant-4 .amb,body.variant-4 .marquee-band{display:none}',
     'body.variant-4 .grad{background:none!important;color:var(--accent)!important;-webkit-text-fill-color:currentColor!important;animation:none!important}',
-    'body.variant-4 .nav-shell{border-radius:30px;box-shadow:none}',
-    'body.variant-4 .h2{font-weight:650;letter-spacing:-.045em}',
-    'body.variant-4 .feat,body.variant-4 .g,body.variant-4 .cta-box,body.variant-4 .story-img{box-shadow:none}',
-    'body.variant-4 .feat{background:transparent;border-color:color-mix(in srgb,var(--ink) 18%,transparent);border-radius:28px}',
-    'body.variant-4 .feat:nth-child(1){background:var(--accent);color:var(--on)}',
+    'body.variant-4 .nav-shell,body.variant-4 .feat,body.variant-4 .g,body.variant-4 .cta-box,body.variant-4 .story-img,body.variant-4 .art-main,body.variant-4 .art-secondary,body.variant-4 .art-badge,body.variant-4 .btn{border-radius:0!important;box-shadow:none!important}',
+    'body.variant-4 .eyebrow{text-transform:uppercase;letter-spacing:.24em;font-weight:700}',
+    'body.variant-4 h1{letter-spacing:-.06em;font-weight:800}',
+    'body.variant-4 .h2{letter-spacing:-.055em;font-weight:800}',
+    'body.variant-4 .feat{background:var(--surface);border:1px solid var(--ink);border-top:4px solid var(--ink)}',
+    'body.variant-4 .feat:nth-child(2n){border-top-color:var(--accent)}',
+    'body.variant-4 .feat:nth-child(1){background:var(--accent);color:var(--on);border-color:var(--accent)}',
     'body.variant-4 .feat-cta{background:var(--ink);color:var(--surface)}',
-    'body.variant-4 .cta-box{background:var(--ink);color:var(--surface);border-radius:38px}',
-    'body.variant-4 .marquee-band{background:var(--ink);color:var(--surface);transform:none;box-shadow:none}'
+    'body.variant-4 .cta-box{background:var(--ink);color:var(--surface)}',
+    'body.variant-4 .art-main{border:2px solid var(--ink)}',
+    'body.variant-4 .art-secondary{border:8px solid var(--surface);outline:2px solid var(--ink)}',
+    '@media(min-width:981px){body.variant-4 .hero{grid-template-columns:1.12fr .88fr;gap:clamp(32px,4vw,64px)}}'
   ].join('\n');
   if (v === 5) return [
     '@media(min-width:981px){',
@@ -1483,11 +1515,67 @@ function skinOverrides(v) {
     'body.variant-5 .cta-box{border-radius:72px}',
     '}'
   ].join('\n');
+  if (v === 6) return [
+    'body.variant-6 .hero-full{position:relative}',
+    'body.variant-6 .hero-panel{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid color-mix(in srgb,var(--surface) 30%,transparent);border-radius:36px}',
+    'body.variant-6 .art-main,body.variant-6 .g img{border-radius:40px 40px 110px 40px}',
+    'body.variant-6 .feat:nth-child(1){background:linear-gradient(135deg,var(--accent),var(--accent2))}',
+    'body.variant-6 .cta-box{border-radius:54px}'
+  ].join('\n');
+  if (v === 7) return [
+    'body.variant-7 h1{text-transform:uppercase;letter-spacing:-.07em;font-weight:800}',
+    'body.variant-7 .eyebrow{text-transform:uppercase;letter-spacing:.26em}',
+    'body.variant-7 .banner-wide img,body.variant-7 .art-main,body.variant-7 .art-secondary{border-radius:14px 14px 90px 14px}',
+    'body.variant-7 .feat{border-radius:20px}',
+    'body.variant-7 .cta-box{border-radius:20px 20px 90px 20px}'
+  ].join('\n');
+  if (v === 8) return [
+    'body.variant-8 .hero{gap:clamp(30px,4vw,60px)}',
+    '@media(min-width:981px){body.variant-8 .hero{grid-template-columns:.94fr 1.06fr}body.variant-8 .hero-art{min-height:560px}}',
+    'body.variant-8 .art-main{border-radius:26px;box-shadow:0 30px 60px -30px color-mix(in srgb,var(--ink) 55%,transparent)}',
+    'body.variant-8 .art-secondary{border-radius:20px;border:6px solid var(--surface)}',
+    'body.variant-8 .art-badge{border-radius:16px}',
+    'body.variant-8 .bento .feat{grid-column:span 6;border-radius:24px;border-top:4px solid var(--accent)}',
+    'body.variant-8 .bento .feat:nth-child(1){border-top-color:var(--accent2)}',
+    'body.variant-8 .feat-quote.wide{grid-column:span 12}',
+    'body.variant-8 .cta-box{border-radius:30px;background:linear-gradient(130deg,var(--ink),color-mix(in srgb,var(--ink) 76%,var(--accent)))}',
+    'body.variant-8 .btn{border-radius:999px}',
+    'body.variant-8 .g figcaption{border-radius:14px}',
+    '@media(max-width:640px){body.variant-8 .bento .feat{grid-column:span 12}}'
+  ].join('\n');
+  if (v === 9) return [
+    'body.variant-9 .art-main{transform:rotate(2.4deg);border-radius:30px;box-shadow:0 26px 50px -26px color-mix(in srgb,var(--ink) 50%,transparent)}',
+    'body.variant-9 .art-secondary{transform:rotate(-5deg);border-radius:22px;border:8px solid var(--surface);box-shadow:0 22px 40px -24px color-mix(in srgb,var(--ink) 45%,transparent)}',
+    'body.variant-9 .art-badge{border-radius:999px}',
+    '@media(min-width:981px){body.variant-9 .hero{grid-template-columns:.98fr 1.02fr;gap:clamp(38px,5vw,78px)}body.variant-9 .cta-box{border-radius:64px 18px 64px 18px}}',
+    'body.variant-9 .bento .feat:nth-child(1){grid-column:span 7}',
+    'body.variant-9 .bento .feat:nth-child(2){grid-column:span 5}',
+    'body.variant-9 .feat-quote.wide{grid-column:span 12}',
+    'body.variant-9 .g figcaption{border-radius:999px}',
+    'body.variant-9 .btn{border-radius:999px}'
+  ].join('\n');
   return '';
+}
+function nuanceOverrides(v) {
+  const base = [
+    ':root{--nuance-shadow:color-mix(in srgb,var(--ink) 42%,transparent);--nuance-hair:color-mix(in srgb,var(--ink) 13%,transparent)}',
+    'h1,h2,h3{text-wrap:balance}',
+    '.grad{background:linear-gradient(112deg,var(--accent) 0%,color-mix(in srgb,var(--accent2) 60%,var(--accent)) 52%,var(--accent2) 100%)!important}',
+    '.feat{background:linear-gradient(160deg,color-mix(in srgb,var(--surface) 92%,var(--accent) 8%),var(--surface) 62%)}',
+    '.g,.story-img,.cta-box{box-shadow:0 28px 60px -38px var(--nuance-shadow)}',
+    '.btn{box-shadow:0 14px 28px -16px color-mix(in srgb,var(--accent) 70%,transparent)}',
+    '.g figcaption{background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 94%,var(--accent) 6%),var(--surface))}',
+    '.eyebrow{font-weight:600}',
+    '::selection{background:color-mix(in srgb,var(--accent) 28%,transparent)}'
+  ];
+  if (v === 2) base.push('body.variant-2 .sec-head,body.variant-2 .h2{text-align:center}');
+  if (v === 7) base.push('body.variant-7 .feat{background:var(--surface)}');
+  return base.join('\n');
 }
 function reorderSignatureSections(html, variant) {
   const orders = [[ "services", "galerie", "histoire" ], [ "galerie", "services", "histoire" ], [ "services", "histoire", "galerie" ], [ "histoire", "services", "galerie" ], [ "histoire", "galerie", "services" ], [ "galerie", "histoire", "services" ]];
-  const wanted = orders[Math.abs(Number(variant) || 0) % orders.length]; const blocks = {};
+  const byV = { 0: ["services","galerie","histoire"], 1: ["galerie","services","histoire"], 2: ["histoire","services","galerie"], 3: ["histoire","galerie","services"], 4: ["services","histoire","galerie"], 5: ["galerie","histoire","services"], 6: ["galerie","services","histoire"], 7: ["histoire","services","galerie"], 8: ["services","galerie","histoire"], 9: ["galerie","histoire","services"] };
+  const wanted = byV[Math.abs(Number(variant) || 0)] || byV[0]; const blocks = {};
   for (const id of [ "services", "galerie", "histoire" ]) {
     const re = new RegExp('<section class="wrap sec" id="' + id + '">[\\s\\S]*?<\\/section>');
     const m = html.match(re); if (m) { blocks[id] = m[0]; html = html.replace(m[0], function () { return ""; }); }
@@ -1501,7 +1589,7 @@ function styleSignatureHtml(html, variant) {
   if (!/<style>/.test(html)) return html;
   html = html.replace(/<style>([\s\S]*?)<\/style>/, function (all, css) {
     let extra = skinOverrides(variant);
-    let merged = css + '\n' + extra;
+    let merged = css + '\n' + nuanceOverrides(variant) + '\n' + extra;
     merged = merged.replace(/border-radius:([^;}]+)/g, function (decl, val) {
       const v = String(val).trim();
       if (/^(?:0(?:px)?|50%|999px|9999px|999em|inherit)$/.test(v)) return decl;
@@ -1533,11 +1621,18 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
   const prevIndex = await getIndex(env, client).catch(function () { return []; });
   const prevNames = new Set((Array.isArray(prevIndex) ? prevIndex : []).map(function (x) { return x && x.themeName ? x.themeName : ""; }).filter(Boolean));
   const isRealClient = !/^(?:test|yiri-|demo)/i.test(client);
-  let recentThemes = []; if (isRealClient) { try { recentThemes = await env.YIRI_KV.get("design:recent", "json") || []; } catch (e) { recentThemes = []; } if (!Array.isArray(recentThemes)) recentThemes = []; }
-  const avoidThemes = new Set(Array.from(prevNames).concat(recentThemes));
-  let theme = themeFor(seed); let styleTry = 0;
-  if (colorChoice) { theme = { palette: colorChoice.palette, fonts: theme.fonts, layout: theme.layout, iconFamily: theme.iconFamily }; }
-  else { while (avoidThemes.has(theme.palette[0]) && styleTry < 120) { styleTry++; theme = themeFor(seed + "|style" + styleTry); } }
+  let recentDesigns = []; try { const rawReg = await env.YIRI_KV.get("design:registry", "json"); recentDesigns = Array.isArray(rawReg) ? rawReg : []; } catch (e) { recentDesigns = []; }
+  const avoidThemes = new Set(Array.from(prevNames).concat(recentDesigns.map(function (x) { return x && x.palette ? x.palette : ""; }).filter(Boolean)));
+  const avoidFonts = new Set(recentDesigns.map(function (x) { return x && x.font ? x.font : ""; }).filter(Boolean));
+  const avoidLayouts = new Set(recentDesigns.map(function (x) { return x && x.layout ? x.layout : ""; }).filter(Boolean));
+  let theme = themeFor(seed); let bestTheme = null; let bestScore = 99;
+  for (let k = 0; k < 160; k++) {
+    const cand = themeFor(seed + "|style" + k);
+    const score = (colorChoice || !avoidThemes.has(cand.palette[0]) ? 0 : 4) + (avoidFonts.has(cand.fonts[0]) ? 2 : 0) + (avoidLayouts.has(cand.layout[0]) ? 1 : 0);
+    if (score < bestScore) { bestScore = score; bestTheme = cand; if (score === 0) break; }
+  }
+  if (bestTheme) theme = bestTheme;
+  if (colorChoice) theme = { palette: colorChoice.palette, fonts: theme.fonts, layout: theme.layout, iconFamily: theme.iconFamily };
   const meta = themeMeta(theme);
   const logs = [];
   const pushLog = function (agentId, agentName, tone, status) { logs.push({ agent: agentName, status: status, tone: tone, agentId: agentId }); };
@@ -1564,7 +1659,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
     fast ? Promise.resolve({ summary: "", sources: [], query: "" }) : raceMax(researchWeb(prompt, env).catch(function () { return { summary: "", sources: [], query: "" }; }), 28000, { summary: "", sources: [], query: "" }),
     (fast || ownPhotos.length || noPhotoAsked) ? Promise.resolve(null) : raceMax(getOpenAIKey(env, client).then(function (openaiKey) { return generateUniqueVisual(env, kit, prompt, nameGuess, openaiKey); }).catch(function () { return null; }), 40000, null),
     persistImages(env, "", ownPhotos).catch(function () { return { photos: [] }; }),
-    (fast || noPhotoAsked) ? Promise.resolve([]) : raceMax(collectWebImages(env, researchQueries(prompt), 8).catch(function () { return []; }), 25000, []),
+    (fast || noPhotoAsked) ? Promise.resolve([]) : raceMax(collectWebImages(env, researchQueries(prompt), 6).catch(function () { return []; }), 25000, []),
     (fast || ownPhotos.length || noPhotoAsked) ? Promise.resolve([]) : raceMax(generateExtraVisuals(env, kit, prompt, nameGuess).catch(function () { return []; }), 30000, [])
   ]);
   await mark("recherche+visuel termines sources=" + ((research && research.sources) ? research.sources.length : 0) + " image=" + (visual && visual.image ? "oui" : "non") + " web=" + (Array.isArray(webImgs) ? webImgs.length : 0) + " gen=" + (Array.isArray(genImgs) ? genImgs.length : 0));
@@ -1684,7 +1779,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
   const project = { id: id, owner: client, name: name, slug: slug, prompt: prompt, html: html, photos: photoUrls, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, content: copyOverride, proofing: proofReport, proofGate: "strict", references: refMeta || null, createdAt: now(), updatedAt: now(), published: false, url: null, preview: true, previewUrl: previewUrl, engine: engine, model: modelLabel, logs: logs, excerpt: excerpt, version: 1, history: [] };
   await env.YIRI_KV.put("project:" + id, JSON.stringify(project));
   const idx = await getIndex(env, client); idx.unshift(metaOf(project)); await putIndex(env, client, idx);
-  if (isRealClient && !colorChoice) { const recent = [meta.paletteName].concat((Array.isArray(recentThemes) ? recentThemes : []).filter(function (x) { return x && x !== meta.paletteName; })).slice(0, 14); try { await env.YIRI_KV.put("design:recent", JSON.stringify(recent)); } catch (e) {} }
+  try { const reg = Array.isArray(recentDesigns) ? recentDesigns.slice(0, 29) : []; reg.unshift({ palette: meta.paletteName, font: theme.fonts[0], layout: meta.layout, dark: isDark(meta.bg), at: now() }); await env.YIRI_KV.put("design:registry", JSON.stringify(reg.slice(0, 30))); await env.YIRI_KV.put("design:recent", JSON.stringify(reg.map(function (x) { return x.palette; }).slice(0, 14))); } catch (e) {}
   return project;
 }
 
