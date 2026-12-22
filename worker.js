@@ -209,10 +209,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.52";
+const YIRI_VERSION = "0.9.53";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v61";
+const YIRI_BUILD = "agents-paralleles-brief-verrou-v62";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -1800,20 +1800,22 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
   const baseSlug = slugify(name);
   let slug = baseSlug;
   if (await env.YIRI_KV.get("site:" + slug)) slug = baseSlug + "-" + id.slice(0, 4);
-  let shortCode = "";
-  for (let sc = 0; sc < 8; sc++) { shortCode = newShortCode(); if (!(await env.YIRI_KV.get("site:" + shortCode))) break; }
+  const shortBase = shortSlugFromName(name);
+  let shortCode = shortBase;
+  for (let sc = 0; sc < 30; sc++) { shortCode = sc ? (shortBase + "-" + (sc + 1)) : shortBase; if (!(await env.YIRI_KV.get("site:" + shortCode))) break; }
   const assemText = "Titre « " + name + " », adresse publique /s/" + slug + ", thème harmonisé.";
   pushLog("assem", "Assembleur", "amber", assemText);
   emit({ type: "agent", agent: "assem", state: "done", text: assemText });
 
-  const previewUrl = "https://yiri-web.pages.dev/s/" + shortCode;
+  const previewUrl = "https://yiri-web.pages.dev/" + shortCode;
   await env.YIRI_KV.put("site:" + slug, html);
   await env.YIRI_KV.put("site:" + shortCode, html);
+  await env.YIRI_KV.put("shortowner:" + shortCode, id);
   emit({ type: "agent", agent: "deploy", state: "done", text: "Aperçu en ligne et partageable : " + previewUrl });
   pushLog("deploy", "Déployeur", "emerald", "Aperçu en ligne, lien partageable");
 
   const excerpt = prompt.length > 140 ? prompt.slice(0, 137).trimEnd() + "…" : prompt;
-  const project = { id: id, owner: client, name: name, slug: slug, shortCode: shortCode, shortUrl: previewUrl, prompt: prompt, html: html, photos: photoUrls, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, content: copyOverride, proofing: proofReport, proofGate: "strict", references: refMeta || null, createdAt: now(), updatedAt: now(), published: false, url: null, preview: true, previewUrl: previewUrl, engine: engine, model: modelLabel, logs: logs, excerpt: excerpt, version: 1, history: [] };
+  const project = { id: id, owner: client, name: name, slug: slug, shortCode: shortCode, shortCodeFromName: true, shortUrl: previewUrl, prompt: prompt, html: html, photos: photoUrls, imageProvider: aiPhoto ? imageProvider : (ownPhotos.length ? "client" : "stock"), research: { summary: research.summary, sources: research.sources.slice(0, 4) }, theme: meta, content: copyOverride, proofing: proofReport, proofGate: "strict", references: refMeta || null, createdAt: now(), updatedAt: now(), published: false, url: null, preview: true, previewUrl: previewUrl, engine: engine, model: modelLabel, logs: logs, excerpt: excerpt, version: 1, history: [] };
   await env.YIRI_KV.put("project:" + id, JSON.stringify(project));
   const idx = await getIndex(env, client); idx.unshift(metaOf(project)); await putIndex(env, client, idx);
   try { const reg = Array.isArray(recentDesigns) ? recentDesigns.slice(0, 29) : []; reg.unshift({ palette: meta.paletteName, font: theme.fonts[0], layout: meta.layout, dark: isDark(meta.bg), at: now() }); await env.YIRI_KV.put("design:registry", JSON.stringify(reg.slice(0, 30))); await env.YIRI_KV.put("design:recent", JSON.stringify(reg.map(function (x) { return x.palette; }).slice(0, 14))); } catch (e) {}
@@ -2013,18 +2015,38 @@ async function editProjectCore(env, client, p, instruction, emit) {
   return await editLegacyCore(env, client, p, instruction, emit);
 }
 
-function newShortCode() {
-  const al = "abcdefghjkmnpqrstuvwxyz23456789"; const a = crypto.getRandomValues(new Uint8Array(5)); let o = "";
-  for (let i = 0; i < 5; i++) o += al[a[i] % al.length];
-  return o;
+function shortSlugFromName(name) {
+  const clean = String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const words = clean.split("-").filter(Boolean);
+  const stop = ["les", "des", "du", "de", "la", "le", "et", "pour", "chez", "mon", "ma", "mes", "votre", "notre", "the", "of"];
+  const generic = ["hotel", "residence", "restaurant", "boutique", "pharmacie", "ecole", "lycee", "association", "cabinet", "salon", "atelier", "maison", "agence", "studio", "garage", "boulangerie", "patisserie", "complexe", "centre", "cafe"];
+  let w = words.filter(function (x) { return stop.indexOf(x) < 0; });
+  if (!w.length) w = words;
+  if (!w.length) return "site";
+  let out = w[0];
+  if (generic.indexOf(w[0]) >= 0 && w[1]) out = w[0] + "-" + w[1];
+  out = out.slice(0, 24).replace(/-+$/g, "");
+  return out || "site";
 }
 async function ensureShortCode(env, p) {
-  if (p.shortCode) { p.shortUrl = "https://yiri-web.pages.dev/s/" + p.shortCode; return p.shortCode; }
-  let code = "";
-  for (let i = 0; i < 8; i++) { code = newShortCode(); if (!(await env.YIRI_KV.get("site:" + code))) break; }
-  p.shortCode = code; p.shortUrl = "https://yiri-web.pages.dev/s/" + code;
-  if (p.html) await env.YIRI_KV.put("site:" + code, p.html);
-  return code;
+  if (p.shortCode && p.shortCodeFromName) { p.shortUrl = "https://yiri-web.pages.dev/" + p.shortCode; return p.shortCode; }
+  const base = shortSlugFromName(p.name);
+  let chosen = "";
+  for (let i = 0; i < 40; i++) {
+    const cand = i === 0 ? base : (base + "-" + (i + 1));
+    if (cand === p.shortCode) { chosen = cand; break; }
+    const owner = await env.YIRI_KV.get("shortowner:" + cand);
+    if (owner === p.id) { chosen = cand; break; }
+    if (!owner && !(await env.YIRI_KV.get("site:" + cand))) { chosen = cand; break; }
+    if (!owner && p.html && (await env.YIRI_KV.get("site:" + cand)) === p.html) { chosen = cand; break; }
+  }
+  if (!chosen) chosen = base + "-" + String(p.id || "").slice(0, 4);
+  const previous = p.shortCode;
+  p.shortCode = chosen; p.shortCodeFromName = true; p.shortUrl = "https://yiri-web.pages.dev/" + chosen;
+  await env.YIRI_KV.put("shortowner:" + chosen, p.id);
+  if (p.html) await env.YIRI_KV.put("site:" + chosen, p.html);
+  if (previous && previous !== chosen && p.html) await env.YIRI_KV.put("site:" + previous, p.html);
+  return chosen;
 }
 function snapshotOf(p) {
   return { at: now(), html: p.html || "", name: p.name || "", theme: JSON.parse(JSON.stringify(p.theme || {})), content: JSON.parse(JSON.stringify(p.content || {})), photos: Array.isArray(p.photos) ? p.photos.slice() : [], version: p.version || 1 };
@@ -2524,7 +2546,7 @@ async function handleFetch(request, env, ctx) {
       const id = path.split("/")[3]; const client = url.searchParams.get("client") || "";
       const p = await env.YIRI_KV.get("project:" + id, "json");
       if (!p || p.owner !== client) return err("projet introuvable", 404);
-      if (!p.shortCode || String(p.shortUrl || "").indexOf("yiri-web.pages.dev/s/") < 0) { await ensureShortCode(env, p); p.previewUrl = p.shortUrl; await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p)); }
+      if (!p.shortCode || !p.shortCodeFromName || String(p.shortUrl || "").indexOf("yiri-web.pages.dev/") !== 0) { await ensureShortCode(env, p); p.previewUrl = p.shortUrl; await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p)); }
       return json({ ok: true, project: p });
     }
     if (path.startsWith("/api/projects/") && path.endsWith("/photos") && request.method === "POST") {
