@@ -3317,6 +3317,56 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 .ph-fallback{position:relative;overflow:hidden;background:linear-gradient(135deg,var(--accent),var(--accent2))!important}
 .ph-fallback::after{content:"";position:absolute;inset:0;background:radial-gradient(58% 52% at 76% 80%,rgba(255,255,255,.22),transparent 62%),radial-gradient(50% 44% at 18% 14%,rgba(255,255,255,.16),transparent 66%);pointer-events:none}
 
+/* ===== Yiri Motion Pack : 12 familles de motion design ===== */
+/* 1. Logo Reveal */
+.brand-mark{animation:mpLogoIn 1.15s cubic-bezier(.16,1,.3,1) both,mpLogoGlow 5s ease-in-out 1.2s infinite}
+@keyframes mpLogoIn{0%{opacity:0;transform:scale(.55) rotate(-28deg);filter:blur(9px)}60%{filter:blur(0)}100%{opacity:1;transform:none}}
+@keyframes mpLogoGlow{0%,100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}50%{box-shadow:0 0 26px 2px color-mix(in srgb,var(--accent) 55%,transparent)}}
+/* 2. Kinetic Typography */
+.kw>i{transform-origin:50% 100%}
+.kw>i{animation:mpKinetic 1.1s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--i,0)*55ms + 180ms)}
+@keyframes mpKinetic{0%{opacity:0;transform:translate3d(0,104%,0) skewY(4deg);filter:blur(6px)}70%{filter:blur(0)}100%{opacity:1;transform:none}}
+/* 3. Product Reveal */
+.art-main{position:relative;overflow:hidden}
+.art-main::after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 34%,rgba(255,255,255,.42) 50%,transparent 66%);transform:translateX(-130%);animation:mpSheen 7s ease-in-out 1.4s infinite;pointer-events:none}
+@keyframes mpSheen{0%,52%{transform:translateX(-130%)}82%,100%{transform:translateX(130%)}}
+/* 4. 3D Abstract */
+.hero-art::after{content:"";position:absolute;width:44%;aspect-ratio:1;right:-5%;top:-6%;border-radius:50%;border:1px solid color-mix(in srgb,var(--accent2) 55%,transparent);box-shadow:0 0 44px color-mix(in srgb,var(--accent2) 32%,transparent),inset 0 0 34px color-mix(in srgb,var(--accent) 24%,transparent);transform:perspective(700px) rotateX(56deg) rotateZ(0deg);animation:mpOrbit 20s linear infinite;pointer-events:none;z-index:-1}
+@keyframes mpOrbit{to{transform:perspective(700px) rotateX(56deg) rotateZ(360deg)}}
+/* 5. Infographic Motion */
+.proof-pill{position:relative;overflow:hidden}
+.proof-pill::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:100%;transform-origin:0 50%;background:linear-gradient(90deg,var(--accent),var(--accent2));animation:mpBar 3.8s ease-in-out infinite alternate}
+@keyframes mpBar{from{transform:scaleX(.2)}to{transform:scaleX(1)}}
+.feat-num,.stat b,.proof b{font-variant-numeric:tabular-nums}
+/* 6. Advertising Motion */
+.cta-box{position:relative;overflow:hidden}
+.cta-box::after{content:"";position:absolute;inset:-45%;background:conic-gradient(from 0deg,transparent,color-mix(in srgb,var(--accent) 24%,transparent),transparent 38%);animation:mpSpin 24s linear infinite;pointer-events:none;z-index:0}
+.cta-box>*{position:relative;z-index:1}
+@keyframes mpSpin{to{transform:rotate(360deg)}}
+/* 7. Map Animation */
+.contact-row{position:relative}
+.contact-row::before{content:"";position:absolute;left:0;top:50%;height:1px;width:26px;background:linear-gradient(90deg,var(--accent),transparent);animation:mpRoute 4.2s ease-in-out infinite;pointer-events:none}
+@keyframes mpRoute{0%{opacity:0;transform:translateX(-10px)}40%{opacity:.9}100%{opacity:0;transform:translateX(22px)}}
+/* 8. UI Motion */
+.btn,.feat,.g,.contact-row{will-change:transform}
+.links a{transition:color .3s ease,translate .3s ease}
+.links a:hover{translate:0 -1px}
+/* 9. Liquid Motion */
+body::before{border-radius:0;animation:mdBreath 26s ease-in-out infinite alternate,mpLiquid 22s ease-in-out infinite}
+@keyframes mpLiquid{0%,100%{border-radius:0}33%{border-radius:62% 38% 54% 46%/46% 54% 38% 62%}66%{border-radius:38% 62% 44% 56%/58% 42% 56% 44%}}
+/* 10. Neon Motion */
+.btn.primary{animation:mpNeon 5.5s ease-in-out infinite}
+@keyframes mpNeon{0%,100%{box-shadow:0 14px 40px -20px color-mix(in srgb,var(--accent) 55%,transparent)}50%{box-shadow:0 20px 60px -16px color-mix(in srgb,var(--accent2) 78%,transparent),0 0 0 1px color-mix(in srgb,var(--accent) 38%,transparent)}}
+.kicker{animation:mpKickerGlow 6s ease-in-out infinite}
+@keyframes mpKickerGlow{0%,100%{text-shadow:0 0 0 transparent}50%{text-shadow:0 0 18px color-mix(in srgb,var(--accent) 55%,transparent)}}
+/* 11. Isometric Motion */
+.gallery-grid{perspective:1500px}
+.g{transform:perspective(1500px) rotateX(calc(var(--spi,0)*2.2deg)) rotateY(calc(var(--spi,0)*-3deg))}
+/* 12. Cinematic Titles */
+.h2{animation:mpCine 1.5s cubic-bezier(.16,1,.3,1) both}
+@keyframes mpCine{0%{letter-spacing:.14em;opacity:0;filter:blur(8px)}100%{letter-spacing:inherit;opacity:1;filter:none}}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(125% 95% at 50% 42%,transparent 58%,rgba(0,0,0,.16) 100%);opacity:.75}
+
 `;
 const MOTION_JS = `<script>(function(){
 var root=document.documentElement;root.classList.add("md-js");
