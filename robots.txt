@@ -1,0 +1,5 @@
+# robots.txt — Yiri (https://yiri-web.pages.dev)
+User-agent: *
+Allow: /
+
+Sitemap: https://yiri-web.pages.dev/sitemap.xml
