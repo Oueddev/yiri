@@ -911,7 +911,7 @@ function studioHtml(theme, prompt, name, photos = []){
   let variant = Object.prototype.hasOwnProperty.call(LAYOUT_VARIANTS, m.layout) ? LAYOUT_VARIANTS[m.layout] : (seed % 6);
   const pic = (i) => own[i] || `https://images.unsplash.com/${kit.images[i % kit.images.length]}?auto=format&fit=crop&w=1500&q=82`;
   const alt = (i) => `${kit.captions[i % kit.captions.length]} — ${name}`;
-  const fallback = (i) => `this.onerror=null;this.src='https://picsum.photos/seed/${slug}-${variant}-${i}/1200/900'`;
+  const fallback = (i) => `this.onerror=null;this.style.opacity='0';if(this.parentElement){this.parentElement.classList.add('ph-fallback')}`;
   const serviceCards = kit.services.map((s,i)=>`<article class="svc-card"><span class="svc-num">0${i+1}</span><h3>${esc(s[0])}</h3><p>${esc(s[1])}</p></article>`).join("");
   const valueRows = kit.values.map(v=>`<li><span>✓</span>${esc(v)}</li>`).join("");
   const galleryCards = kit.captions.slice(0,4).map((c,i)=>`<figure class="g-item g${i+1}"><img src="${pic(i+3)}" alt="${esc(alt(i+1))}" loading="lazy" onerror="${fallback(i+3)}"><figcaption>${esc(c)}</figcaption></figure>`).join("");
@@ -949,7 +949,7 @@ ${MOTION_CSS}
  <div class="hero-copy"><span class="pill"><i></i>${esc(kit.eyebrow)}</span><h1>${esc(name)}<span>.</span></h1><p class="lead">${esc(kit.lead)}</p><div class="actions"><a class="btn primary" href="#contact">${esc(kit.cta)} →</a><a class="btn ghost" href="#services">Voir l’essentiel</a></div><div class="mini-proof"><div><strong>Accueil humain</strong><span>On vous écoute vraiment</span></div><div><strong>Sur mesure</strong><span>Chaque détail compte</span></div><div><strong>Réponse simple</strong><span>Sans détour inutile</span></div></div></div>
  <div class="visual"><figure class="ph main"><img src="${pic(0)}" alt="${esc(alt(0))}" onerror="${fallback(0)}"></figure><figure class="ph a"><img src="${pic(1)}" alt="${esc(alt(1))}" loading="lazy" onerror="${fallback(1)}"></figure><figure class="ph b"><img src="${pic(2)}" alt="${esc(alt(2))}" loading="lazy" onerror="${fallback(2)}"></figure><div class="seal">YIRI<br>CRÉATION</div></div>
 </section>
-<div class="marquee"><div>${kit.values.map(v=>`<b>✦</b>${esc(v)}`).join(" ")}<b>✦</b>${esc(name)}</div></div>
+
 <section class="wrap sec" id="services"><div class="sec-head"><div><span class="kicker">Ce que nous faisons</span><h2 class="h2">${kit.servicesTitle || 'L’essentiel,<br>bien fait.'}</h2></div><p>${esc(kit.servicesLead || 'Une expérience pensée pour aller à l’essentiel sans sacrifier la qualité, avec une attention sincère portée à chaque étape.')}</p></div><div class="services">${serviceCards}</div></section>
 <section class="wrap sec" id="galerie"><div class="sec-head"><div><span class="kicker">En images</span><h2 class="h2">${kit.galleryTitle || 'L’atmosphère.'}</h2></div><p>${esc(kit.galleryLead || 'Quelques aperçus de l’univers et du soin apporté au cadre.')}</p></div><div class="gallery-grid">${galleryCards}</div></section>
 <section class="wrap sec story" id="histoire"><div class="story-img"><img src="${pic(7)}" alt="${esc(alt(3))}" loading="lazy" onerror="${fallback(7)}"></div><div class="story-copy"><span class="kicker">Notre approche</span><h2 class="h2">${kit.aboutTitle || 'Simple, juste,<br>humain.'}</h2><p>${esc(kit.about)}</p><ul class="values">${valueRows}</ul></div></section>
@@ -1411,7 +1411,7 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   const pic = function(i){ return own[i] || (own.length ? own[i % own.length] : ("https://images.unsplash.com/" + kit.images[i % kit.images.length] + "?auto=format&fit=crop&w=1600&q=82")); };
   const photoCap = function(i){ const cp = (C && Array.isArray(C.photoCaptions) && C.photoCaptions[i]) ? String(C.photoCaptions[i]).trim() : ""; if (cp) return fixTyposFr(cp.slice(0, 60)); return "Photo " + (i + 1); };
   const alt = function(i){ return photoCap(i) + " — " + name; };
-  const fb = function(i){ return "this.onerror=null;this.src='https://picsum.photos/seed/" + slug + "-sig-" + i + "/1400/1000'"; };
+  const fb = function(i){ return "this.onerror=null;this.style.opacity='0';if(this.parentElement){this.parentElement.classList.add('ph-fallback')}"; };
   const features = C.features.slice(0, 4);
   const fallbacks = kit.services || [];
   let fIdx = 0;
@@ -1534,10 +1534,10 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   H.push(MOTION_CSS);
   H.push('@media print{.motion-progress,.motion-grid{display:none!important}[data-reveal]{animation:none!important;opacity:1!important;transform:none!important;filter:none!important}body{background-attachment:scroll!important}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;translate:none!important;rotate:none!important;scale:none!important}[data-reveal],.word{opacity:1!important;transform:none!important;filter:none!important;translate:none!important;rotate:none!important;scale:none!important}.motion-progress,.md-ribbon,.md-beam,.md-spot{display:none!important}}');
   H.push('</style></head><body class="variant-' + variant + '">');
-  H.push('<div class="motion-progress" aria-hidden="true"></div><div class="motion-grid" aria-hidden="true"></div><canvas class="md-particles" aria-hidden="true"></canvas>');
+  H.push('<div class="motion-progress" aria-hidden="true"></div><div class="motion-grid" aria-hidden="true"></div>');
   H.push('<div class="amb a"></div><div class="amb b"></div><div class="amb c"></div>');
-  var ribbonUnit = '<span>' + esc(name) + '<b>✦</b></span>'.repeat(3);
-  H.push('<div class="md-ribbon" aria-hidden="true"><div class="md-ribbon-track">' + ribbonUnit + ribbonUnit + '</div></div><div class="md-beam" aria-hidden="true"></div><div class="md-beam b" aria-hidden="true"></div>');
+
+
   H.push('<header class="site-header"><div class="wrap"><nav class="nav-shell">');
   H.push('<a class="brand" href="#top"><span class="brand-mark">' + esc(name.charAt(0).toUpperCase()) + '</span><span class="brand-name">' + esc(name) + '</span></a>');
   H.push('<div class="links"><a href="#services">Découvrir</a><a href="#galerie">Galerie</a><a href="#histoire">Notre approche</a><a href="#contact">Contact</a></div>');
@@ -1548,7 +1548,7 @@ function signatureHtml(theme, prompt, nameHint, photos, sourceHtml, aiLabel, ove
   const heroAfterCopy = heroMode === "full" ? '<div class="hero-full-media">' + heroArt + '</div>' : (heroMode === "poster" ? "" : heroArt);
   H.push(heroSectionOpen + heroCopyOpen + '<span class="eyebrow"><span class="live"></span>' + esc(kit.eyebrow || "Expérience sur mesure") + '</span><h1>' + titleHtml + '</h1><p class="lead">' + esc(tagline) + '</p><div class="actions"><a class="btn primary" href="#contact">' + esc(kit.cta || "Démarrer") + ' ' + svg(6) + '</a><a class="btn ghost" href="#services">Voir l’univers ' + svg(6) + '</a>' + (waHref ? '<a class="btn ghost" href="' + waHref + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div><div class="proof">' + proof + '</div></div>' + heroAfterCopy + '</section>');
   const marqueeWords = (kit.values && kit.values.length ? kit.values : ["Sur mesure", "Avec soin", "Pour durer"]).concat([name]).map(function(w){ return '<span><b>✦</b>' + esc(w) + '</span>'; }).join("");
-  H.push('<div class="marquee-band"><div class="marquee-track">' + marqueeWords + marqueeWords + '</div></div>');
+
   const secServices = '<section class="wrap sec" id="services"><div class="sec-head"><div><span class="kicker">' + esc(kit.eyebrow || "Ce que nous faisons") + '</span><h2 class="h2">' + (kit.servicesTitle || 'L’essentiel,<br><span class="grad">bien fait.</span>') + '</h2></div><p>' + esc(kit.servicesLead || 'Une expérience pensée pour aller à l’essentiel sans sacrifier la qualité, avec une attention sincère portée à chaque étape.') + '</p></div><div class="bento">' + featureCards + ctaTile + quoteTile + '</div></section>';
   const secGalerie = allowPhotos ? '<section class="wrap sec" id="galerie"><div class="sec-head"><div><span class="kicker">En images</span><h2 class="h2">' + (kit.galleryTitle || 'L’atmosphère,<br><span class="grad">en un regard.</span>') + '</h2></div><p>' + (manyGallery ? esc(own.length + " photos sélectionnées, à découvrir en plein écran.") : esc(kit.galleryLead || 'Quelques aperçus de l’univers et du soin apporté au cadre.')) + '</p></div><div class="gallery-grid' + (manyGallery ? ' many' : '') + '">' + galleryImgs + '</div></section>' : "";
   const secHistoire = '<section class="wrap sec story" id="histoire">' + storyVisual + '<div class="story-copy"><span class="kicker">Notre approche</span><h2 class="h2">' + (kit.aboutTitle || 'Simple, juste,<br><span class="grad">humain.</span>') + '</h2><p>' + esc(about) + '</p><ul class="values">' + values + '</ul></div></section>';
@@ -3285,6 +3285,38 @@ body.variant-4 .art-badge,body.variant-4 .art-rating{animation-duration:8.4s}
 .g.in figcaption{animation:mdCapIn .85s var(--ease-expo) both;animation-delay:calc(var(--cap-i,0)*70ms)}
 @keyframes mdCapIn{from{opacity:0;translate:0 14px;letter-spacing:.12em}to{opacity:.92;translate:0 0;letter-spacing:.01em}}
 @media(hover:none),(pointer:coarse){.md-spot{display:none}.md-beam{opacity:.16}.md-ribbon{opacity:.065}}
+/* ===== Yiri Motion 4.0 : plus de traits, plus de noms qui défilent ===== */
+.md-ribbon,.md-beam,.md-particles,.marquee-band,.marquee,.motion-grid{display:none!important}
+.eyebrow::after{display:none!important}
+.motion-progress{height:2px!important;animation:none!important;box-shadow:0 0 14px color-mix(in srgb,var(--accent) 45%,transparent)!important}
+/* fond : halo qui respire, sans grille ni pointillés */
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(46% 40% at 18% 10%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%),radial-gradient(44% 38% at 84% 22%,color-mix(in srgb,var(--accent2) 12%,transparent),transparent 72%),radial-gradient(52% 44% at 52% 96%,color-mix(in srgb,var(--accent3,var(--accent)) 10%,transparent),transparent 74%);animation:mdBreath 26s ease-in-out infinite alternate}
+@keyframes mdBreath{from{opacity:.55;transform:scale(1)}to{opacity:.9;transform:scale(1.06)}}
+/* rythme vertical : entrées douces, sans rotation ni glissement latéral */
+.md-js [data-reveal]{translate:0 26px;filter:blur(6px);transition:opacity 1.05s var(--ease-expo),translate 1.05s var(--ease-expo),scale 1.1s var(--ease-expo),filter .9s var(--ease-expo),clip-path 1.2s var(--ease-expo),transition-delay:var(--reveal-delay,0ms)}
+.md-js [data-reveal="mask"]{clip-path:inset(0 0 104% 0)}
+.md-js [data-reveal="media"]{clip-path:inset(9% 7% 9% 7% round 30px)}
+.md-js [data-reveal].in{opacity:1;translate:0 0;filter:none}
+.md-js [data-reveal="mask"].in{clip-path:inset(0 0 -4% 0)}
+.md-js [data-reveal="media"].in{clip-path:inset(0 0 0 0 round 30px)}
+.md-js .word{animation:none!important}
+.kw>i{translate:0 102%;transition:translate 1.05s var(--ease-expo),transition-delay:calc(var(--i,0)*52ms)}
+.feat{rotate:0deg!important}
+.md-js .kicker{translate:0 0!important}
+/* parallaxe mesurée : l'image s'enfonce, le texte s'efface */
+.hero-copy{translate:0 calc(var(--spo,0)*-26px)!important}
+.hero-art{translate:0 calc(var(--spo,0)*20px)!important}
+.g img{translate:0 calc(var(--spi,0)*11px)!important;scale:1.06}
+.story-img img{translate:0 calc(var(--spi,0)*13px)!important;scale:1.08}
+.g:hover img{scale:1.1}
+/* surfaces : élévation franche, halo localisé */
+@media(hover:hover) and (pointer:fine){.feat:hover{transform:translate3d(0,-6px,0) scale(1.006)!important;box-shadow:0 40px 80px -46px color-mix(in srgb,var(--ink) 60%,transparent)!important}.g:hover{transform:translateY(-6px)!important}.btn.primary{animation:none!important}}
+.btn{transition:translate .3s var(--ease-expo),box-shadow .4s ease,background .3s ease,scale .2s ease}
+.btn:hover{scale:1.02}
+/* visuel de remplacement : dégradé de la marque, jamais une photo hors sujet */
+.ph-fallback{position:relative;overflow:hidden;background:linear-gradient(135deg,var(--accent),var(--accent2))!important}
+.ph-fallback::after{content:"";position:absolute;inset:0;background:radial-gradient(58% 52% at 76% 80%,rgba(255,255,255,.22),transparent 62%),radial-gradient(50% 44% at 18% 14%,rgba(255,255,255,.16),transparent 66%);pointer-events:none}
+
 `;
 const MOTION_JS = `<script>(function(){
 var root=document.documentElement;root.classList.add("md-js");
