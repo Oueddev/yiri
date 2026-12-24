@@ -746,19 +746,31 @@ $('#mainNav a, .brand').forEach(a=>{ a.addEventListener('click',e=>{ const targe
 })();
 </script>
 
-<div id="authGate" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(10,14,30,.72);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:18px">
-  <div style="width:100%;max-width:420px;background:#fff;border-radius:22px;padding:24px 22px;box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><div style="width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#a855f7);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800">Y</div><b style="font-size:19px;color:#111827">Yiri</b></div>
-    <div style="font-size:12px;color:#6b7280;margin-bottom:16px">15 places de test ouvertes. 20 générations gratuites toutes les 24 h, par compte.</div>
-    <label style="display:block;font-size:12px;color:#374151;margin-bottom:4px">Adresse e-mail</label>
-    <input id="agEmail" type="email" autocomplete="email" placeholder="toi@exemple.com" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d1d5db;border-radius:12px;font-size:15px;margin-bottom:12px">
-    <label style="display:block;font-size:12px;color:#374151;margin-bottom:4px">Mot de passe (8 caractères minimum)</label>
-    <input id="agPass" type="password" autocomplete="current-password" placeholder="••••••••" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #d1d5db;border-radius:12px;font-size:15px;margin-bottom:14px">
-    <div style="display:flex;gap:10px">
-      <button id="agLogin" type="button" style="flex:1;padding:12px;border:0;border-radius:12px;background:#111827;color:#fff;font-weight:700;font-size:15px">Se connecter</button>
-      <button id="agReg" type="button" style="flex:1;padding:12px;border:0;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#a855f7);color:#fff;font-weight:700;font-size:15px">Créer mon compte</button>
-    </div>
-    <div id="agMsg" style="font-size:13px;color:#b91c1c;margin-top:12px;min-height:18px"></div>
+<div id="authGate" style="display:none;position:fixed;inset:0;z-index:99999;background:linear-gradient(160deg,#eef2ff 0%,#ffffff 45%,#f5f3ff 100%);align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow:auto">
+  <div style="width:100%;max-width:420px;background:#fff;border-radius:24px;padding:28px 24px 22px;box-shadow:0 20px 60px rgba(30,27,75,.16);border:1px solid #eef0f7">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px"><div style="width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#4f46e5,#a855f7);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">Y</div><b style="font-size:20px;color:#111827">Yiri</b></div>
+    <h1 id="agTitle" style="margin:0 0 6px;font-size:22px;line-height:1.2;color:#111827">Bienvenue sur Yiri</h1>
+    <p id="agSub" style="margin:0 0 20px;font-size:14px;color:#6b7280">Connecte-toi pour retrouver tes sites.</p>
+    <button id="agGoogle" type="button" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border:1px solid #d1d5db;border-radius:12px;background:#fff;color:#111827;font-weight:600;font-size:15px;cursor:pointer;position:relative">
+      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.1 8 3l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 18.9 12 24 12c3.1 0 5.9 1.1 8 3l5.7-5.7C34.6 6.1 29.6 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.1 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+      Continuer avec Google <span style="position:absolute;right:12px;font-size:11px;font-weight:700;background:#eef2ff;color:#4f46e5;border-radius:999px;padding:3px 8px">Bientôt</span>
+    </button>
+    <div id="agGoogleMsg" role="status" style="display:none;font-size:12px;color:#6b7280;margin-top:8px;line-height:1.4"></div>
+    <div style="display:flex;align-items:center;gap:12px;margin:18px 0 16px;color:#9ca3af;font-size:12px"><span style="flex:1;height:1px;background:#e5e7eb"></span><span>ou avec ton e-mail</span><span style="flex:1;height:1px;background:#e5e7eb"></span></div>
+    <form id="agForm" novalidate>
+      <label for="agEmail" style="display:block;font-size:13px;font-weight:500;color:#374151;margin-bottom:6px">Adresse e-mail</label>
+      <input id="agEmail" name="email" type="email" inputmode="email" autocomplete="email" placeholder="toi@exemple.com" required style="width:100%;box-sizing:border-box;padding:13px 14px;border:1px solid #d1d5db;border-radius:12px;font-size:15px;margin-bottom:14px;outline:none">
+      <label for="agPass" style="display:block;font-size:13px;font-weight:500;color:#374151;margin-bottom:6px">Mot de passe</label>
+      <div style="position:relative;margin-bottom:4px">
+        <input id="agPass" name="password" type="password" autocomplete="current-password" placeholder="Ton mot de passe" required style="width:100%;box-sizing:border-box;padding:13px 64px 13px 14px;border:1px solid #d1d5db;border-radius:12px;font-size:15px;outline:none">
+        <button id="agEye" type="button" aria-label="Afficher le mot de passe" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#4f46e5;font-size:12px;font-weight:600;cursor:pointer;padding:6px">Afficher</button>
+      </div>
+      <div id="agPassHint" style="font-size:12px;color:#6b7280;margin-bottom:16px">8 caractères minimum</div>
+      <button id="agSubmit" type="submit" style="width:100%;padding:13px;border:0;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#a855f7);color:#fff;font-weight:700;font-size:15px;cursor:pointer">Se connecter</button>
+    </form>
+    <div id="agMsg" role="alert" style="font-size:13px;color:#b91c1c;margin-top:12px;min-height:18px"></div>
+    <p id="agSwitch" style="text-align:center;font-size:14px;color:#6b7280;margin:6px 0 18px">Pas encore de compte ? <a href="#" id="agSwitchLink" style="color:#4f46e5;font-weight:600;text-decoration:none">Créer un compte</a></p>
+    <div style="border-top:1px solid #f1f5f9;padding-top:14px;font-size:12px;color:#9ca3af;text-align:center;line-height:1.5">15 places de test ouvertes.<br>20 générations gratuites toutes les 24 h, par compte.</div>
     <div id="agOut" style="display:none;margin-top:10px;text-align:center"><a href="#" style="font-size:13px;color:#4f46e5">Se déconnecter</a></div>
   </div>
 </div>
@@ -779,16 +791,29 @@ $('#mainNav a, .brand').forEach(a=>{ a.addEventListener('click',e=>{ const targe
     }catch(e){}
     return _f.call(this,u,o);
   };
-  // Retour sur la meme page apres une connexion
   try{
     if(!location.hash){ var lh=localStorage.getItem("yiri_last_hash"); if(lh && lh.indexOf("#/")===0) location.hash=lh; }
     window.addEventListener("hashchange",function(){ try{ if(location.hash) localStorage.setItem("yiri_last_hash",location.hash); }catch(e){} });
   }catch(e){}
   var gate=document.getElementById("authGate");
   var msg=document.getElementById("agMsg");
+  var mode="login";
   function show(){ gate.style.display="flex"; }
   function hide(){ gate.style.display="none"; }
-  function post(path,body){ return fetch(API+path,{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json();}); }
+  function post(path,body){ return fetch(API+path,{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(function(r){ return r.json().catch(function(){ return {ok:false,error:"Réponse du serveur illisible. Réessaie."}; }); }).catch(function(){ return {ok:false,error:"Connexion au serveur impossible. Vérifie ta connexion internet."}; }); }
+  function setMode(m){
+    mode=m;
+    var login=(m==="login");
+    document.getElementById("agTitle").textContent=login?"Bienvenue sur Yiri":"Créer ton compte Yiri";
+    document.getElementById("agSub").textContent=login?"Connecte-toi pour retrouver tes sites.":"Quelques secondes suffisent pour commencer.";
+    document.getElementById("agSubmit").textContent=login?"Se connecter":"Créer mon compte";
+    document.getElementById("agPass").setAttribute("autocomplete",login?"current-password":"new-password");
+    document.getElementById("agPass").setAttribute("placeholder",login?"Ton mot de passe":"Choisis un mot de passe");
+    document.getElementById("agPassHint").style.display=login?"none":"block";
+    document.getElementById("agSwitch").innerHTML=login?'Pas encore de compte ? <a href="#" id="agSwitchLink" style="color:#4f46e5;font-weight:600;text-decoration:none">Créer un compte</a>':'Déjà un compte ? <a href="#" id="agSwitchLink" style="color:#4f46e5;font-weight:600;text-decoration:none">Se connecter</a>';
+    document.getElementById("agSwitchLink").onclick=function(ev){ ev.preventDefault(); msg.textContent=""; setMode(login?"register":"login"); };
+    msg.textContent="";
+  }
   function check(){
     return fetch(API+"/api/auth/me",{credentials:"include"}).then(function(r){return r.json();}).then(function(d){
       if(!d.user){ setTok(""); show(); return; }
@@ -808,14 +833,27 @@ $('#mainNav a, .brand').forEach(a=>{ a.addEventListener('click',e=>{ const targe
       document.body.appendChild(chip);
     }).catch(function(){ show(); });
   }
-  document.getElementById("agLogin").onclick=function(){
-    msg.textContent="";
-    post("/api/auth/login",{email:document.getElementById("agEmail").value,password:document.getElementById("agPass").value}).then(function(d){ if(!d.ok){ msg.textContent=d.error||"Connexion impossible."; return; } setTok(d.token||""); location.reload(); });
+  document.getElementById("agGoogle").onclick=function(){
+    var g=document.getElementById("agGoogleMsg"); g.style.display="block"; g.textContent="La connexion Google n'est pas encore activée : Google doit d'abord valider l'application. En attendant, connecte-toi avec ton e-mail et ton mot de passe.";
   };
-  document.getElementById("agReg").onclick=function(){
+  var eye=document.getElementById("agEye");
+  eye.onclick=function(){ var inp=document.getElementById("agPass"); var showPass=inp.type==="password"; inp.type=showPass?"text":"password"; eye.textContent=showPass?"Masquer":"Afficher"; eye.setAttribute("aria-label",showPass?"Masquer le mot de passe":"Afficher le mot de passe"); };
+  document.getElementById("agForm").addEventListener("submit",function(ev){
+    ev.preventDefault();
     msg.textContent="";
-    post("/api/auth/register",{email:document.getElementById("agEmail").value,password:document.getElementById("agPass").value}).then(function(d){ if(!d.ok){ msg.textContent=d.error||"Création impossible."; return; } setTok(d.token||""); location.reload(); });
-  };
+    var email=(document.getElementById("agEmail").value||"").trim();
+    var pass=document.getElementById("agPass").value||"";
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ msg.textContent="Saisis une adresse e-mail valide."; return; }
+    if(!pass){ msg.textContent="Saisis ton mot de passe."; return; }
+    if(mode==="register" && pass.length<8){ msg.textContent="Choisis un mot de passe d'au moins 8 caractères."; return; }
+    var btn=document.getElementById("agSubmit"); var label=btn.textContent; btn.disabled=true; btn.style.opacity=".7"; btn.textContent=mode==="login"?"Connexion…":"Création…";
+    post(mode==="login"?"/api/auth/login":"/api/auth/register",{email:email,password:pass}).then(function(d){
+      btn.disabled=false; btn.style.opacity="1"; btn.textContent=label;
+      if(!d.ok){ msg.textContent=d.error||(mode==="login"?"Connexion impossible.":"Création impossible."); return; }
+      setTok(d.token||""); location.reload();
+    });
+  });
+  setMode("login");
   check();
 })();
 </script>
