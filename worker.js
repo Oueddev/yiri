@@ -235,10 +235,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.67";
+const YIRI_VERSION = "0.9.68";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "comptes-sessions-isolation-v76";
+const YIRI_BUILD = "verrou-gratuit-payant-antibruteforce-v77";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -436,9 +436,12 @@ async function getVaultKey(env, provider) {
   return ks[0] || "";
 }
 async function getModelFor(env, client) {
+  let __plan = "free"; try { __plan = (await env.YIRI_KV.get("plan:" + client)) || "free"; } catch (e) {}
+  const __paidAllowed = __plan === "paid";
+  const __PAID = ["openai", "deepseek", "groq", "qwen"];
   try {
     const pref = await env.YIRI_KV.get("cfg:last_model", "json");
-    if (pref && pref.type && pref.type !== "workers-ai") {
+    if (pref && pref.type && pref.type !== "workers-ai" && (__paidAllowed || __PAID.indexOf(pref.type) < 0)) {
       const cd = await env.YIRI_KV.get("cooldown:" + pref.type + ":" + (pref.model || "default"));
       if (!cd) {
         const ks = await getVaultKeys(env, pref.type);
@@ -475,12 +478,14 @@ async function getModelFor(env, client) {
     if (cd && Date.now() - Number(cd) < 600000) continue;
     activeP.push(p);
   }
+  if (!__paidAllowed) { for (let __i = activeP.length - 1; __i >= 0; __i--) { if (__PAID.indexOf(activeP[__i].type) >= 0) activeP.splice(__i, 1); } }
   try { const pref = await env.YIRI_KV.get("cfg:last_model", "json"); if (pref && pref.type) { activeP.sort(function (a, b) { const am = (a.type === pref.type && (!pref.model || a.model === pref.model)) ? 0 : 1; const bm = (b.type === pref.type && (!pref.model || b.model === pref.model)) ? 0 : 1; return am - bm; }); } } catch (e) {}
   if (activeP.length > 1) return { type: "router", label: activeP.map(function (p) { return p.label; }).join(" → "), providers: activeP };
   if (activeP.length === 1) return activeP[0];
   return null;
 }
 async function getOpenAIKey(env, client) {
+  if (String(client).indexOf("u_") === 0) { let __pl = "free"; try { __pl = (await env.YIRI_KV.get("plan:" + client)) || "free"; } catch (e) {} if (__pl !== "paid") return null; }
   const rec = await env.YIRI_KV.get("cred:" + client + ":openai", "json") || await env.YIRI_KV.get("vault:openai", "json");
   if (!rec) return null;
   try { return await decryptSecret(rec, env); } catch (e) { return null; }
@@ -2579,12 +2584,16 @@ async function handleAuth(request, env, url, path, sess) {
   if (path === "/api/auth/login" && request.method === "POST") {
     const b = await request.json().catch(function () { return {}; });
     const email = normEmail(b.email), pw = String(b.password || "");
+    const __rlKey = "rl:login:" + (await sha256hex(email));
+    const __tries = Number((await env.YIRI_KV.get(__rlKey)) || 0);
+    if (__tries >= 10) return err("Trop de tentatives. Réessaie dans une heure.", 429);
     const uid = await env.YIRI_KV.get("auth:mail:" + await sha256hex(email));
-    if (!uid) return err("E-mail ou mot de passe incorrect.", 401);
+    if (!uid) { await env.YIRI_KV.put(__rlKey, String(__tries + 1), { expirationTtl: 3600 }); return err("E-mail ou mot de passe incorrect.", 401); }
     const u = await env.YIRI_KV.get("auth:user:" + uid, "json");
     if (!u) return err("E-mail ou mot de passe incorrect.", 401);
     const h = await pbkdf2(pw, u.salt, u.iter || 100000);
-    if (!eqSafe(h, u.hash)) return err("E-mail ou mot de passe incorrect.", 401);
+    if (!eqSafe(h, u.hash)) { await env.YIRI_KV.put(__rlKey, String(__tries + 1), { expirationTtl: 3600 }); return err("E-mail ou mot de passe incorrect.", 401); }
+    try { await env.YIRI_KV.delete(__rlKey); } catch (e) {}
     const tok = await makeSession(uid, env);
     return new Response(JSON.stringify({ ok: true, user: { uid: u.id, email: u.email, role: u.role || "user" } }), { status: 200, headers: Object.assign({}, corsNow(), { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "Set-Cookie": cookieFor(tok, SESSION_DAYS * 86400) }) });
   }
@@ -2603,6 +2612,21 @@ async function handleAuth(request, env, url, path, sess) {
     const mode = b.mode === "strict" ? "strict" : "open";
     await env.YIRI_KV.put("auth:mode", mode);
     return json({ ok: true, authMode: mode });
+  }
+  if (path === "/api/auth/password" && request.method === "POST") {
+    if (!sess) return err("Connecte-toi pour continuer.", 401);
+    const b = await request.json().catch(function () { return {}; });
+    const cur = String(b.current || ""), nw = String(b.password || "");
+    if (nw.length < 8) return err("Mot de passe : 8 caractères minimum.");
+    const u = await env.YIRI_KV.get("auth:user:" + sess.uid, "json");
+    if (!u) return err("Compte introuvable.", 404);
+    const h0 = await pbkdf2(cur, u.salt, u.iter || 100000);
+    if (!eqSafe(h0, u.hash)) return err("Mot de passe actuel incorrect.", 401);
+    u.salt = b64u(crypto.getRandomValues(new Uint8Array(16)));
+    u.hash = await pbkdf2(nw, u.salt, 100000);
+    u.iter = 100000;
+    await env.YIRI_KV.put("auth:user:" + sess.uid, JSON.stringify(u));
+    return json({ ok: true });
   }
   return err("route inconnue", 404);
 }
