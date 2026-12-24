@@ -235,10 +235,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.71";
+const YIRI_VERSION = "0.9.72";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "couleur-coloré-corrigee-v80";
+const YIRI_BUILD = "suppression-projet-corrigee-v81";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -2644,7 +2644,7 @@ async function handleFetch(request, env, ctx) {
     if (path.startsWith("/api/auth/")) return await handleAuth(request, env, url, path, sess);
     if (sess && sess.role !== "admin") {
       const uidClient = "u_" + sess.uid;
-      if (request.method === "GET") url.searchParams.set("client", uidClient);
+      if (request.method === "GET" || request.method === "DELETE") url.searchParams.set("client", uidClient);
       else if (request.method === "POST") {
         const ct = request.headers.get("content-type") || "";
         if (ct.indexOf("application/json") >= 0) {
