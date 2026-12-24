@@ -235,10 +235,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.72";
+const YIRI_VERSION = "0.9.78";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "suppression-projet-corrigee-v81";
+const YIRI_BUILD = "liens-apercu-corriges-v87";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -439,19 +439,6 @@ async function getModelFor(env, client) {
   let __plan = "free"; try { __plan = (await env.YIRI_KV.get("plan:" + client)) || "free"; } catch (e) {}
   const __paidAllowed = __plan === "paid";
   const __PAID = ["openai", "deepseek", "groq", "qwen"];
-  try {
-    const pref = await env.YIRI_KV.get("cfg:last_model", "json");
-    if (pref && pref.type && pref.type !== "workers-ai" && (__paidAllowed || __PAID.indexOf(pref.type) < 0)) {
-      const cd = await env.YIRI_KV.get("cooldown:" + pref.type + ":" + (pref.model || "default"));
-      if (!cd) {
-        const ks = await getVaultKeys(env, pref.type);
-        if (Array.isArray(ks) && ks.length) {
-          const lbl = pref.type === "groq" ? ("Groq " + (pref.model || GROQ_MODEL)) : pref.type === "openai" ? ("OpenAI " + (pref.model || OPENAI_MODEL)) : pref.type === "zai" ? "Z.ai GLM-4.7-Flash" : pref.type === "gemini" ? "Google Gemini Flash" : pref.type === "deepseek" ? "DeepSeek Chat" : pref.type === "openrouter" ? ("OpenRouter " + (pref.model || OPENROUTER_MODEL)) : pref.type;
-          return { type: pref.type, key: ks[0], label: lbl, model: pref.model || undefined };
-        }
-      }
-    }
-  } catch (e) {}
   const providers = [];
   const zks = await getVaultKeys(env, "zai");
   zks.forEach(function (k, i) { providers.push({ type: "zai", key: k, label: "Z.ai GLM-4.7-Flash" + (i ? " (cle " + (i + 1) + ")" : ""), model: "glm-4.7-flash" }); });
@@ -479,7 +466,6 @@ async function getModelFor(env, client) {
     activeP.push(p);
   }
   if (!__paidAllowed) { for (let __i = activeP.length - 1; __i >= 0; __i--) { if (__PAID.indexOf(activeP[__i].type) >= 0) activeP.splice(__i, 1); } }
-  try { const pref = await env.YIRI_KV.get("cfg:last_model", "json"); if (pref && pref.type) { activeP.sort(function (a, b) { const am = (a.type === pref.type && (!pref.model || a.model === pref.model)) ? 0 : 1; const bm = (b.type === pref.type && (!pref.model || b.model === pref.model)) ? 0 : 1; return am - bm; }); } } catch (e) {}
   if (activeP.length > 1) return { type: "router", label: activeP.map(function (p) { return p.label; }).join(" → "), providers: activeP };
   if (activeP.length === 1) return activeP[0];
   return null;
@@ -569,7 +555,7 @@ async function streamModelText(model, env, messages, opts, onDelta) {
     const body = { contents: contents, generationConfig: { temperature: temp, maxOutputTokens: maxTokens } };
     if (sys) body.systemInstruction = { parts: [{ text: sys }] };
     const modelId = model.model || "gemini-2.5-flash";
-    const acg = new AbortController(); const tg = setTimeout(function () { try { acg.abort(); } catch (e) {} }, (opts && opts.total_ms) || 90000);
+    const acg = new AbortController(); const tg = setTimeout(function () { try { acg.abort(); } catch (e) {} }, (opts && opts.total_ms) || 25000);
     let r;
     try { r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modelId) + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": model.key }, body: JSON.stringify(body), signal: acg.signal }); }
     catch (e) { throw new Error("Gemini: " + ((e && e.name === "AbortError") ? "délai dépassé" : ((e && e.message) || String(e)))); }
@@ -1927,7 +1913,7 @@ async function generateProject(env, client, prompt, ownPhotos, emit, refMeta, op
   pushLog("assem", "Assembleur", "amber", assemText);
   emit({ type: "agent", agent: "assem", state: "done", text: assemText });
 
-  const previewUrl = "https://yiri-web.pages.dev/" + shortCode;
+  const previewUrl = API_ORIGIN + "/s/" + shortCode;
   await env.YIRI_KV.put("site:" + slug, html);
   await env.YIRI_KV.put("site:" + shortCode, html);
   await env.YIRI_KV.put("shortowner:" + shortCode, id);
@@ -2018,8 +2004,8 @@ async function editLegacyCore(env, client, p, instruction, emit) {
     { agent: "Sentinelle", status: "Aucun script hostile détecté", tone: "steel", agentId: "sent" },
     { agent: "Relecteur", status: "Relecture automatique : " + legacyProof.report.applied + " correction(s), encodage vérifié", tone: "pink", agentId: "redac" }
   ];
-  p.html = newHtml; p.proofing = Object.assign({}, legacyProof.report, { at: now(), stage: "modification", gate: "strict" }); p.proofGate = "strict"; p.updatedAt = now(); p.version = (p.version || 1) + 1; p.engine = "modele"; p.model = model.label;
-  p.history = (Array.isArray(p.history) ? p.history : []).concat([{ at: now(), instruction: instructionShort, model: model.label }]).slice(-10);
+  p.html = newHtml; p.proofing = Object.assign({}, legacyProof.report, { at: now(), stage: "modification", gate: "strict" }); p.proofGate = "strict"; p.updatedAt = now(); p.version = (p.version || 1) + 1; p.engine = "modele"; p.model = usedEngine;
+  p.history = (Array.isArray(p.history) ? p.history : []).concat([{ at: now(), instruction: instructionShort, model: usedEngine }]).slice(-10);
   p.logs = logs;
   await ensureShortCode(env, p);
   if (p.published || p.preview || p.previewUrl) {
@@ -2071,20 +2057,26 @@ async function editSignatureCore(env, client, p, instruction, emit) {
   if (!model) throw new Error("Aucun modèle IA disponible. Ouvre Applications connectées → OpenRouter, ou réessaie plus tard.");
   const kit = Object.assign({}, pickSiteKit(p.prompt));
   const C = sigExtract(p.html, p.prompt, kit, p.name);
+  const PC = (p.content && typeof p.content === "object") ? p.content : {};
+  const curFeatRaw = (Array.isArray(PC.features) && PC.features.length) ? PC.features : (C.features && C.features.length ? C.features : (kit.services || []));
+  const curFeat = curFeatRaw.slice(0, 4).map(function (f) { return Array.isArray(f) ? { title: f[0] || "", description: f[1] || "" } : { title: (f && (f.title || f.titre || f.name)) || "", description: (f && (f.description || f.desc || f.text)) || "" }; }).filter(function (f) { return f.title && f.description; });
+  const curValues = (Array.isArray(PC.values) && PC.values.length) ? PC.values : (kit.values || []);
   const current = {
-    name: p.name || "", tagline: C.tagline || "", about: C.about || "",
-    phone: C.phone || "", address: C.address || "", hours: C.hours || "",
-    footer: ((p.html || "").match(/<footer class="wrap">[\s\S]*<span>([^<]*)<\/span><\/footer>/) || [])[1] || "Design signature par Yiri",
-    eyebrow: kit.eyebrow || "", cta: kit.cta || "", values: (kit.values || []).slice(0, 4),
-    features: (C.features && C.features.length ? C.features : (kit.services || [])).slice(0, 4).map(function(f){ return { title: f[0], description: f[1] }; }),
+    name: PC.name || p.name || "", tagline: PC.tagline || C.tagline || "", about: PC.about || C.about || "",
+    phone: PC.phone || C.phone || "", address: PC.address || C.address || "", hours: PC.hours || C.hours || "",
+    footer: PC.footer || ((p.html || "").match(/<footer class="wrap">[\s\S]*<span>([^<]*)<\/span><\/footer>/) || [])[1] || "Design signature par Yiri",
+    eyebrow: PC.eyebrow || kit.eyebrow || "", cta: PC.cta || kit.cta || "", values: curValues.slice(0, 4),
+    features: curFeat,
     accent: (p.theme && p.theme.accent) || "", accent2: (p.theme && p.theme.accent2) || ""
   };
   const sys = "Tu es Yiri, directeur de création de sites web. Tu reçois la fiche de contenu d'un site existant et une demande de modification. Applique la demande avec soin, sans inventer d'informations non demandées. Réponds UNIQUEMENT par une fiche texte, une ligne par champ, sans markdown ni explication. Utilise exactement ces libellés, chacun sur sa ligne : NAME, TAGLINE, ABOUT, PHONE, ADDRESS, HOURS, EYEBROW, CTA, FOOTER, VALUES, FEATURE1_TITLE, FEATURE1_DESC, FEATURE2_TITLE, FEATURE2_DESC, FEATURE3_TITLE, FEATURE3_DESC, FEATURE4_TITLE, FEATURE4_DESC, ACCENT, ACCENT2. Format : LIBELLE: valeur. Pour VALUES sépare les valeurs par |. Pour ACCENT et ACCENT2 mets une couleur hexadécimale #RRGGBB si la demande change une couleur, sinon NONE. Recopie fidèlement tous les champs non concernés.";
   const user = "DEMANDE DE MODIFICATION :\n" + instruction + "\n\nFICHE ACTUELLE :\n" + editSheetText(current) + "\n\nRenvoie la fiche complète mise à jour, ligne par ligne.";
-  emit({ type: "agent", agent: "front", state: "working", text: "Je prépare la modification avec " + model.label + "…" });
+  emit({ type: "agent", agent: "front", state: "working", text: "Je prépare la modification demandée…" });
   let raw = "";
   try { raw = await streamModelText(model, env, [{ role: "system", content: sys }, { role: "user", content: user }], { max_tokens: 1500, temperature: 0.2, minLength: 1 }, null); }
-  catch (e) { throw new Error("La modification n'a pas pu être préparée. Réessaie dans un instant."); }
+  catch (e) { const __m = String((e && e.message) || e).slice(0, 400); try { await env.YIRI_KV.put("diag:last_edit_error", __m); } catch (_) { try { await env.YIRI_KV.put("diag:last", JSON.stringify([{ t: now(), msg: "EDIT-AI: " + __m, stack: "" }])); } catch (_2) {} } throw new Error("La modification n'a pas pu être préparée. Réessaie dans un instant."); }
+  const usedEngine = (typeof YIRI_ENGINE === "string" && YIRI_ENGINE) ? YIRI_ENGINE : model.label;
+  try { await env.YIRI_KV.put("diag:last_edit_raw", String(raw || "").slice(0, 3000)); } catch (_) {}
   const u = parseEditSheet(raw);
   if (!u || typeof u !== "object") throw new Error("La modification n'a pas abouti. Reformule ta demande plus simplement.");
   const out = {};
@@ -2103,13 +2095,13 @@ async function editSignatureCore(env, client, p, instruction, emit) {
   const editQualityGate = qualityGateHtml(newHtml); if (!editQualityGate.ok) throw new Error("Contrôle d’encodage échoué après modification : " + editQualityGate.reason);
   const issues = validateHtml(newHtml); const safety = scanSafety(newHtml);
   if (issues.length || safety.length) throw new Error("La modification n'a pas produit un site valide (balise body absente, fichier incomplet).");
-  emit({ type: "agent", agent: "front", state: "done", text: "Site mis à jour (" + newHtml.length + " caractères, design, bordures squircle et photos conservés)." });
+  emit({ type: "agent", agent: "front", state: "done", text: "Site mis à jour avec " + usedEngine + " (" + newHtml.length + " caractères, design, bordures squircle et photos conservés)." });
   emit({ type: "agent", agent: "redac", state: "done", text: "Relecture orthographique : " + proofReport.applied + " correction(s) appliquée(s), " + proofReport.remaining + " point(s) restant(s)." });
   emit({ type: "agent", agent: "test", state: "done", text: "HTML complet, viewport mobile, orthographe, galerie et scripts vérifiés." });
   emit({ type: "agent", agent: "sent", state: "done", text: "Aucun script hostile détecté." });
   const logs = [
     { agent: "Naya", status: "Modification comprise : « " + instructionShort + " »", tone: "amber", agentId: "naya" },
-    { agent: "Dév front", status: "Modification appliquée avec " + model.label + " (design et photos conservés)", tone: "violet", agentId: "front" },
+    { agent: "Dév front", status: "Modification appliquée avec " + usedEngine + " (design et photos conservés)", tone: "violet", agentId: "front" },
     { agent: "Rédacteur", status: "Relecture orthographique : " + proofReport.applied + " correction(s), " + proofReport.remaining + " point(s) restant(s)", tone: "pink", agentId: "redac" },
     { agent: "Testeur", status: "HTML complet, viewport mobile et orthographe vérifiés", tone: "lime", agentId: "test" },
     { agent: "Sentinelle", status: "Aucun script hostile détecté", tone: "steel", agentId: "sent" }
@@ -2149,7 +2141,7 @@ function shortSlugFromName(name) {
   return out || "site";
 }
 async function ensureShortCode(env, p) {
-  if (p.shortCode && p.shortCodeFromName) { p.shortUrl = "https://yiri-web.pages.dev/" + p.shortCode; return p.shortCode; }
+  if (p.shortCode && p.shortCodeFromName) { p.shortUrl = API_ORIGIN + "/s/" + p.shortCode; return p.shortCode; }
   const base = shortSlugFromName(p.name);
   let chosen = "";
   for (let i = 0; i < 40; i++) {
@@ -2162,7 +2154,7 @@ async function ensureShortCode(env, p) {
   }
   if (!chosen) chosen = base + "-" + String(p.id || "").slice(0, 4);
   const previous = p.shortCode;
-  p.shortCode = chosen; p.shortCodeFromName = true; p.shortUrl = "https://yiri-web.pages.dev/" + chosen;
+  p.shortCode = chosen; p.shortCodeFromName = true; p.shortUrl = API_ORIGIN + "/s/" + chosen;
   await env.YIRI_KV.put("shortowner:" + chosen, p.id);
   if (p.html) await env.YIRI_KV.put("site:" + chosen, p.html);
   if (previous && previous !== chosen && p.html) await env.YIRI_KV.put("site:" + previous, p.html);
@@ -2674,6 +2666,21 @@ async function handleFetch(request, env, ctx) {
     if (path === "/api/health" && request.method === "GET") {
       return json({ ok: true, service: "yiri-mvp", version: YIRI_VERSION, build: YIRI_BUILD, aiBinding: !!env.AI, kv: !!env.YIRI_KV, proofing: "obligatoire", quality: "strict", gates: ["génération", "modification", "publication", "ajout de photos"], selftest: qualitySelfTest(), shapes: "squircle", designs: 8, time: now() });
     }
+    if (path === "/api/diag/models" && request.method === "GET") {
+      if (!(sess && sess.role === "admin")) { const dk = await env.YIRI_KV.get("diag:key"); if (!dk || url.searchParams.get("k") !== dk) return err("Accès réservé à l'administrateur.", 403); }
+      const out = [];
+      const probe = async function (p) {
+        const t0 = Date.now();
+        try {
+          const txt = await streamModelText(p, env, [{ role: "user", content: "Réponds exactement: OK" }], { max_tokens: 16, temperature: 0, minLength: 1, total_ms: 25000, idle_ms: 20000 }, null);
+          out.push({ type: p.type, label: p.label, ok: true, ms: Date.now() - t0, text: String(txt).slice(0, 80) });
+        } catch (e) { out.push({ type: p.type, label: p.label, ok: false, ms: Date.now() - t0, error: String((e && e.message) || e).slice(0, 300) }); }
+      };
+      for (const t of ["zai", "gemini", "openrouter"]) { let ks = []; try { ks = await getVaultKeys(env, t); } catch (e) {} for (const k of ks) await probe({ type: t, key: k, label: t === "openrouter" ? "OpenRouter " + OPENROUTER_MODEL : t, model: t === "zai" ? "glm-4.7-flash" : t === "gemini" ? "gemini-flash-latest" : OPENROUTER_MODEL }); }
+      if (env.AI) { await probe({ type: "workers-ai", label: "Workers AI" }); }
+      let lastEditErr = ""; try { lastEditErr = (await env.YIRI_KV.get("diag:last_edit_error")) || ""; } catch (e) {}
+      return json({ ok: true, results: out, lastEditError: lastEditErr });
+    }
     if (path === "/api/relecture" && request.method === "POST") {
       const b = await request.json().catch(function () { return {}; }); const text = String(b.text || ""); if (!text.trim()) return err("texte manquant"); if (text.length > 16000) return err("texte trop long pour le contrôle (16000 caractères max).");
       const pr = await proofreadStrings(null, env, [text]);
@@ -2803,7 +2810,7 @@ async function handleFetch(request, env, ctx) {
       const id = path.split("/")[3]; const client = url.searchParams.get("client") || "";
       const p = await env.YIRI_KV.get("project:" + id, "json");
       if (!p || p.owner !== client) return err("projet introuvable", 404);
-      if (!p.shortCode || !p.shortCodeFromName || String(p.shortUrl || "").indexOf("yiri-web.pages.dev/") !== 0) { await ensureShortCode(env, p); p.previewUrl = p.shortUrl; await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p)); }
+      if (!p.shortCode || !p.shortCodeFromName || String(p.shortUrl || "").indexOf(API_ORIGIN + "/s/") !== 0) { await ensureShortCode(env, p); p.previewUrl = p.shortUrl; await env.YIRI_KV.put("project:" + p.id, JSON.stringify(p)); }
       return json({ ok: true, project: p });
     }
     if (path.startsWith("/api/projects/") && path.endsWith("/photos") && request.method === "POST") {
