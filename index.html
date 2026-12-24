@@ -765,8 +765,25 @@ $('#mainNav a, .brand').forEach(a=>{ a.addEventListener('click',e=>{ const targe
 <script>
 (function(){
   var API="https://yiri-api.ous-ouedraogo2.workers.dev";
+  var TK="yiri_token";
+  function tok(){ try{ return localStorage.getItem(TK)||""; }catch(e){ return ""; } }
+  function setTok(t){ try{ if(t) localStorage.setItem(TK,t); else localStorage.removeItem(TK); }catch(e){} }
   var _f=window.fetch;
-  window.fetch=function(u,o){ try{ if(typeof u==="string" && u.indexOf(API)===0){ o=o||{}; o.credentials="include"; } }catch(e){} return _f.call(this,u,o); };
+  window.fetch=function(u,o){
+    try{
+      if(typeof u==="string" && u.indexOf(API)===0){
+        o=o||{}; o.credentials="include";
+        var t=tok();
+        if(t){ o.headers=Object.assign({},(o.headers instanceof Headers?{}:(o.headers||{})),{Authorization:"Bearer "+t}); }
+      }
+    }catch(e){}
+    return _f.call(this,u,o);
+  };
+  // Retour sur la meme page apres une connexion
+  try{
+    if(!location.hash){ var lh=localStorage.getItem("yiri_last_hash"); if(lh && lh.indexOf("#/")===0) location.hash=lh; }
+    window.addEventListener("hashchange",function(){ try{ if(location.hash) localStorage.setItem("yiri_last_hash",location.hash); }catch(e){} });
+  }catch(e){}
   var gate=document.getElementById("authGate");
   var msg=document.getElementById("agMsg");
   function show(){ gate.style.display="flex"; }
@@ -774,7 +791,7 @@ $('#mainNav a, .brand').forEach(a=>{ a.addEventListener('click',e=>{ const targe
   function post(path,body){ return fetch(API+path,{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json();}); }
   function check(){
     return fetch(API+"/api/auth/me",{credentials:"include"}).then(function(r){return r.json();}).then(function(d){
-      if(!d.user){ show(); return; }
+      if(!d.user){ setTok(""); show(); return; }
       hide();
       var admin=(d.user.role==="admin");
       if(!admin){
@@ -783,20 +800,21 @@ $('#mainNav a, .brand').forEach(a=>{ a.addEventListener('click',e=>{ const targe
         window.addEventListener("hashchange",function(){ if((location.hash||"").indexOf("connexions")>=0){ location.hash="#/"; } });
         if((location.hash||"").indexOf("connexions")>=0){ location.hash="#/"; }
       }
-      var chip=document.createElement("div");
+      var old=document.getElementById("accChip"); if(old) old.remove();
+      var chip=document.createElement("div"); chip.id="accChip";
       chip.style.cssText="position:fixed;left:12px;bottom:12px;z-index:9998;display:flex;gap:10px;align-items:center;background:#111827;color:#fff;padding:8px 12px;border-radius:14px;font:13px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.25)";
       chip.innerHTML='<span>'+d.user.email+'</span><a href="#" style="color:#a5b4fc">Se déconnecter</a>';
-      chip.querySelector("a").onclick=function(ev){ ev.preventDefault(); fetch(API+"/api/auth/logout",{method:"POST",credentials:"include"}).then(function(){ location.reload(); }); };
+      chip.querySelector("a").onclick=function(ev){ ev.preventDefault(); setTok(""); fetch(API+"/api/auth/logout",{method:"POST",credentials:"include"}).then(function(){ location.reload(); }); };
       document.body.appendChild(chip);
     }).catch(function(){ show(); });
   }
   document.getElementById("agLogin").onclick=function(){
     msg.textContent="";
-    post("/api/auth/login",{email:document.getElementById("agEmail").value,password:document.getElementById("agPass").value}).then(function(d){ if(!d.ok){ msg.textContent=d.error||"Connexion impossible."; return; } location.reload(); });
+    post("/api/auth/login",{email:document.getElementById("agEmail").value,password:document.getElementById("agPass").value}).then(function(d){ if(!d.ok){ msg.textContent=d.error||"Connexion impossible."; return; } setTok(d.token||""); location.reload(); });
   };
   document.getElementById("agReg").onclick=function(){
     msg.textContent="";
-    post("/api/auth/register",{email:document.getElementById("agEmail").value,password:document.getElementById("agPass").value}).then(function(d){ if(!d.ok){ msg.textContent=d.error||"Création impossible."; return; } location.reload(); });
+    post("/api/auth/register",{email:document.getElementById("agEmail").value,password:document.getElementById("agPass").value}).then(function(d){ if(!d.ok){ msg.textContent=d.error||"Création impossible."; return; } setTok(d.token||""); location.reload(); });
   };
   check();
 })();
