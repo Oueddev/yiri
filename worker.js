@@ -16,7 +16,7 @@ function originAllowed(o) {
 }
 function corsNow() {
   const o = originAllowed(YIRI_REQ_ORIGIN);
-  const h = { "Access-Control-Allow-Origin": o || "*", "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" };
+  const h = { "Access-Control-Allow-Origin": o || "*", "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Vary": "Origin" };
   if (o) h["Access-Control-Allow-Credentials"] = "true";
   return h;
 }
@@ -235,10 +235,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.68";
+const YIRI_VERSION = "0.9.69";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "verrou-gratuit-payant-antibruteforce-v77";
+const YIRI_BUILD = "session-par-jeton-bearer-v78";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -2544,8 +2544,11 @@ async function makeSession(uid, env) { const exp = Date.now() + SESSION_DAYS * 8
 function cookieFor(val, maxAge) { return AUTH_COOKIE + "=" + encodeURIComponent(val) + "; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=" + maxAge; }
 async function readSession(request, env) {
   try {
-    const ck = request.headers.get("cookie") || ""; const m = ck.match(/(?:^|;\s*)yiri_session=([^;]+)/); if (!m) return null;
-    const raw = decodeURIComponent(m[1]); const i = raw.lastIndexOf("."); if (i < 0) return null;
+    const authh = request.headers.get("authorization") || "";
+    let raw = "";
+    if (/^Bearer\s+/i.test(authh)) raw = authh.replace(/^Bearer\s+/i, "").trim();
+    else { const ck = request.headers.get("cookie") || ""; const m = ck.match(/(?:^|;\s*)yiri_session=([^;]+)/); if (!m) return null; raw = decodeURIComponent(m[1]); }
+    const i = raw.lastIndexOf("."); if (i < 0) return null;
     const p = raw.slice(0, i), sig = raw.slice(i + 1); const good = await hmacSign(p, env); if (!eqSafe(sig, good)) return null;
     const obj = JSON.parse(new TextDecoder().decode(unb64u(p))); if (!obj || !obj.uid || !obj.exp || obj.exp < Date.now()) return null;
     const u = await env.YIRI_KV.get("auth:user:" + obj.uid, "json"); if (!u) return null;
@@ -2579,7 +2582,7 @@ async function handleAuth(request, env, url, path, sess) {
     await env.YIRI_KV.put("auth:user:" + uid, JSON.stringify(rec));
     await env.YIRI_KV.put(mailKey, uid);
     const tok = await makeSession(uid, env);
-    return new Response(JSON.stringify({ ok: true, user: { uid: uid, email: email, role: rec.role } }), { status: 200, headers: Object.assign({}, corsNow(), { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "Set-Cookie": cookieFor(tok, SESSION_DAYS * 86400) }) });
+    return new Response(JSON.stringify({ ok: true, user: { uid: uid, email: email, role: rec.role }, token: tok }), { status: 200, headers: Object.assign({}, corsNow(), { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "Set-Cookie": cookieFor(tok, SESSION_DAYS * 86400) }) });
   }
   if (path === "/api/auth/login" && request.method === "POST") {
     const b = await request.json().catch(function () { return {}; });
@@ -2595,7 +2598,7 @@ async function handleAuth(request, env, url, path, sess) {
     if (!eqSafe(h, u.hash)) { await env.YIRI_KV.put(__rlKey, String(__tries + 1), { expirationTtl: 3600 }); return err("E-mail ou mot de passe incorrect.", 401); }
     try { await env.YIRI_KV.delete(__rlKey); } catch (e) {}
     const tok = await makeSession(uid, env);
-    return new Response(JSON.stringify({ ok: true, user: { uid: u.id, email: u.email, role: u.role || "user" } }), { status: 200, headers: Object.assign({}, corsNow(), { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "Set-Cookie": cookieFor(tok, SESSION_DAYS * 86400) }) });
+    return new Response(JSON.stringify({ ok: true, user: { uid: u.id, email: u.email, role: u.role || "user" }, token: tok }), { status: 200, headers: Object.assign({}, corsNow(), { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "Set-Cookie": cookieFor(tok, SESSION_DAYS * 86400) }) });
   }
   if (path === "/api/auth/logout" && request.method === "POST") {
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers: Object.assign({}, corsNow(), { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "Set-Cookie": cookieFor("", 0) }) });
