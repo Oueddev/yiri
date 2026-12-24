@@ -783,9 +783,11 @@ $('#mainNav a, .brand').forEach(a=>{ a.addEventListener('click',e=>{ const targe
         window.addEventListener("hashchange",function(){ if((location.hash||"").indexOf("connexions")>=0){ location.hash="#/"; } });
         if((location.hash||"").indexOf("connexions")>=0){ location.hash="#/"; }
       }
-      var out=document.getElementById("agOut");
-      out.style.display="block";
-      out.querySelector("a").onclick=function(ev){ ev.preventDefault(); fetch(API+"/api/auth/logout",{method:"POST",credentials:"include"}).then(function(){ location.reload(); }); };
+      var chip=document.createElement("div");
+      chip.style.cssText="position:fixed;left:12px;bottom:12px;z-index:9998;display:flex;gap:10px;align-items:center;background:#111827;color:#fff;padding:8px 12px;border-radius:14px;font:13px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.25)";
+      chip.innerHTML='<span>'+d.user.email+'</span><a href="#" style="color:#a5b4fc">Se déconnecter</a>';
+      chip.querySelector("a").onclick=function(ev){ ev.preventDefault(); fetch(API+"/api/auth/logout",{method:"POST",credentials:"include"}).then(function(){ location.reload(); }); };
+      document.body.appendChild(chip);
     }).catch(function(){ show(); });
   }
   document.getElementById("agLogin").onclick=function(){
