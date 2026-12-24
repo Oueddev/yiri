@@ -117,7 +117,7 @@ const COLOR_STYLES = [
   { key: "rose", label: "rose", re: /rose|fuchsia|magenta|corail|pink/i, palette: ["Rose poudré", "#FFF1F2", "#FFFAFA", "#3B1326", "#8B5A70", "#DB2777", "#7C3AED"] },
   { key: "bleu", label: "bleu", re: /bleu|navy|marine|indigo/i, palette: ["Bleu profond", "#EEF4FB", "#F8FBFF", "#14213D", "#61738C", "#1D4ED8", "#0F766E"] },
   { key: "vert", label: "vert", re: /vert|émeraude|emeraude|olive|sauge|for[eê]t/i, palette: ["Vert profond", "#EEF7F1", "#F8FFF9", "#102B20", "#5C7A6B", "#047857", "#B45309"] },
-  { key: "dore", label: "doré", re: /dor[eé]|or\b|gold|jaune/i, palette: ["Or et craie", "#F8F2E4", "#FFFBF0", "#2B2115", "#806C4A", "#A16207", "#4F5BD5"] },
+  { key: "dore", label: "doré", re: /dor[eé]|(?:^|[^a-zà-ÿ])or(?![a-zà-ÿ])|gold|jaune/i, palette: ["Or et craie", "#F8F2E4", "#FFFBF0", "#2B2115", "#806C4A", "#A16207", "#4F5BD5"] },
   { key: "violet", label: "violet", re: /violet|lavande|mauve|pourpre/i, palette: ["Violet profond", "#F5F1FF", "#FCFAFF", "#251A3D", "#74658F", "#6D28D9", "#DB2777"] }
 ];
 function requestedColor(prompt) {
@@ -235,10 +235,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.70";
+const YIRI_VERSION = "0.9.71";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "corps-post-reecrit-v79";
+const YIRI_BUILD = "couleur-coloré-corrigee-v80";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
