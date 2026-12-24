@@ -2531,7 +2531,7 @@ const ADMIN_EMAILS = ["ous.ouedraogo2@gmail.com"];
 function b64u(buf) { const a = new Uint8Array(buf); let s = ""; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 function unb64u(str) { let s = String(str || "").replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
 async function sha256hex(t) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return Array.from(new Uint8Array(d)).map(function (x) { return x.toString(16).padStart(2, "0"); }).join(""); }
-async function pbkdf2(pw, saltB64, iter) { const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]); const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: unb64u(saltB64), iterations: iter || 120000, hash: "SHA-256" }, km, 256); return b64u(bits); }
+async function pbkdf2(pw, saltB64, iter) { const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]); const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: unb64u(saltB64), iterations: iter || 100000, hash: "SHA-256" }, km, 256); return b64u(bits); }
 function authSecret(env) { return String(env.YIRI_ENC_KEY || "yiri-auth-local"); }
 async function hmacSign(data, env) { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("yiri-session:" + authSecret(env)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]); const s = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(data)); return b64u(s); }
 function eqSafe(a, b) { a = String(a); b = String(b); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
@@ -2569,8 +2569,8 @@ async function handleAuth(request, env, url, path, sess) {
     if (!isAdmin) { const n = await countUsers(env); if (n >= SEATS_LIMIT) return err("Les " + SEATS_LIMIT + " places de test sont prises.", 403); }
     const uid = "u" + (await sha256hex(email + ":" + Date.now() + ":" + Math.random())).slice(0, 12);
     const salt = b64u(crypto.getRandomValues(new Uint8Array(16)));
-    const hash = await pbkdf2(pw, salt, 120000);
-    const rec = { id: uid, email: email, salt: salt, hash: hash, iter: 120000, role: isAdmin ? "admin" : "user", createdAt: now() };
+    const hash = await pbkdf2(pw, salt, 100000);
+    const rec = { id: uid, email: email, salt: salt, hash: hash, iter: 100000, role: isAdmin ? "admin" : "user", createdAt: now() };
     await env.YIRI_KV.put("auth:user:" + uid, JSON.stringify(rec));
     await env.YIRI_KV.put(mailKey, uid);
     const tok = await makeSession(uid, env);
@@ -2583,7 +2583,7 @@ async function handleAuth(request, env, url, path, sess) {
     if (!uid) return err("E-mail ou mot de passe incorrect.", 401);
     const u = await env.YIRI_KV.get("auth:user:" + uid, "json");
     if (!u) return err("E-mail ou mot de passe incorrect.", 401);
-    const h = await pbkdf2(pw, u.salt, u.iter || 120000);
+    const h = await pbkdf2(pw, u.salt, u.iter || 100000);
     if (!eqSafe(h, u.hash)) return err("E-mail ou mot de passe incorrect.", 401);
     const tok = await makeSession(uid, env);
     return new Response(JSON.stringify({ ok: true, user: { uid: u.id, email: u.email, role: u.role || "user" } }), { status: 200, headers: Object.assign({}, corsNow(), { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "Set-Cookie": cookieFor(tok, SESSION_DAYS * 86400) }) });
