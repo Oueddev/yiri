@@ -1,18 +1,31 @@
 // Yiri MVP — Cloudflare Worker
 var YIRI_SAMPLE_ERROR = "";
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type"
-};
 const DAILY_LIMIT = 20;
 const APP_ORIGIN = "https://yiri-web.pages.dev";
 const API_ORIGIN = "https://yiri-api.ous-ouedraogo2.workers.dev";
+let YIRI_REQ_ORIGIN = "";
+function originAllowed(o) {
+  if (!o) return "";
+  try {
+    const u = new URL(o);
+    if (u.protocol !== "https:") return "";
+    if (u.hostname === "yiri-web.pages.dev" || u.hostname.endsWith(".yiri-web.pages.dev")) return o;
+    if (u.hostname === "yiri-api.ous-ouedraogo2.workers.dev") return o;
+    return "";
+  } catch (e) { return ""; }
+}
+function corsNow() {
+  const o = originAllowed(YIRI_REQ_ORIGIN);
+  const h = { "Access-Control-Allow-Origin": o || "*", "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" };
+  if (o) h["Access-Control-Allow-Credentials"] = "true";
+  return h;
+}
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { ...CORS, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+    headers: { ...corsNow(), "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
   });
 }
 function err(message, status = 400) { return json({ ok: false, error: message }, status); }
@@ -222,10 +235,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.66";
+const YIRI_VERSION = "0.9.67";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "agents-paralleles-brief-verrou-v75";
+const YIRI_BUILD = "comptes-sessions-isolation-v76";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -973,7 +986,7 @@ function metaOf(p) { return { id:p.id, name:p.name, slug:p.slug, themeName:p.the
 async function quotaInfo(env, client) {
   const key = "quota:" + client + ":" + new Date().toISOString().slice(0,10);
   const used = Number((await env.YIRI_KV.get(key)) || 0);
-  return { planMode: "free_period", dailyLimit: DAILY_LIMIT, used, remaining: Math.max(0, DAILY_LIMIT - used), banner: "Yiri est gratuit pendant une période limitée." };
+  return { planMode: "free_period", dailyLimit: DAILY_LIMIT, used, remaining: Math.max(0, DAILY_LIMIT - used), banner: "15 places de test ouvertes. 20 générations gratuites par jour et par compte." };
 }
 async function bumpQuota(env, client) {
   const key = "quota:" + client + ":" + new Date().toISOString().slice(0,10);
@@ -2509,11 +2522,123 @@ loadStatus();
 </html>`;
 }
 
+
+// ===== COMPTES MULTI-UTILISATEURS =====
+const AUTH_COOKIE = "yiri_session";
+const SESSION_DAYS = 30;
+const SEATS_LIMIT = 15;
+const ADMIN_EMAILS = ["ous.ouedraogo2@gmail.com"];
+function b64u(buf) { const a = new Uint8Array(buf); let s = ""; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function unb64u(str) { let s = String(str || "").replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+async function sha256hex(t) { const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return Array.from(new Uint8Array(d)).map(function (x) { return x.toString(16).padStart(2, "0"); }).join(""); }
+async function pbkdf2(pw, saltB64, iter) { const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]); const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: unb64u(saltB64), iterations: iter || 120000, hash: "SHA-256" }, km, 256); return b64u(bits); }
+function authSecret(env) { return String(env.YIRI_ENC_KEY || "yiri-auth-local"); }
+async function hmacSign(data, env) { const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("yiri-session:" + authSecret(env)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]); const s = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(data)); return b64u(s); }
+function eqSafe(a, b) { a = String(a); b = String(b); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+async function makeSession(uid, env) { const exp = Date.now() + SESSION_DAYS * 86400000; const p = b64u(new TextEncoder().encode(JSON.stringify({ uid: uid, exp: exp }))); const sig = await hmacSign(p, env); return p + "." + sig; }
+function cookieFor(val, maxAge) { return AUTH_COOKIE + "=" + encodeURIComponent(val) + "; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=" + maxAge; }
+async function readSession(request, env) {
+  try {
+    const ck = request.headers.get("cookie") || ""; const m = ck.match(/(?:^|;\s*)yiri_session=([^;]+)/); if (!m) return null;
+    const raw = decodeURIComponent(m[1]); const i = raw.lastIndexOf("."); if (i < 0) return null;
+    const p = raw.slice(0, i), sig = raw.slice(i + 1); const good = await hmacSign(p, env); if (!eqSafe(sig, good)) return null;
+    const obj = JSON.parse(new TextDecoder().decode(unb64u(p))); if (!obj || !obj.uid || !obj.exp || obj.exp < Date.now()) return null;
+    const u = await env.YIRI_KV.get("auth:user:" + obj.uid, "json"); if (!u) return null;
+    return { uid: u.id, email: u.email, role: u.role || "user", createdAt: u.createdAt || "" };
+  } catch (e) { return null; }
+}
+function normEmail(e) { return String(e || "").trim().toLowerCase(); }
+function emailOk(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
+async function countUsers(env) { let n = 0, cur = null; do { const r = await env.YIRI_KV.list({ prefix: "auth:user:", cursor: cur }); n += r.keys.length; cur = r.list_complete ? null : r.cursor; } while (cur); return n; }
+async function authUserJson(sess) { return sess ? { uid: sess.uid, email: sess.email, role: sess.role } : null; }
+async function handleAuth(request, env, url, path, sess) {
+  if (path === "/api/auth/me" && request.method === "GET") {
+    if (!sess) return json({ ok: true, user: null, authMode: (await env.YIRI_KV.get("auth:mode")) || "open" });
+    const q = await quotaInfo(env, "u_" + sess.uid);
+    return json({ ok: true, user: { uid: sess.uid, email: sess.email, role: sess.role }, quota: q, authMode: (await env.YIRI_KV.get("auth:mode")) || "open" });
+  }
+  if (path === "/api/auth/register" && request.method === "POST") {
+    const b = await request.json().catch(function () { return {}; });
+    const email = normEmail(b.email), pw = String(b.password || "");
+    if (!emailOk(email)) return err("Adresse e-mail invalide.");
+    if (pw.length < 8) return err("Mot de passe : 8 caractères minimum.");
+    const mailKey = "auth:mail:" + await sha256hex(email);
+    const existing = await env.YIRI_KV.get(mailKey);
+    if (existing) return err("Ce compte existe déjà. Connecte-toi.", 409);
+    const isAdmin = ADMIN_EMAILS.indexOf(email) >= 0;
+    if (!isAdmin) { const n = await countUsers(env); if (n >= SEATS_LIMIT) return err("Les " + SEATS_LIMIT + " places de test sont prises.", 403); }
+    const uid = "u" + (await sha256hex(email + ":" + Date.now() + ":" + Math.random())).slice(0, 12);
+    const salt = b64u(crypto.getRandomValues(new Uint8Array(16)));
+    const hash = await pbkdf2(pw, salt, 120000);
+    const rec = { id: uid, email: email, salt: salt, hash: hash, iter: 120000, role: isAdmin ? "admin" : "user", createdAt: now() };
+    await env.YIRI_KV.put("auth:user:" + uid, JSON.stringify(rec));
+    await env.YIRI_KV.put(mailKey, uid);
+    const tok = await makeSession(uid, env);
+    return new Response(JSON.stringify({ ok: true, user: { uid: uid, email: email, role: rec.role } }), { status: 200, headers: Object.assign({}, corsNow(), { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "Set-Cookie": cookieFor(tok, SESSION_DAYS * 86400) }) });
+  }
+  if (path === "/api/auth/login" && request.method === "POST") {
+    const b = await request.json().catch(function () { return {}; });
+    const email = normEmail(b.email), pw = String(b.password || "");
+    const uid = await env.YIRI_KV.get("auth:mail:" + await sha256hex(email));
+    if (!uid) return err("E-mail ou mot de passe incorrect.", 401);
+    const u = await env.YIRI_KV.get("auth:user:" + uid, "json");
+    if (!u) return err("E-mail ou mot de passe incorrect.", 401);
+    const h = await pbkdf2(pw, u.salt, u.iter || 120000);
+    if (!eqSafe(h, u.hash)) return err("E-mail ou mot de passe incorrect.", 401);
+    const tok = await makeSession(uid, env);
+    return new Response(JSON.stringify({ ok: true, user: { uid: u.id, email: u.email, role: u.role || "user" } }), { status: 200, headers: Object.assign({}, corsNow(), { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "Set-Cookie": cookieFor(tok, SESSION_DAYS * 86400) }) });
+  }
+  if (path === "/api/auth/logout" && request.method === "POST") {
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: Object.assign({}, corsNow(), { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "Set-Cookie": cookieFor("", 0) }) });
+  }
+  if (path === "/api/auth/users" && request.method === "GET") {
+    if (!sess || sess.role !== "admin") return err("Accès réservé à l'administrateur.", 403);
+    const out = []; let cur = null;
+    do { const r = await env.YIRI_KV.list({ prefix: "auth:user:", cursor: cur }); for (const k of r.keys) { const u = await env.YIRI_KV.get(k.name, "json"); if (u) out.push({ uid: u.id, email: u.email, role: u.role, createdAt: u.createdAt }); } cur = r.list_complete ? null : r.cursor; } while (cur);
+    return json({ ok: true, count: out.length, seats: SEATS_LIMIT, users: out });
+  }
+  if (path === "/api/auth/mode" && request.method === "POST") {
+    if (!sess || sess.role !== "admin") return err("Accès réservé à l'administrateur.", 403);
+    const b = await request.json().catch(function () { return {}; });
+    const mode = b.mode === "strict" ? "strict" : "open";
+    await env.YIRI_KV.put("auth:mode", mode);
+    return json({ ok: true, authMode: mode });
+  }
+  return err("route inconnue", 404);
+}
+
 async function handleFetch(request, env, ctx) {
   const url = new URL(request.url);
   const path = url.pathname;
-  if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
+  YIRI_REQ_ORIGIN = request.headers.get("origin") || "";
+  if (request.method === "OPTIONS") return new Response(null, { headers: corsNow() });
   try {
+    const sess = (path === "/api/health" || path === "/vault" || path === "/lab") ? null : await readSession(request, env);
+    if (path.startsWith("/api/auth/")) return await handleAuth(request, env, url, path, sess);
+    if (sess) {
+      const uidClient = "u_" + sess.uid;
+      if (request.method === "GET") url.searchParams.set("client", uidClient);
+      else if (request.method === "POST") {
+        const ct = request.headers.get("content-type") || "";
+        if (ct.indexOf("application/json") >= 0) {
+          const raw = await request.text();
+          let parsed = null; try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            parsed.client = uidClient;
+            request = new Request(request.url, { method: "POST", headers: request.headers, body: JSON.stringify(parsed) });
+          } else {
+            request = new Request(request.url, { method: "POST", headers: request.headers, body: raw });
+          }
+        }
+      }
+    } else if (path.startsWith("/api/") && path !== "/api/health" && path !== "/api/relecture" && !path.startsWith("/api/vault/")) {
+      const mode = await env.YIRI_KV.get("auth:mode");
+      if (mode === "strict") return err("Connecte-toi pour continuer.", 401);
+    }
+    if (sess && sess.role !== "admin" && path.startsWith("/api/keys")) {
+      const mode = await env.YIRI_KV.get("auth:mode");
+      if (mode === "strict") return err("Accès réservé à l'administrateur.", 403);
+    }
     if (path === "/lab" && request.method === "GET") {
       const page = "<!DOCTYPE html><html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Banc d'essai Yiri</title><style>body{font-family:system-ui,sans-serif;margin:0;padding:24px;background:#1b1410;color:#f7efe7}h1{font-size:20px}button{background:#5B3423;color:#fff;border:0;padding:14px 22px;border-radius:10px;font-size:16px}pre{white-space:pre-wrap;background:#2a1f18;padding:16px;border-radius:10px;font-size:13px;line-height:1.45}</style></head><body><h1>Banc d'essai Yiri</h1><p>Essai complet : Awa Beauté, maquilleuse à Ouagadougou, couleur chocolat.</p><button id=\"go\">Lancer la generation</button><pre id=\"out\">Pret.</pre><script>var out=document.getElementById('out');document.getElementById('go').onclick=async function(){var t=Date.now();out.textContent='Generation en cours...';var payload={client:'lab-'+Date.now().toString(36),prompt:'Site pour maquilleuse professionnelle a Ouagadougou, nom Awa Beaute, couleur chocolat, sans chaussures ni montres, telephone +226 75 49 43 46, pas de prix.',run:'lab'+Date.now().toString(36),brief:{questions:['Quelles prestations ou realisations veux-tu mettre en avant, et quels sont tes horaires ?','Quel ton veux-tu pour les textes (sobre et elegant, chaleureux, moderne) ?','Dans quel quartier ou secteur te trouves-tu, et as-tu un reseau social (Facebook, Instagram) a relier ?'],answers:['Ouverture a confirmer','Maquillage mariage, ceremonie, quotidien et cours de maquillage. Horaires a confirmer.','Ton chaleureux et elegant','Quartier Gounghin, Ouagadougou. Instagram a relier.']}};try{var r=await fetch('/api/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});var j=await r.json();out.textContent=(Date.now()-t)+' ms\\n'+JSON.stringify(j,null,1).slice(0,6000);}catch(e){out.textContent='ERREUR '+e.message+' apres '+(Date.now()-t)+' ms';}};</script></body></html>";
       return new Response(page, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
