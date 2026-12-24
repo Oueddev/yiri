@@ -2615,7 +2615,7 @@ async function handleFetch(request, env, ctx) {
   try {
     const sess = (path === "/api/health" || path === "/vault" || path === "/lab") ? null : await readSession(request, env);
     if (path.startsWith("/api/auth/")) return await handleAuth(request, env, url, path, sess);
-    if (sess) {
+    if (sess && sess.role !== "admin") {
       const uidClient = "u_" + sess.uid;
       if (request.method === "GET") url.searchParams.set("client", uidClient);
       else if (request.method === "POST") {
