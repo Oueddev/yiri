@@ -235,10 +235,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.69";
+const YIRI_VERSION = "0.9.70";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "session-par-jeton-bearer-v78";
+const YIRI_BUILD = "corps-post-reecrit-v79";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -2650,11 +2650,12 @@ async function handleFetch(request, env, ctx) {
         if (ct.indexOf("application/json") >= 0) {
           const raw = await request.text();
           let parsed = null; try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+          const hh = new Headers(request.headers); hh.delete("content-length"); hh.delete("content-encoding");
           if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
             parsed.client = uidClient;
-            request = new Request(request.url, { method: "POST", headers: request.headers, body: JSON.stringify(parsed) });
+            request = new Request(request.url, { method: "POST", headers: hh, body: JSON.stringify(parsed) });
           } else {
-            request = new Request(request.url, { method: "POST", headers: request.headers, body: raw });
+            request = new Request(request.url, { method: "POST", headers: hh, body: raw });
           }
         }
       }
