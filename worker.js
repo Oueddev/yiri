@@ -235,10 +235,10 @@ function scanSafety(html) {
 }
 
 // ===== Yiri 0.8 : encodage, relecture, références, design =====
-const YIRI_VERSION = "0.9.78";
+const YIRI_VERSION = "0.9.79";
 const OPENROUTER_MODEL = "z-ai/glm-5.3:free";
 const OPENROUTER_FALLBACK = "nvidia/nemotron-3-ultra-550b-a55b:free";
-const YIRI_BUILD = "liens-apercu-corriges-v87";
+const YIRI_BUILD = "quota-24h-glissant-v88";
 const OPENAI_MODEL = "gpt-4o-mini";
 let YIRI_ENGINE = "";
 const GROQ_MODEL = "llama-3.3-70b-versatile";
@@ -974,16 +974,28 @@ function isDark(hex) {
 async function getIndex(env, client) { return (await env.YIRI_KV.get("projects:" + client, "json")) || []; }
 async function putIndex(env, client, arr) { await env.YIRI_KV.put("projects:" + client, JSON.stringify(arr.slice(0, 80))); }
 function metaOf(p) { return { id:p.id, name:p.name, slug:p.slug, themeName:p.theme?.paletteName, accent:p.theme?.accent, bg:p.theme?.bg, ink:p.theme?.ink, display:p.theme?.display, createdAt:p.createdAt, updatedAt:p.updatedAt, published:p.published, preview:!!p.preview, previewUrl:p.previewUrl||null, url:p.url, engine:p.engine, excerpt:p.excerpt, layout:p.theme&&p.theme.layout ? p.theme.layout : "" }; }
+const QUOTA_WINDOW_MS = 24 * 60 * 60 * 1000;
+async function quotaLog(env, client) {
+  const key = "quota:" + client + ":log";
+  let arr = []; try { arr = (await env.YIRI_KV.get(key, "json")) || []; } catch (e) { arr = []; }
+  if (!Array.isArray(arr)) arr = [];
+  const nowMs = Date.now();
+  const list = arr.map(Number).filter(function (t) { return t > 0 && (nowMs - t) < QUOTA_WINDOW_MS; }).sort(function (a, b) { return a - b; });
+  return { key: key, list: list };
+}
 async function quotaInfo(env, client) {
-  const key = "quota:" + client + ":" + new Date().toISOString().slice(0,10);
-  const used = Number((await env.YIRI_KV.get(key)) || 0);
-  return { planMode: "free_period", dailyLimit: DAILY_LIMIT, used, remaining: Math.max(0, DAILY_LIMIT - used), banner: "15 places de test ouvertes. 20 générations gratuites par jour et par compte." };
+  const lg = await quotaLog(env, client);
+  const used = lg.list.length;
+  const oldest = lg.list[0] || 0;
+  const resetsAt = oldest ? new Date(oldest + QUOTA_WINDOW_MS).toISOString() : null;
+  const retryAfterMinutes = oldest ? Math.max(1, Math.ceil((oldest + QUOTA_WINDOW_MS - Date.now()) / 60000)) : 0;
+  return { planMode: "free_period", dailyLimit: DAILY_LIMIT, windowHours: 24, used: used, remaining: Math.max(0, DAILY_LIMIT - used), resetsAt: resetsAt, retryAfterMinutes: retryAfterMinutes, banner: "15 places de test ouvertes. 20 générations gratuites toutes les 24 h, par compte." };
 }
 async function bumpQuota(env, client) {
-  const key = "quota:" + client + ":" + new Date().toISOString().slice(0,10);
-  const used = Number((await env.YIRI_KV.get(key)) || 0) + 1;
-  await env.YIRI_KV.put(key, String(used), { expirationTtl: 172800 });
-  return used;
+  const lg = await quotaLog(env, client);
+  lg.list.push(Date.now());
+  await env.YIRI_KV.put(lg.key, JSON.stringify(lg.list.slice(-100)), { expirationTtl: 172800 });
+  return lg.list.length;
 }
 
 // --- chiffrement des clés utilisateur ---
@@ -1943,7 +1955,7 @@ async function handleGenerate(request, env, stream) {
   const qa = questions.map(function (q, i) { const ans = String(answers[i] || "").trim().slice(0, 600); return q + "\nRéponse : " + (ans || "Pas de précision, fais un choix professionnel."); }).join("\n");
   let fullPrompt = expandYiriCommand(prompt).text + "\n\nPRÉCISIONS DONNÉES PAR LE CLIENT APRÈS LES QUESTIONS DE NAYA :\n" + qa;
   const q = await quotaInfo(env, client);
-  if (q.remaining <= 0) return err("Quota quotidien gratuit atteint (" + q.dailyLimit + "/" + q.dailyLimit + "). Ajoute ta clé OpenRouter dans Applications connectées ou reviens demain.", 429);
+  if (q.remaining <= 0) return err("Quota gratuit atteint (" + q.dailyLimit + " générations sur 24 h). Réessaie dans " + q.retryAfterMinutes + " min, ou connecte OpenRouter dans Applications connectées.", 429);
   const rawPhotos = (Array.isArray(b.photos) ? b.photos : []).filter(function (x) { return typeof x === "string" && /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(x) && x.length < 1800000; });
   if (rawPhotos.length > 30) return err("30 images maximum par projet.", 400);
   const attachments = rawPhotos.slice(0, 30);
@@ -2224,7 +2236,7 @@ async function handleEdit(request, env, url, id) {
   if (!p || p.owner !== client) return err("projet introuvable", 404);
   if (b.fields && typeof b.fields === "object") { const updated = await quickEditCore(env, p, b.fields); const quota = await quotaInfo(env, client); return json({ ok: true, project: updated, quota: quota }); }
   const q = await quotaInfo(env, client);
-  if (q.remaining <= 0) return err("Quota quotidien gratuit atteint. Réessaie demain ou connecte OpenRouter.", 429);
+  if (q.remaining <= 0) return err("Quota gratuit atteint (" + q.dailyLimit + " générations sur 24 h). Réessaie dans " + q.retryAfterMinutes + " min, ou connecte OpenRouter.", 429);
   if (!b.stream) {
     const updated = await editProjectCore(env, client, p, expandYiriCommand(instruction).text, function () {});
     const quota = await quotaInfo(env, client);
